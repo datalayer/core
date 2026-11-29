@@ -27,7 +27,7 @@ permissions:
 jobs:
   check-generated:
     # The MCP gateway no longer serves its OpenAPI document publicly (the
-    # r1/prod1 `/api/mcp/...` routes are 404) and the private services
+    # run1/core1 `/api/mcp/...` routes are 404) and the private services
     # checkout the script can also read is not available here, so there is
     # nothing to compare against by default. Set the repository variable
     # `DATALAYER_MCP_OPENAPI` (a URL to a reachable openapi.json) to turn the

@@ -212,7 +212,7 @@ describe('IAM OAuth2 Unit Tests', () => {
       await oauth2.getOAuth2AuthzUrl('github', mockCallbackUri);
 
       expect(DatalayerApi.requestDatalayerAPI).toHaveBeenCalledWith({
-        url: expect.stringContaining('https://prod1.datalayer.run'),
+        url: expect.stringContaining('https://core1.datalayer.run'),
         method: 'GET',
       });
     });

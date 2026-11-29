@@ -25,7 +25,7 @@ class AuthenticationManager:
 
     Examples
     --------
-    >>> auth = AuthenticationManager("https://prod1.datalayer.run")
+    >>> auth = AuthenticationManager("https://core1.datalayer.run")
     >>> user, token = await auth.login(token="abc123")
     >>> user, token = await auth.login(handle="user", password="pass")
     >>> await auth.logout()
@@ -35,7 +35,7 @@ class AuthenticationManager:
         """Initialize AuthenticationManager.
 
         Args:
-            iam_url: IAM service URL (e.g., "https://prod1.datalayer.run")
+            iam_url: IAM service URL (e.g., "https://core1.datalayer.run")
             storage: Optional token storage backend. Defaults to auto-detected storage.
         """
         self.iam_url = iam_url

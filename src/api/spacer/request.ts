@@ -22,7 +22,7 @@ import { API_BASE_PATHS, DEFAULT_SERVICE_URLS } from '../constants';
 
 /** What every Spacer call needs to know. */
 export interface SpacerClientOptions {
-  /** The Spacer service origin, e.g. `https://prod1.datalayer.run`. */
+  /** The Spacer service origin, e.g. `https://core1.datalayer.run`. */
   baseUrl?: string;
   /** The caller's IAM token. */
   token?: string;

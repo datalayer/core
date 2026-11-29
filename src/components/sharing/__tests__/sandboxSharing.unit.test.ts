@@ -25,14 +25,14 @@ import { extractOwnerPrincipals } from '../ShareAccessComponent';
 
 describe('where a sandbox sharing lives', () => {
   it('is addressed by the runtime name', () => {
-    expect(sandboxSharingUrl('https://prod1.datalayer.run', 'rt-abc')).toBe(
-      'https://prod1.datalayer.run/api/runtimes/v1/runtimes/rt-abc/sharing',
+    expect(sandboxSharingUrl('https://core1.datalayer.run', 'rt-abc')).toBe(
+      'https://core1.datalayer.run/api/runtimes/v1/runtimes/rt-abc/sharing',
     );
   });
 
   it('does not double the slash of a base URL that ends in one', () => {
-    expect(sandboxSharingUrl('https://prod1.datalayer.run/', 'rt-abc')).toBe(
-      'https://prod1.datalayer.run/api/runtimes/v1/runtimes/rt-abc/sharing',
+    expect(sandboxSharingUrl('https://core1.datalayer.run/', 'rt-abc')).toBe(
+      'https://core1.datalayer.run/api/runtimes/v1/runtimes/rt-abc/sharing',
     );
   });
 

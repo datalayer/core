@@ -18,11 +18,11 @@ from datalayer_core.base.user_config import (
     get_runtimes_url as _get_config_runtimes_url,
 )
 
-DEFAULT_DATALAYER_SERVICE_URL = "https://prod1.datalayer.run"
+DEFAULT_DATALAYER_SERVICE_URL = "https://core1.datalayer.run"
 
 DEFAULT_DATALAYER_IAM_URL = DEFAULT_DATALAYER_SERVICE_URL
 
-DEFAULT_DATALAYER_RUNTIMES_URL = "https://r1.datalayer.run"
+DEFAULT_DATALAYER_RUNTIMES_URL = "https://run1.datalayer.run"
 
 DEFAULT_DATALAYER_SPACER_URL = DEFAULT_DATALAYER_SERVICE_URL
 
@@ -30,9 +30,9 @@ DEFAULT_DATALAYER_LIBRARY_URL = DEFAULT_DATALAYER_SERVICE_URL
 
 DEFAULT_DATALAYER_MANAGER_URL = DEFAULT_DATALAYER_SERVICE_URL
 
-DEFAULT_DATALAYER_AI_AGENTS_URL = "https://r1.datalayer.run"
+DEFAULT_DATALAYER_AI_AGENTS_URL = "https://run1.datalayer.run"
 
-DEFAULT_DATALAYER_AI_INFERENCE_URL = "https://r1.datalayer.run"
+DEFAULT_DATALAYER_AI_INFERENCE_URL = "https://run1.datalayer.run"
 
 DEFAULT_DATALAYER_MCP_SERVER_URL = "https://mcp.datalayer.run/mcp"
 
@@ -221,7 +221,7 @@ class DatalayerURLs:
         #   parameter > env var > config file > base_url_for_services > default
         # For runtimes_url and iam_url, the config file takes precedence over
         # the IAM-derived base_url_for_services so that explicit user config
-        # (e.g. "runtimes on r1, iam on prod1") is respected.
+        # (e.g. "runtimes on run1, iam on core1") is respected.
         config_runtimes_url = _get_config_runtimes_url()
         resolved_runtimes_url = (
             runtimes_url

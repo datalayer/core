@@ -11,7 +11,7 @@ Usage::
 
     from datalayer_core.otel import OtelClient
 
-    client = OtelClient(base_url="https://prod1.datalayer.run", token="my-jwt")
+    client = OtelClient(base_url="https://core1.datalayer.run", token="my-jwt")
     traces = client.list_traces(service_name="my-service", limit=10)
     metrics = client.query_metrics(metric_name="http.requests")
     logs = client.query_logs(severity="ERROR", limit=50)
@@ -40,7 +40,7 @@ class OtelClient:
     ----------
     base_url : str, optional
         OTEL service base URL.  Defaults to ``DATALAYER_OTEL_URL`` env var
-        or ``DEFAULT_DATALAYER_OTEL_URL`` (``https://prod1.datalayer.run``).
+        or ``DEFAULT_DATALAYER_OTEL_URL`` (``https://core1.datalayer.run``).
     token : str, optional
         JWT bearer token for authentication.  Falls back to
         ``DATALAYER_API_KEY`` env var.

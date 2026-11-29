@@ -11,8 +11,8 @@
 /**
  * Where each Datalayer service lives when nothing says otherwise.
  *
- * Two planes. The control plane (`prod1`) holds identity, the library, the
- * spaces and the platform's own services. The runtimes plane (`r1`) holds
+ * Two planes. The control plane (`core1`) holds identity, the library, the
+ * spaces and the platform's own services. The runtimes plane (`run1`) holds
  * what runs close to compute: the runtimes, the scheduler, the agents, the
  * contents that back the Home Folder — and inference, which moved there
  * with the agents that call it.
@@ -31,10 +31,10 @@
  */
 
 /** The control plane. */
-export const CONTROL_PLANE_URL = 'https://prod1.datalayer.run';
+export const CONTROL_PLANE_URL = 'https://core1.datalayer.run';
 
 /** The runtimes plane. */
-export const RUNTIMES_PLANE_URL = 'https://r1.datalayer.run';
+export const RUNTIMES_PLANE_URL = 'https://run1.datalayer.run';
 
 /** The MCP gateway, on its own host. */
 export const MCP_SERVER_URL = 'https://mcp.datalayer.run/mcp';

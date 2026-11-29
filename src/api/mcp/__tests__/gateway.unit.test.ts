@@ -19,11 +19,11 @@ import {
 
 describe('MCP gateway addressing', () => {
   it('takes the resource path off the configured MCP URL', () => {
-    expect(mcpGatewayOrigin('https://r1.datalayer.run/mcp')).toBe(
-      'https://r1.datalayer.run',
+    expect(mcpGatewayOrigin('https://run1.datalayer.run/mcp')).toBe(
+      'https://run1.datalayer.run',
     );
-    expect(mcpGatewayOrigin('https://r1.datalayer.run/mcp/')).toBe(
-      'https://r1.datalayer.run',
+    expect(mcpGatewayOrigin('https://run1.datalayer.run/mcp/')).toBe(
+      'https://run1.datalayer.run',
     );
     expect(mcpGatewayOrigin('http://localhost:4404')).toBe(
       'http://localhost:4404',
@@ -33,15 +33,17 @@ describe('MCP gateway addressing', () => {
 
   it('builds versioned routes with only the query parameters that have a value', () => {
     expect(
-      mcpUrl('https://r1.datalayer.run/mcp', '/tasks', {
+      mcpUrl('https://run1.datalayer.run/mcp', '/tasks', {
         status: 'working',
         cursor: undefined,
         limit: 20,
         org: '',
       }),
-    ).toBe('https://r1.datalayer.run/api/mcp/v1/tasks?status=working&limit=20');
-    expect(mcpServiceUrl('https://r1.datalayer.run/mcp', '/version')).toBe(
-      'https://r1.datalayer.run/api/mcp/version',
+    ).toBe(
+      'https://run1.datalayer.run/api/mcp/v1/tasks?status=working&limit=20',
+    );
+    expect(mcpServiceUrl('https://run1.datalayer.run/mcp', '/version')).toBe(
+      'https://run1.datalayer.run/api/mcp/version',
     );
   });
 });

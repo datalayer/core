@@ -11,7 +11,7 @@ import { DatalayerCoreClient } from '../index';
 describe('DatalayerCoreClient Contents configuration', () => {
   beforeEach(() => vi.restoreAllMocks());
 
-  it('defaults Contents to prod1 and includes it in the resolved config', () => {
+  it('defaults Contents to run1 and includes it in the resolved config', () => {
     const client = new DatalayerCoreClient({});
     expect(client.getContentsUrl()).toBe(DEFAULT_SERVICE_URLS.CONTENTS);
     expect(client.getConfig().contentsUrl).toBe(DEFAULT_SERVICE_URLS.CONTENTS);

@@ -24,7 +24,7 @@ export default defineConfig(({ mode }) => {
       },
       proxy: {
         '/api': {
-          target: 'https://prod1.datalayer.run',
+          target: 'https://core1.datalayer.run',
           changeOrigin: true,
           secure: true,
           configure: (proxy, options) => {
@@ -60,12 +60,12 @@ export default defineConfig(({ mode }) => {
             )
             .replaceAll(
               /%VITE_DATALAYER_IAM_URL%/g,
-              env.VITE_DATALAYER_IAM_URL || 'https://prod1.datalayer.run',
+              env.VITE_DATALAYER_IAM_URL || 'https://core1.datalayer.run',
             )
             .replaceAll(
               /%VITE_DATALAYER_IAM_URL_WS%/g,
               (
-                env.VITE_DATALAYER_IAM_URL || 'https://prod1.datalayer.run'
+                env.VITE_DATALAYER_IAM_URL || 'https://core1.datalayer.run'
               ).replace('http', 'ws'),
             );
         },

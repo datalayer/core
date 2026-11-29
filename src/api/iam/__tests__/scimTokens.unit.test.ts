@@ -100,8 +100,8 @@ describe('what a directory integration is actually doing', () => {
 
 describe('the base URL an administrator copies into their directory', () => {
   it('is built rather than typed, because a typo reads as their outage', () => {
-    expect(scimBaseUrl('https://prod1.datalayer.run')).toBe(
-      'https://prod1.datalayer.run/api/iam/scim/v2',
+    expect(scimBaseUrl('https://core1.datalayer.run')).toBe(
+      'https://core1.datalayer.run/api/iam/scim/v2',
     );
   });
 

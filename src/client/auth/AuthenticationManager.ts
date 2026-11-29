@@ -36,7 +36,7 @@ export class AuthenticationManager {
 
   /**
    * Create an AuthenticationManager instance
-   * @param iamUrl - IAM service URL (e.g., "https://prod1.datalayer.run")
+   * @param iamUrl - IAM service URL (e.g., "https://core1.datalayer.run")
    * @param storage - Token storage backend (optional, defaults to auto-detected)
    */
   constructor(iamUrl: string, storage?: TokenStorage) {

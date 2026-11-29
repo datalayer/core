@@ -7,7 +7,7 @@ import { defineConfig, ConfigEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 
 // Default OTEL service URL – overridden by the DATALAYER_OTEL_URL env var.
-const RUN_URL = process.env.DATALAYER_OTEL_URL || 'https://prod1.datalayer.run';
+const RUN_URL = process.env.DATALAYER_OTEL_URL || 'https://core1.datalayer.run';
 // OTEL service URL – falls back to RUN_URL so no local proxy is needed.
 const OTEL_URL = process.env.DATALAYER_OTEL_RUN_URL || RUN_URL;
 

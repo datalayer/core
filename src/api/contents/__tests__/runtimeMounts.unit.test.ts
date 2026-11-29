@@ -18,7 +18,12 @@ const answer = {
   state: 'ready',
   mounts: [
     { source: 'home/users/01H', target: 'eric', mode: 'rw', allow_exec: true },
-    { source: 'home/organizations/01J', target: 'datalayer', mode: 'rw', allow_exec: true },
+    {
+      source: 'home/organizations/01J',
+      target: 'datalayer',
+      mode: 'rw',
+      allow_exec: true,
+    },
   ],
   mounted: ['datalayer', 'eric'],
   failed: {},
@@ -32,11 +37,15 @@ describe('Runtime mounts API', () => {
       .spyOn(DatalayerApi, 'requestDatalayerAPI')
       .mockResolvedValueOnce(answer);
 
-    const mounts = await getRuntimeMounts('token', 'jupyter-1', 'https://r1.datalayer.run');
+    const mounts = await getRuntimeMounts(
+      'token',
+      'jupyter-1',
+      'https://run1.datalayer.run',
+    );
 
     expect(request).toHaveBeenCalledWith(
       expect.objectContaining({
-        url: 'https://r1.datalayer.run/api/runtimes/v1/runtimes/jupyter-1/mounts',
+        url: 'https://run1.datalayer.run/api/runtimes/v1/runtimes/jupyter-1/mounts',
         method: 'GET',
       }),
     );
@@ -104,8 +113,12 @@ describe('Runtime mounts API', () => {
     // Polling stops on ready and on degraded — degraded is an answer, not a
     // state still being worked on.
     expect(isRuntimeMountsSettled({ ...answer } as any)).toBe(true);
-    expect(isRuntimeMountsSettled({ ...answer, state: 'degraded' } as any)).toBe(true);
-    expect(isRuntimeMountsSettled({ ...answer, state: 'GATEWAY_NOT_READY' } as any)).toBe(false);
+    expect(
+      isRuntimeMountsSettled({ ...answer, state: 'degraded' } as any),
+    ).toBe(true);
+    expect(
+      isRuntimeMountsSettled({ ...answer, state: 'GATEWAY_NOT_READY' } as any),
+    ).toBe(false);
     expect(isRuntimeMountsSettled(undefined)).toBe(false);
   });
 });

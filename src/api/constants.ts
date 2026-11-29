@@ -22,7 +22,7 @@ export const API_BASE_PATHS = {
  */
 export const DEFAULT_SERVICE_URLS = {
   /** Default URL for AI Agents (durable agent management) service */
-  AI_AGENTS: 'https://r1.datalayer.run',
+  AI_AGENTS: 'https://run1.datalayer.run',
   /**
    * Default URL for the Contents service.
    *
@@ -30,9 +30,9 @@ export const DEFAULT_SERVICE_URLS = {
    * so the service sits beside the storage it serves rather than a network
    * away from it.
    */
-  CONTENTS: 'https://r1.datalayer.run',
+  CONTENTS: 'https://run1.datalayer.run',
   /** Default URL for IAM (Identity and Access Management) service */
-  IAM: 'https://prod1.datalayer.run',
+  IAM: 'https://core1.datalayer.run',
   /**
    * Default URL of the Jupyter MCP Server, the hosted MCP endpoint.
    *
@@ -42,11 +42,11 @@ export const DEFAULT_SERVICE_URLS = {
    */
   JUPYTER_MCP_SERVER: 'https://mcp.datalayer.run/mcp',
   /** Default URL for OTEL (OpenTelemetry observability) service */
-  OTEL: 'https://prod1.datalayer.run',
+  OTEL: 'https://core1.datalayer.run',
   /** Default URL for Runtimes service */
-  RUNTIMES: 'https://r1.datalayer.run',
+  RUNTIMES: 'https://run1.datalayer.run',
   /** Default URL for Scheduler (cron schedules and runs) service */
-  SCHEDULER: 'https://prod1.datalayer.run',
+  SCHEDULER: 'https://core1.datalayer.run',
   /** Default URL for Spacer (workspaces and collaboration) service */
-  SPACER: 'https://prod1.datalayer.run',
+  SPACER: 'https://core1.datalayer.run',
 } as const;

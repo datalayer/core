@@ -28,7 +28,7 @@ import { API_BASE_PATHS, DEFAULT_SERVICE_URLS } from '../constants';
 
 /** What every evals call needs to know. */
 export interface EvalsClientOptions {
-  /** The AI Agents service origin, e.g. `https://prod1.datalayer.run`. */
+  /** The AI Agents service origin, e.g. `https://core1.datalayer.run`. */
   baseUrl?: string;
   /** The caller's IAM token; a public read may go without one. */
   token?: string;

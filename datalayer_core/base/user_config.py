@@ -12,8 +12,8 @@ import os
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-DEFAULT_IAM_URL = "https://prod1.datalayer.run"
-DEFAULT_RUNTIMES_URL = "https://r1.datalayer.run"
+DEFAULT_IAM_URL = "https://core1.datalayer.run"
+DEFAULT_RUNTIMES_URL = "https://run1.datalayer.run"
 
 CONFIG_DIR = Path.home() / ".datalayer"
 CONFIG_FILE = CONFIG_DIR / "url.json"

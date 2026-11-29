@@ -112,7 +112,7 @@ export interface OtelClientOptions {
   /**
    * Base URL of the OTEL service.
    * Defaults to `configuration.otelUrl` from the Datalayer core config
-   * (i.e. `https://prod1.datalayer.run`).
+   * (i.e. `https://core1.datalayer.run`).
    */
   baseUrl?: string;
   /** JWT bearer token or API key for authentication. */

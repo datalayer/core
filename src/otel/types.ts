@@ -88,13 +88,13 @@ export type SignalType = 'traces' | 'logs' | 'metrics';
 export interface OtelLiveProps {
   /**
    * OTEL API base URL. When omitted, falls back to `otelUrl` from the
-   * Datalayer core configuration (defaults to "https://prod1.datalayer.run").
+   * Datalayer core configuration (defaults to "https://core1.datalayer.run").
    */
   baseUrl?: string;
   /**
    * WebSocket base URL. When provided, the WebSocket connects directly to this
    * URL instead of deriving it from `baseUrl`. Use this to bypass a dev proxy
-   * and connect directly to the OTEL service (e.g. "https://prod1.datalayer.run").
+   * and connect directly to the OTEL service (e.g. "https://core1.datalayer.run").
    */
   wsBaseUrl?: string;
   /** Bearer token for authentication. */

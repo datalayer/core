@@ -27,7 +27,7 @@ describe('IAM Healthz', () => {
 
     expect(result).toEqual(mockResponse);
     expect(requestDatalayerAPI).toHaveBeenCalledWith({
-      url: 'https://prod1.datalayer.run/api/iam/v1/ping',
+      url: 'https://core1.datalayer.run/api/iam/v1/ping',
       method: 'GET',
     });
   });

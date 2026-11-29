@@ -215,7 +215,7 @@ export class NodeStorage implements TokenStorage {
   private keytar: any = null;
   private serviceUrl: string;
 
-  constructor(serviceUrl: string = 'https://prod1.datalayer.run') {
+  constructor(serviceUrl: string = 'https://core1.datalayer.run') {
     this.serviceUrl = serviceUrl;
     // Only load keytar in Node.js environment, never in browser
     if (
