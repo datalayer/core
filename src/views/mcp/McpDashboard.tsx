@@ -811,7 +811,8 @@ export const McpDashboard = ({
         </Box>
       )}
 
-      {/* Is anything happening: the counts, before the detail of it. */}
+      {/* Is anything happening: the counts, before the detail of it, in the
+          order of the tabs they open (the user, 29 November 2026). */}
       {draws('overview') &&
         (loading ? (
           <Box display="flex" justifyContent="center" py={5}>
@@ -834,6 +835,12 @@ export const McpDashboard = ({
               onOpen={navigate}
             />
             <Count
+              label="Tasks running"
+              value={data?.tasks.length ?? 0}
+              to={routes.runs}
+              onOpen={navigate}
+            />
+            <Count
               label="Sandboxes bound"
               to={routes.sandboxes}
               onOpen={navigate}
@@ -844,23 +851,10 @@ export const McpDashboard = ({
               }
             />
             <Count
-              label="Tasks running"
-              value={data?.tasks.length ?? 0}
-              to={routes.runs}
-              onOpen={navigate}
-            />
-            <Count
               label="Calls today"
               value={data?.today.calls ?? 0}
               to={routes.calls}
               onOpen={navigate}
-            />
-            <Count
-              label="Refusals today"
-              value={data?.today.refusals ?? 0}
-              to={routes.audit}
-              onOpen={navigate}
-              tone={(data?.today.refusals ?? 0) > 0 ? 'danger' : 'neutral'}
             />
             <Count
               label="Credits by agents"
@@ -870,6 +864,13 @@ export const McpDashboard = ({
               // lists.
               to={routes.calls}
               onOpen={navigate}
+            />
+            <Count
+              label="Refusals today"
+              value={data?.today.refusals ?? 0}
+              to={routes.audit}
+              onOpen={navigate}
+              tone={(data?.today.refusals ?? 0) > 0 ? 'danger' : 'neutral'}
             />
           </Box>
         ))}

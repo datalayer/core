@@ -377,6 +377,7 @@ export const McpHome = ({
         </>
       )}
 
+      {/* The cards in the order of the tabs they open (the user, 29 November 2026). */}
       {showSummaries && (
         <Box
           display="grid"
@@ -411,55 +412,6 @@ export const McpHome = ({
                 ))}
               </>
             )}
-          </Summary>
-
-          <Summary
-            icon={PulseIcon}
-            title="Runs"
-            to={routes.runs}
-            onOpen={navigate}
-            action={{ label: 'All runs', onClick: () => navigate(routes.runs) }}
-          >
-            {runs.length === 0 ? (
-              <Text>
-                Nothing has run yet. A tool call that outlives its request
-                becomes a run you can watch and cancel.
-              </Text>
-            ) : (
-              runs.map(task => (
-                <Text key={task.uid}>
-                  {task.tool} — {task.status} {timeAgo(task.lastUpdatedAt)}
-                </Text>
-              ))
-            )}
-          </Summary>
-
-          <Summary
-            icon={TelescopeIcon}
-            title="Observability"
-            to={routes.observability}
-            onOpen={navigate}
-            action={{
-              label: 'Runs and metrics',
-              onClick: () => navigate(routes.observability),
-            }}
-          >
-            <Text>
-              {metrics.data?.slis.samples.calls
-                ? `${plural(metrics.data.slis.samples.calls, 'call')} measured.`
-                : 'No call measured yet.'}
-            </Text>
-            <Text>
-              {metrics.data?.slis.p95CallDurationMs
-                ? `p95 ${Math.round(metrics.data.slis.p95CallDurationMs)}ms`
-                : 'Latency not measured yet.'}
-            </Text>
-            <Text>
-              {metrics.data?.slis.availability === null ||
-              metrics.data?.slis.availability === undefined
-                ? 'Error rate not measured yet.'
-                : `${((1 - metrics.data.slis.availability) * 100).toFixed(1)}% of calls failed.`}
-            </Text>
           </Summary>
 
           <Summary
@@ -503,6 +455,27 @@ export const McpHome = ({
           </Summary>
 
           <Summary
+            icon={PulseIcon}
+            title="Runs"
+            to={routes.runs}
+            onOpen={navigate}
+            action={{ label: 'All runs', onClick: () => navigate(routes.runs) }}
+          >
+            {runs.length === 0 ? (
+              <Text>
+                Nothing has run yet. A tool call that outlives its request
+                becomes a run you can watch and cancel.
+              </Text>
+            ) : (
+              runs.map(task => (
+                <Text key={task.uid}>
+                  {task.tool} — {task.status} {timeAgo(task.lastUpdatedAt)}
+                </Text>
+              ))
+            )}
+          </Summary>
+
+          <Summary
             icon={ShieldCheckIcon}
             title="Policies"
             to={routes.policies}
@@ -515,6 +488,34 @@ export const McpHome = ({
             <Text>
               What your agents are allowed to do, and which layer decided each
               rule.
+            </Text>
+          </Summary>
+
+          <Summary
+            icon={TelescopeIcon}
+            title="Observability"
+            to={routes.observability}
+            onOpen={navigate}
+            action={{
+              label: 'Observability',
+              onClick: () => navigate(routes.observability),
+            }}
+          >
+            <Text>
+              {metrics.data?.slis.samples.calls
+                ? `${plural(metrics.data.slis.samples.calls, 'call')} measured.`
+                : 'No call measured yet.'}
+            </Text>
+            <Text>
+              {metrics.data?.slis.p95CallDurationMs
+                ? `p95 ${Math.round(metrics.data.slis.p95CallDurationMs)}ms`
+                : 'Latency not measured yet.'}
+            </Text>
+            <Text>
+              {metrics.data?.slis.availability === null ||
+              metrics.data?.slis.availability === undefined
+                ? 'Error rate not measured yet.'
+                : `${((1 - metrics.data.slis.availability) * 100).toFixed(1)}% of calls failed.`}
             </Text>
           </Summary>
         </Box>
