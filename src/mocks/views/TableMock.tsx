@@ -3,7 +3,7 @@
  * Distributed under the terms of the Modified BSD License.
  */
 
-import { Box } from '@datalayer/primer-addons';
+import { Box, VisuallyHidden } from '@datalayer/primer-addons';
 import {
   LabelGroup,
   ActionMenu,
@@ -14,7 +14,6 @@ import {
 } from '@primer/react';
 import { Table, DataTable } from '@primer/react/experimental';
 import { KebabHorizontalIcon, DownloadIcon } from '@primer/octicons-react';
-import { VisuallyHidden } from './../../components/display';
 
 const now = Date.now();
 const Second = 1000;

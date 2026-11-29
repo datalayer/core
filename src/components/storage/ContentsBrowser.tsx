@@ -27,12 +27,11 @@ import {
   TreeView,
   Text,
 } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, UploadIconButton } from '@datalayer/primer-addons';
 import { Blankslate, Dialog } from '@primer/react/experimental';
 import { ListUnorderedIcon, SyncIcon, TableIcon } from '@primer/octicons-react';
 import { useIsMounted } from 'usehooks-ts';
 import { useToast } from '../../hooks';
-import { UploadIconButton } from '../buttons';
 import {
   DirectoryItem,
   TreeItem,

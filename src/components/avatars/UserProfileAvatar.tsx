@@ -4,9 +4,8 @@
  */
 
 import { Link } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, AvatarSkeleton } from '@datalayer/primer-addons';
 import { IUser } from '../../models';
-import { AvatarSkeleton } from '../../components/display';
 import { UserAvatar } from './UserAvatar';
 
 type IUserProfileAvatarProps = {

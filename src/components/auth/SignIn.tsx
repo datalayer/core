@@ -17,10 +17,9 @@ import {
   Spinner,
   TextInput,
 } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, CenteredSpinner } from '@datalayer/primer-addons';
 import { asUser, IAMProvidersSpecs, IIAMProviderSpec } from '../../models';
 import { useIAMStore } from '../../state';
-import { CenteredSpinner } from '../display';
 import { isInsideJupyterLab, validateLength } from '../../utils';
 import { useNavigate, useCache, useToast, useIAM } from '../../hooks';
 import { SigInAPIKey } from './SigInAPIKey';

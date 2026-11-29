@@ -13,7 +13,12 @@ import {
   type ComponentType,
   type SVGProps,
 } from 'react';
-import { Box, useColorPalette } from '@datalayer/primer-addons';
+import {
+  Box,
+  useColorPalette,
+  FACE_EMOJIS,
+  FluentEmoji,
+} from '@datalayer/primer-addons';
 import { Button, SegmentedControl, Text, Tooltip } from '@primer/react';
 import { Dialog } from '@primer/react/experimental';
 import {
@@ -23,8 +28,6 @@ import {
   parseAvatar,
   type AvatarChoice,
 } from '../avatars/avatarChoice';
-import { FACE_EMOJIS } from '../emoji/faceEmojis';
-import { FluentEmoji } from '../emoji/FluentEmoji';
 
 /**
  * Who a principal is: a person, an organization, a team — or a service

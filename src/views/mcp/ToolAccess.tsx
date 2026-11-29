@@ -36,7 +36,7 @@
 import type { JSX } from 'react';
 import { useState } from 'react';
 import { Button, Heading, Label, Spinner, Text } from '@primer/react';
-import { Box, Card } from '@datalayer/primer-addons';
+import { Box, Card, Truncate } from '@datalayer/primer-addons';
 import { McpErrorBlankslate } from '../../components/mcp';
 import {
   useContentSources,
@@ -52,7 +52,6 @@ import type {
   McpSession,
 } from '../../api/contents/generated';
 import { type McpErrorStateFn } from './types';
-import { Truncate } from '../../components/truncate';
 
 /**
  * The tools a session can really call: what it was granted, still allowed by

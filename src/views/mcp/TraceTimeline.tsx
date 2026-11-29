@@ -33,11 +33,10 @@
 
 import type { JSX } from 'react';
 import { Heading, Label, Text } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Truncate } from '@datalayer/primer-addons';
 import type { OtelSpan } from '../../api/otel/types';
 import type { McpSpanNode } from '../../api/mcp/observability';
 import { durationLabel } from './format';
-import { Truncate } from '../../components/truncate';
 
 /**
  * The narrowest a bar is drawn, as a percentage of the run.

@@ -9,7 +9,6 @@ export * from './Browser';
 export * from './cli';
 export * from './Cookie';
 export * from './Date';
-export * from './Download';
 export * from './DownloadFile';
 export * from './Env';
 export * from './File';

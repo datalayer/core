@@ -9,7 +9,7 @@ import {
   QueryClientContext,
   QueryClientProvider,
 } from '@tanstack/react-query';
-import { CenteredSpinner } from '../../components/display';
+import { CenteredSpinner } from '@datalayer/primer-addons';
 import { useIAMStore } from '../../state';
 import { useToast, useIAM } from '../../hooks';
 

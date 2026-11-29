@@ -5,7 +5,7 @@
 
 import type { JSX } from 'react';
 import { useEffect, useMemo, useState } from 'react';
-import { Box, Card } from '@datalayer/primer-addons';
+import { Box, Card, AdminLabel } from '@datalayer/primer-addons';
 import {
   ActionList,
   ActionMenu,
@@ -28,7 +28,6 @@ import { usePrincipalStore } from '../../hooks/usePrincipalStore';
 import { useBillingEntityStore } from '../../hooks/useBillingEntityStore';
 import { useSelectedPrincipal } from '../../hooks/useSelectedPrincipal';
 import { DisplayHandle, displayHandleText } from '../display/DisplayHandle';
-import { AdminLabel } from '../labels/StatusLabels';
 
 type TeamMembership = {
   uid: string;

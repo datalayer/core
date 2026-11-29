@@ -8,9 +8,12 @@ import React from 'react';
 import { type Id, toast } from 'react-toastify';
 import type { Notification } from '@jupyterlab/apputils';
 import { Button } from '@primer/react';
-import type { VariantType } from './../components/buttons';
+import {
+  defaultAutoClose,
+  toastQueue,
+  type VariantType,
+} from '@datalayer/primer-addons';
 import { isInsideJupyterLab } from '../utils';
-import { defaultAutoClose, toastQueue } from '../components/toast/toastQueue';
 
 // `@datalayer/jupyter-react` and `@jupyterlab/apputils` are heavy (they pull
 // JupyterLab / CodeMirror / lumino) and are only needed when running INSIDE
