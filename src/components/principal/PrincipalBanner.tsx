@@ -9,7 +9,7 @@
  * can immediately see which principal a settings page applies to.
  */
 
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import { Label, Text } from '@primer/react';
 import {
   OrganizationIcon,
@@ -50,44 +50,39 @@ export const PrincipalBanner = ({
       : PersonIcon;
 
   const accent = isOrganization ? 'done' : isTeam ? 'attention' : 'accent';
-  const bg = isOrganization
-    ? 'done.subtle'
-    : isTeam
-      ? 'attention.subtle'
-      : 'accent.subtle';
-  const borderColor = isOrganization
-    ? 'done.muted'
-    : isTeam
-      ? 'attention.muted'
-      : 'accent.muted';
+  // Primer Addons' Card in the principal's tone, so it follows the theme: a
+  // user is accent, a team attention; an organization is done, a tone the
+  // Card has no variant for, so its wash and hairline are the done tokens.
+  const variant = isTeam ? 'attention' : 'accent';
+  const toneProps = isOrganization
+    ? { bg: 'done.subtle', borderColor: 'done.muted' }
+    : {};
   const fg = isOrganization ? 'done.fg' : isTeam ? 'attention.fg' : 'accent.fg';
 
   return (
-    <Box
-      display="flex"
+    <Card
+      border
+      shadow="none"
+      variant={variant}
+      {...toneProps}
+      flexDirection="row"
       alignItems="center"
       gap={3}
       p={3}
-      border="1px solid"
-      borderColor={borderColor}
-      borderRadius={2}
-      bg={bg}
     >
-      <Box
+      <Card
+        border
+        shadow="none"
+        rounded="full"
         width={40}
         height={40}
-        display="flex"
         alignItems="center"
         justifyContent="center"
-        borderRadius="50%"
-        bg="canvas.default"
-        border="1px solid"
-        borderColor={borderColor}
         color={fg}
         flex="0 0 auto"
       >
         <Icon size={20} />
-      </Box>
+      </Card>
       <Box minWidth={0} flex={1}>
         <Box display="flex" alignItems="center" gap={2} flexWrap="wrap">
           <Text
@@ -127,7 +122,7 @@ export const PrincipalBanner = ({
           {rightContent}
         </Box>
       ) : null}
-    </Box>
+    </Card>
   );
 };
 

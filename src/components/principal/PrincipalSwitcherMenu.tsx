@@ -5,7 +5,7 @@
 
 import type { JSX } from 'react';
 import { useEffect, useMemo, useState } from 'react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import {
   ActionList,
   ActionMenu,
@@ -297,33 +297,25 @@ export function PrincipalSwitcherMenu({
       <ActionMenu>
         <ActionMenu.Anchor>
           {showClosedBorder ? (
-            <Box
+            // Primer Addons' Card, clicked: its hairline, hover and focus
+            // ring follow the theme.
+            <Card
               as="button"
               type="button"
+              interactive
+              shadow="none"
+              variant="subtle"
+              rounded="control"
               aria-label="Switch principal"
               width={fullWidth ? '100%' : 'auto'}
               boxSizing="border-box"
               px={2}
               py={2}
               fontSize={0}
-              display="flex"
+              flexDirection="row"
               alignItems="center"
               justifyContent="space-between"
               gap={2}
-              bg="canvas.subtle"
-              border="1px solid"
-              borderColor="border.default"
-              borderRadius={2}
-              cursor="pointer"
-              textAlign="left"
-              transition="background-color 120ms ease"
-              hover={{ bg: 'canvas.subtle' }}
-              focusVisible={{
-                bg: 'canvas.subtle',
-                outline: '2px solid',
-                outlineColor: 'accent.emphasis',
-                outlineOffset: '2px',
-              }}
             >
               <Box
                 display="inline-flex"
@@ -369,7 +361,7 @@ export function PrincipalSwitcherMenu({
               >
                 <TriangleDownIcon size={12} />
               </Box>
-            </Box>
+            </Card>
           ) : (
             <Button
               variant="invisible"
