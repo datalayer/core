@@ -147,7 +147,7 @@ def test_credits_add_reads_the_balance_and_sets_it_plus_the_amount(
         The handle's profile, then the balance.
         """
         calls.append(("GET", url, None))
-        if url.endswith("/users/public/datalayer-demo"):
+        if url.endswith("/users/public/datalayer-platform"):
             return _Response(200, {"profile": {"uid": "01M4BDHQWKVGT55RS5AQPC430T"}})
         return _Response(200, {"credits": {"credits": 3689.14}})
 
@@ -161,13 +161,13 @@ def test_credits_add_reads_the_balance_and_sets_it_plus_the_amount(
     monkeypatch.setattr(users, "DatalayerClient", _Client)
     monkeypatch.setattr(users.requests, "get", get)
     monkeypatch.setattr(users.requests, "put", put)
-    answer = CliRunner().invoke(users.app, ["credits", "add", "datalayer-demo", "500"])
+    answer = CliRunner().invoke(users.app, ["credits", "add", "datalayer-platform", "500"])
     assert answer.exit_code == 0, answer.stdout
     credits_url = (
         "https://iam.test/api/iam/v1/usage/credits/users/01M4BDHQWKVGT55RS5AQPC430T"
     )
     assert calls == [
-        ("GET", "https://iam.test/api/iam/v1/users/public/datalayer-demo", None),
+        ("GET", "https://iam.test/api/iam/v1/users/public/datalayer-platform", None),
         ("GET", credits_url, None),
         ("PUT", credits_url, {"credits": pytest.approx(4189.14)}),
     ]
