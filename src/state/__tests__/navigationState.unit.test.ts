@@ -20,7 +20,8 @@ import { forgetSessionState } from '../sessionEnd';
 import {
   isAgentsShellPath,
   NAVIGATION_VIEW_HOMES,
-  isHostedAppRoute,
+  isAgentShellPath,
+  isHostedAgentRoute,
   isRememberableRoute,
   isShellNeutralRoute,
   navigationStore,
@@ -44,15 +45,17 @@ describe('where each shell was left', () => {
     expect(routeForView('studio')).toBe('/studio');
     expect(routeForView('agentify')).toBe(NAVIGATION_VIEW_HOMES.agentify);
     expect(routeForView('admin')).toBe('/admin');
-    // The Power shell's own address, not the root: the root is the Studio's.
-    expect(routeForView('home')).toBe('/platform');
+    expect(routeForView('home')).toBe('/sessions');
+    expect(routeForView('apps')).toBe('/agents');
   });
 
-  it('files the Studio under its own shell, and the root under the Personal shell', () => {
+  it('files the Studio under its own shell, and the root under the Home shell', () => {
     expect(viewForRoute('/')).toBe('agents');
     expect(viewForRoute('/?tab=recent')).toBe('agents');
     expect(viewForRoute('/studio')).toBe('studio');
-    expect(viewForRoute('/studio/apps/new?from=template')).toBe('studio');
+    expect(viewForRoute('/studio/agents/new?from=template')).toBe('apps');
+    expect(viewForRoute('/studio/agents')).toBe('studio');
+    expect(viewForRoute('/studio/scenes/s1/edit')).toBe('studio');
     expect(viewForRoute('/studios')).toBe('home');
     expect(viewForRoute('/settings/profile')).toBe('studio');
     expect(viewForRoute('/settingsx')).toBe('home');
@@ -95,6 +98,8 @@ describe('where each shell was left', () => {
     expect(isShellNeutralRoute('/decks/funding/seed')).toBe(true);
     expect(viewForRoute('/decks/funding/seed', 'admin')).toBe('admin');
     expect(isRememberableRoute('/decks/funding/seed')).toBe(false);
+    expect(isShellNeutralRoute('/visitors/decks/funding')).toBe(true);
+    expect(viewForRoute('/visitors/decks', 'apps')).toBe('apps');
     // And their list, at /presentations.
     expect(isShellNeutralRoute('/presentations')).toBe(true);
     expect(viewForRoute('/presentations', 'agentify')).toBe('agentify');
@@ -103,8 +108,8 @@ describe('where each shell was left', () => {
     expect(viewForRoute('/docs/cli', 'agentify')).toBe('agentify');
     expect(viewForRoute('/docs', 'studio')).toBe('studio');
     // A shell's own page is its shell's, whatever the reader was in.
-    expect(viewForRoute('/power', 'studio')).toBe('home');
-    expect(viewForRoute('/studio/apps', 'home')).toBe('studio');
+    expect(viewForRoute('/sessions', 'studio')).toBe('home');
+    expect(viewForRoute('/studio/agents', 'home')).toBe('studio');
     // So neither is a page a shell returns to, nor one that moves the shell.
     expect(isRememberableRoute('/settings/profile')).toBe(false);
     expect(isRememberableRoute('/docs/cli')).toBe(false);
@@ -122,32 +127,29 @@ describe('where each shell was left', () => {
     expect(viewForRoute('/agentspecs/skills')).toBe('studio');
     expect(viewForRoute('/agentspecsx')).toBe('home');
     expect(isShellNeutralRoute('/agentspecsx')).toBe(false);
-    expect(viewForRoute('/power')).toBe('home');
+    expect(viewForRoute('/sessions')).toBe('home');
     expect(isRememberableRoute('/')).toBe(true);
-    expect(isRememberableRoute('/power')).toBe(true);
-    // Opening the root is being in the Agents shell, and coming back returns there.
+    expect(isRememberableRoute('/sessions')).toBe(true);
+    // Opening the root is being in the Home shell, and coming back returns there.
     navigationStore.getState().rememberRoute('/');
     expect(navigationStore.getState().view).toBe('agents');
     expect(navigationStore.getState().routeForView('agents')).toBe('/');
     expect(navigationStore.getState().routeForView('studio')).toBe('/studio');
   });
 
-  it('files the Agents shell and returns to the page it was left on', () => {
+  it('files the Home shell and returns to the page it was left on', () => {
     expect(NAVIGATION_VIEW_HOMES.agents).toBe('/home');
     expect(viewForRoute('/home')).toBe('agents');
     expect(viewForRoute('/home/integrations')).toBe('agents');
-    // Moved to /home (1 December 2026): no shell claims the old addresses.
-    expect(viewForRoute('/agents')).toBe('home');
-    expect(viewForRoute('/agents/integrations')).toBe('home');
+    expect(viewForRoute('/agents')).toBe('apps');
     expect(viewForRoute('/agents/personal/shopper')).toBe('agents');
     expect(viewForRoute('/agents/technology/aws-steward?x=1')).toBe('agents');
     expect(viewForRoute('/agents/business')).toBe('agents');
-    // The person's running agents and the other `/agents/…` pages stay the Platform's.
+    // The platform's other `/agents/…` pages and the running agents are the Platform's.
     expect(viewForRoute('/agents/runtimes')).toBe('home');
-    expect(viewForRoute('/agents/rt-123')).toBe('home');
     expect(viewForRoute('/agents/monitoring/usage')).toBe('home');
+    expect(viewForRoute('/runtime-agents/rt-123')).toBe('home');
     expect(viewForRoute('/agentsx')).toBe('home');
-    // `/personal` is gone: no shell claims it.
     expect(viewForRoute('/personal')).toBe('home');
     expect(isAgentsShellPath('/agents/personalx')).toBe(false);
     const state = navigationStore.getState();
@@ -155,7 +157,7 @@ describe('where each shell was left', () => {
     expect(navigationStore.getState().view).toBe('agents');
     state.rememberRoute('/studio/scenes');
     expect(navigationStore.getState().view).toBe('studio');
-    // Switching back to Agents comes back to the Accountant, not its Home.
+    // Switching back to Home comes back to the Accountant, not its Home page.
     expect(navigationStore.getState().routeForView('agents')).toBe(
       '/agents/business/accountant',
     );
@@ -196,21 +198,43 @@ describe('where each shell was left', () => {
     // So the toggle can take them to Agentify: it is not "already there".
     expect(viewForRoute('/agentify/tutor?tab=home')).toBe('agentify');
     expect(viewForRoute('/admin/users')).toBe('admin');
-    // The SVG gallery is the admin sidebar's (28 October 2026).
+    // The SVG gallery is the admin sidebar's.
     expect(viewForRoute('/svg')).toBe('admin');
     expect(viewForRoute('/svg/logo', 'home')).toBe('admin');
     expect(viewForRoute('/agentifyx')).toBe('home');
   });
 
-  it('gives the Apps a shell of its own: its app pages and its workspace', () => {
-    expect(viewForRoute('/apps/apps/abc')).toBe('apps');
-    expect(viewForRoute('/apps')).toBe('apps');
-    expect(viewForRoute('/appsx')).toBe('home');
-    // The former address names no shell of its own any more: no redirect.
-    expect(viewForRoute('/loop/apps/abc')).toBe('home');
-    expect(NAVIGATION_VIEW_HOMES.apps).toBe('/apps/apps');
+  it('gives the Agent sidebar a shell of its own: its pages, the hosted agents, the app pages and the benchmarks', () => {
+    for (const route of [
+      '/agents',
+      '/agents/home',
+      '/agents/agents',
+      '/agents/agents/abc',
+      '/agents/runtime-agents',
+      '/agents/plays',
+      '/agents/deployments?x=1',
+      '/agents/exchange-desk',
+      '/agents/exchange-desk/preview/3',
+      '/studio/agents/new',
+      '/studio/agents/01ABC',
+      '/studio/readiness',
+      '/benchmarks',
+      '/evals/e1',
+    ]) {
+      expect([route, viewForRoute(route)]).toEqual([route, 'apps']);
+      expect(isAgentShellPath(route.split('?')[0])).toBe(true);
+    }
+    expect(viewForRoute('/apps')).toBe('home');
+    expect(viewForRoute('/apps/apps')).toBe('home');
+    expect(viewForRoute('/runtime-agents/rt-1')).toBe('home');
+    expect(NAVIGATION_VIEW_HOMES.apps).toBe('/agents');
     navigationStore.setState({ lastRouteByView: {} });
-    expect(navigationStore.getState().routeForView('apps')).toBe('/apps/apps');
+    expect(navigationStore.getState().routeForView('apps')).toBe('/agents');
+    navigationStore.getState().rememberRoute('/agents/runs');
+    expect(navigationStore.getState().view).toBe('apps');
+    expect(navigationStore.getState().routeForView('apps')).toBe(
+      '/agents/runs',
+    );
   });
 
   it('gives the spaces a shell of their own, with the work they hold', () => {
@@ -230,8 +254,7 @@ describe('where each shell was left', () => {
       '/contents?kind=notebook',
     ]) {
       expect(viewForRoute(route)).toBe('spaces');
-      // Whatever shell the reader came from: the layouts ask with one, and a
-      // shell-neutral `/decks` answered with it (the user, 12 November 2026).
+      // Whatever shell the reader came from: the layouts ask with one.
       expect(viewForRoute(route, 'home')).toBe('spaces');
     }
     expect(isShellNeutralRoute('/decks')).toBe(false);
@@ -252,7 +275,7 @@ describe('where each shell was left', () => {
     );
     // Sessions does not return to a page of the Spaces shell.
     navigationStore.setState({ lastRouteByView: { home: '/items' } });
-    expect(navigationStore.getState().routeForView('home')).toBe('/platform');
+    expect(navigationStore.getState().routeForView('home')).toBe('/sessions');
   });
 
   it('gives the research areas a shell of their own, the papers with them', () => {
@@ -282,21 +305,14 @@ describe('where each shell was left', () => {
   });
 
   it('never sends a shell to a page that is not its own', () => {
-    // What an earlier version could leave behind.
     navigationStore.setState({
       lastRouteByView: { agentify: '/items', home: '/agentify/tutor' },
     });
     const { routeForView } = navigationStore.getState();
     expect(routeForView('agentify')).toBe('/agentify');
-    expect(routeForView('home')).toBe('/platform');
-  });
-
-  it('never sends Power to the root, which is the Studio', () => {
-    // The Power shell's page, before it had `/power`.
-    navigationStore.setState({ lastRouteByView: { home: '/' } });
-    expect(navigationStore.getState().routeForView('home')).toBe('/platform');
+    expect(routeForView('home')).toBe('/sessions');
     navigationStore.setState({ lastRouteByView: { home: '/?tab=recent' } });
-    expect(navigationStore.getState().routeForView('home')).toBe('/platform');
+    expect(navigationStore.getState().routeForView('home')).toBe('/sessions');
   });
 
   it('does not remember the doors: sign-in, OAuth callbacks, the documentation', () => {
@@ -354,18 +370,18 @@ describe('what the last visit left', () => {
   beforeEach(forgetBrowser);
   afterEach(forgetBrowser);
 
-  it('opens on the Agents shell for a reader who never chose one', async () => {
+  it('opens on the Home shell for a reader who never chose one', async () => {
     const state = await open();
     expect(state.view).toBe('agents');
     expect(state.routeForView(state.view)).toBe('/home');
     expect(state.lastRouteByView).toEqual({});
   });
 
-  it('honours the shell a cookie from before the Studio names', async () => {
+  it('honours the shell a cookie names', async () => {
     document.cookie = `${SHELL_COOKIE}=home; path=/`;
     const state = await open();
     expect(state.view).toBe('home');
-    expect(state.routeForView(state.view)).toBe('/platform');
+    expect(state.routeForView(state.view)).toBe('/sessions');
   });
 
   it('keeps the other shells a cookie names, and ignores one it does not know', async () => {
@@ -375,29 +391,24 @@ describe('what the last visit left', () => {
     expect((await open()).view).toBe('research');
     document.cookie = `${SHELL_COOKIE}=agents; path=/`;
     expect((await open()).view).toBe('agents');
-    // `personal`, the shell's name until 18 November 2026, names no shell now.
     document.cookie = `${SHELL_COOKIE}=personal; path=/`;
     expect((await open()).view).toBe('agents');
     document.cookie = `${SHELL_COOKIE}=power; path=/`;
     expect((await open()).view).toBe('agents');
   });
 
-  it('drops the root an earlier version wrote down as the Power shell page', async () => {
+  it('drops a page written down under a shell it is not of', async () => {
     document.cookie = `${SHELL_COOKIE}=home; path=/`;
-    // As zustand's `persist` wrote it, when the landing kept this store.
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({
-        state: {
-          lastRouteByView: {
-            home: '/',
-            agentify: '/agentify/tutor',
-            admin: '/items',
-            elsewhere: '/settings',
-          },
-          tabsByView: { library: 'featured' },
+        lastRouteByView: {
+          home: '/',
+          agentify: '/agentify/tutor',
+          admin: '/items',
+          elsewhere: '/settings',
         },
-        version: 0,
+        tabsByView: { library: 'featured' },
       }),
     );
     const state = await open();
@@ -405,7 +416,7 @@ describe('what the last visit left', () => {
     // The root, a page filed under the wrong shell and a shell that does not
     // exist are gone from the store itself, so no later write puts them back.
     expect(state.lastRouteByView).toEqual({ agentify: '/agentify/tutor' });
-    expect(state.routeForView('home')).toBe('/platform');
+    expect(state.routeForView('home')).toBe('/sessions');
     expect(state.routeForView('admin')).toBe('/admin');
     expect(state.tabsByView).toEqual({ library: 'featured' });
 
@@ -414,13 +425,13 @@ describe('what the last visit left', () => {
     expect(written.lastRouteByView).toEqual({ agentify: '/agentify/tutor' });
   });
 
-  it('drops a hosted application an earlier visit left as the Apps page', async () => {
+  it('drops a hosted agent written down as the Agent shell page', async () => {
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({
         view: 'apps',
         lastRouteByView: {
-          apps: '/apps/exchange-desk?thread=slack-c9ba48132fee7ed41e96f8ba555430b02b0c5c30',
+          apps: '/agents/exchange-desk?thread=slack-c9ba48132fee7ed41e96f8ba555430b02b0c5c30',
           agentify: '/agentify/tutor',
         },
       }),
@@ -447,52 +458,57 @@ describe('what the last visit left', () => {
 describe('a shell-neutral page keeps the shell the reader is in', () => {
   it('does not move the shell, nor become the page a shell returns to', () => {
     const store = navigationStore;
-    store.getState().rememberRoute('/power');
+    store.getState().rememberRoute('/sessions');
     expect(store.getState().view).toBe('home');
     store.getState().rememberRoute('/settings/profile');
     store.getState().rememberRoute('/docs/cli');
     expect(store.getState().view).toBe('home');
-    expect(store.getState().routeForView('home')).toBe('/power');
+    expect(store.getState().routeForView('home')).toBe('/sessions');
     expect(store.getState().routeForView('studio')).not.toMatch(
       /^\/(settings|docs)/,
     );
-    // Nor with a fragment: `/settings#profile` once read as the Studio's page.
+    // Nor with a fragment.
     store.getState().rememberRoute('/settings#profile');
     store.getState().rememberRoute('/docs#install');
     expect(store.getState().view).toBe('home');
-    expect(store.getState().routeForView('home')).toBe('/power');
+    expect(store.getState().routeForView('home')).toBe('/sessions');
   });
 });
 
-describe('a hosted application is visited, not returned to', () => {
-  it('tells an application at its address from the Apps shell pages', () => {
-    expect(isHostedAppRoute('/apps/exchange-desk')).toBe(true);
-    expect(isHostedAppRoute('/apps/exchange-desk?thread=slack-c9ba')).toBe(
+describe('a hosted agent is visited, not returned to', () => {
+  it('tells an agent at its address from the Agent shell pages', () => {
+    expect(isHostedAgentRoute('/agents/exchange-desk')).toBe(true);
+    expect(isHostedAgentRoute('/agents/exchange-desk?thread=slack-c9ba')).toBe(
       true,
     );
-    expect(isHostedAppRoute('/apps/exchange-desk/preview/3')).toBe(true);
+    expect(isHostedAgentRoute('/agents/exchange-desk/preview/3')).toBe(true);
     for (const page of [
-      '/apps/apps',
-      '/apps/apps/01M4WH6KD9HADNXRVAGA7WX9Y2',
-      '/apps/runs',
-      '/apps/home',
-      '/apps/contents/abc',
-      '/apps',
+      '/agents/agents',
+      '/agents/agents/01M4WH6KD9HADNXRVAGA7WX9Y2',
+      '/agents/runs',
+      '/agents/home',
+      '/agents/runtimes',
+      '/agents/personal',
+      '/agents/contents/abc',
+      '/agents',
+      '/agents/Not_A_Slug',
     ]) {
-      expect(isHostedAppRoute(page)).toBe(false);
+      expect([page, isHostedAgentRoute(page)]).toEqual([page, false]);
     }
   });
 
-  it('is never remembered as the Apps shell page', () => {
+  it('is never remembered as the Agent shell page', () => {
     navigationStore.setState({
       view: 'apps',
-      lastRouteByView: { apps: '/apps/runs' },
+      lastRouteByView: { apps: '/agents/runs' },
     });
     navigationStore
       .getState()
-      .rememberRoute('/apps/exchange-desk?thread=slack-c9ba');
-    expect(navigationStore.getState().lastRouteByView.apps).toBe('/apps/runs');
-    expect(isRememberableRoute('/apps/exchange-desk')).toBe(false);
-    expect(isRememberableRoute('/apps/apps')).toBe(true);
+      .rememberRoute('/agents/exchange-desk?thread=slack-c9ba');
+    expect(navigationStore.getState().lastRouteByView.apps).toBe(
+      '/agents/runs',
+    );
+    expect(isRememberableRoute('/agents/exchange-desk')).toBe(false);
+    expect(isRememberableRoute('/agents/agents')).toBe(true);
   });
 });
