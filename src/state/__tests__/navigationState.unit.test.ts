@@ -40,7 +40,7 @@ describe('where each shell was left', () => {
 
   it('opens a shell never visited on its home page', () => {
     const { routeForView } = navigationStore.getState();
-    expect(routeForView('agents')).toBe('/agents');
+    expect(routeForView('agents')).toBe('/home');
     expect(routeForView('studio')).toBe('/studio');
     expect(routeForView('agentify')).toBe(NAVIGATION_VIEW_HOMES.agentify);
     expect(routeForView('admin')).toBe('/admin');
@@ -133,12 +133,15 @@ describe('where each shell was left', () => {
   });
 
   it('files the Agents shell and returns to the page it was left on', () => {
-    expect(NAVIGATION_VIEW_HOMES.agents).toBe('/agents');
-    expect(viewForRoute('/agents')).toBe('agents');
+    expect(NAVIGATION_VIEW_HOMES.agents).toBe('/home');
+    expect(viewForRoute('/home')).toBe('agents');
+    expect(viewForRoute('/home/integrations')).toBe('agents');
+    // Moved to /home (1 December 2026): no shell claims the old addresses.
+    expect(viewForRoute('/agents')).toBe('home');
+    expect(viewForRoute('/agents/integrations')).toBe('home');
     expect(viewForRoute('/agents/personal/shopper')).toBe('agents');
     expect(viewForRoute('/agents/technology/aws-steward?x=1')).toBe('agents');
     expect(viewForRoute('/agents/business')).toBe('agents');
-    expect(viewForRoute('/agents/integrations')).toBe('agents');
     // The person's running agents and the other `/agents/…` pages stay the Platform's.
     expect(viewForRoute('/agents/runtimes')).toBe('home');
     expect(viewForRoute('/agents/rt-123')).toBe('home');
@@ -354,7 +357,7 @@ describe('what the last visit left', () => {
   it('opens on the Agents shell for a reader who never chose one', async () => {
     const state = await open();
     expect(state.view).toBe('agents');
-    expect(state.routeForView(state.view)).toBe('/agents');
+    expect(state.routeForView(state.view)).toBe('/home');
     expect(state.lastRouteByView).toEqual({});
   });
 

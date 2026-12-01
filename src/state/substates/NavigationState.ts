@@ -37,16 +37,16 @@ import { registerSessionState } from '../sessionEnd';
 /**
  * The shells of the signed-in application.
  *
- * `agents` is the person's own space — their Home and the agents put in
- * front of them (a Marketer, an Accountant, the Steward for AWS) — at
- * `/agents`: where a reader lands after signing in, what the root opens,
+ * `agents` is the person's own space, shown as *Home* — their Home and the
+ * agents put in front of them (a Marketer, an Accountant, the Steward for AWS) —
+ * at `/home`: where a reader lands after signing in, what the root opens,
  * and the default for somebody who has not chosen (the user, 14 November
- * 2026; it was `personal`, at `/personal`, until 18 November 2026: a cookie
- * still saying `personal` names no shell and is ignored). Its pages are
- * `/agents` itself, `/agents/integrations` and the categories with their
- * agents (`/agents/personal/shopper`); the person's running agents, at
- * `/agents/runtimes` and `/agents/<runtime>`, and the other `/agents/…`
- * pages stay the Platform's. `studio` is where an agentic UI application is composed, validated
+ * 2026; at `/agents` until 1 December 2026: a cookie still saying `personal`
+ * names no shell and is ignored). Its pages are `/home` and what is under it
+ * (`/home/integrations`), and the categories with their agents, which keep
+ * the public landing's addresses (`/agents/personal/shopper`); the person's
+ * running agents, at `/agents/runtimes` and `/agents/<runtime>`, and the
+ * other `/agents/…` pages stay the Platform's. `studio` is where an agentic UI application is composed, validated
  * and shipped, at `/studio`. `home` is the whole platform, shown as *Power*, at `/power`: the key
  * is kept so a cookie written before the Studio existed still names the
  * shell it meant. `agentify` is the business cases; `admin` is the
@@ -71,8 +71,8 @@ export type NavigationView =
 
 /** The shells, and where each one opens when it has not been visited. */
 export const NAVIGATION_VIEW_HOMES: Record<NavigationView, string> = {
-  // The person's own space: its Home (14 November 2026; `/agents` since 18 November 2026).
-  agents: '/agents',
+  // The person's own space: its Home (14 November 2026; at `/home` since 1 December 2026).
+  agents: '/home',
   studio: '/studio',
   // Not `/`: the root is the Studio's, so the Platform shell has an address
   // of its own to be sent to. It was `/power` until 2026-10-09, when the
@@ -401,21 +401,18 @@ export const AGENTS_SHELL_CATEGORIES = [
 ] as const;
 
 /**
- * Whether a path is the Agents shell's: the root, `/agents` itself,
- * `/agents/integrations`, and each category with its agents. Every other
- * `/agents/…` page — the person's running agents at `/agents/runtimes` and
- * `/agents/<runtime>`, the monitoring — is the Platform's.
+ * Whether a path is the Home shell's: the root, `/home` and what is under it,
+ * and each category with its agents (`/agents/<category>[/<agent>]`). Every
+ * other `/agents/…` page — the person's running agents at `/agents/runtimes`
+ * and `/agents/<runtime>`, the monitoring — is the Platform's.
  */
 export function isAgentsShellPath(path: string): boolean {
-  if (path === '/' || path === '/agents' || path === '/agents/') {
+  if (path === '/' || path === '/home' || path.startsWith('/home/')) {
     return true;
   }
   const rest = path.startsWith('/agents/') ? path.slice('/agents/'.length) : '';
   const first = rest.split('/')[0];
-  return (
-    first === 'integrations' ||
-    (AGENTS_SHELL_CATEGORIES as readonly string[]).includes(first)
-  );
+  return (AGENTS_SHELL_CATEGORIES as readonly string[]).includes(first);
 }
 
 export function viewForRoute(
