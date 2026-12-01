@@ -492,6 +492,8 @@ describe('a hosted agent is visited, not returned to', () => {
       '/agents/contents/abc',
       '/agents',
       '/agents/Not_A_Slug',
+      '/agents/about',
+      '/agents/integrations',
     ]) {
       expect([page, isHostedAgentRoute(page)]).toEqual([page, false]);
     }

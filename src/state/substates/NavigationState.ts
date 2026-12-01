@@ -302,7 +302,8 @@ export const AGENTS_SHELL_CATEGORIES = [
 /**
  * Every segment `/agents` holds for a page of its own, which a hosted agent's
  * `/agents/<slug>` can therefore never be: the Agent sidebar's pages, the
- * Home shell's categories, and the platform's other `/agents/…` pages.
+ * Home shell's categories, the platform's other `/agents/…` pages, and the
+ * site's pages read signed in under `/agents` (`/agents/about`…).
  * ai-agents reserves the same addresses (`datalayer_common.reserved.agent_addresses`).
  */
 export const AGENTS_RESERVED_SLUGS: readonly string[] = [
@@ -330,6 +331,21 @@ export const AGENTS_RESERVED_SLUGS: readonly string[] = [
   'specs',
   'storage',
   'tool-approvals',
+  'about',
+  'careers',
+  'community',
+  'connect',
+  'contact',
+  'docs',
+  'integrations',
+  'partners',
+  'pricing',
+  'privacy',
+  'research',
+  'terms',
+  'tutorials',
+  'use-cases',
+  'usecases',
 ];
 
 /** How a hosted agent's slug is written: one DNS label. */
