@@ -305,8 +305,8 @@ export const OtelLiveSpans: React.FC<OtelLiveSpansProps> = ({
         </Button>
       </Box>
       {/* Beside the list only while a span is open: with none, the list
-          takes the whole width (the user, 17 November 2026: the Agent
-          Inspector's table filled three fifths of its dialog). */}
+          takes the whole width, so the Agent Inspector's table fills its
+          dialog. */}
       <Box
         display={side && selectedSpan ? 'grid' : 'block'}
         gridTemplateColumns={

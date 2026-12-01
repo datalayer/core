@@ -35,9 +35,8 @@ export type SecretNewProps = {
   /**
    * The list to return to once the secret is created.
    *
-   * It was hardcoded to a settings address this view no longer lives at, so a
-   * caller that mounted it elsewhere — and passed this prop, which did not
-   * exist — landed on a dead URL after every successful save.
+   * The view does not hardcode a settings address: a caller that mounts it
+   * elsewhere passes where its list lives.
    */
   secretsListRoute?: string;
 };
@@ -125,9 +124,8 @@ export const SecretNew = ({
         name: formValues.name!,
         description: formValues.description!,
         // As it is: a secret has one representation end to end
-        // (E3-05). This used to `btoa` and nothing on the read
-        // side undid it, so a build secret arrived at its build encoded and
-        // opened nothing.
+        // (E3-05). Nothing on the read side decodes, so an encoded value
+        // would arrive at its build encoded and open nothing.
         value: formValues.value!,
       },
       {

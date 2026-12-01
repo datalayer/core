@@ -377,7 +377,7 @@ export const McpHome = ({
         </>
       )}
 
-      {/* The cards in the order of the tabs they open (the user, 29 November 2026). */}
+      {/* The cards in the order of the tabs they open. */}
       {showSummaries && (
         <Box
           display="grid"

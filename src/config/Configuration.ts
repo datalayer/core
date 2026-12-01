@@ -5,11 +5,7 @@
 
 import { ISignal, Signal } from '@lumino/signaling';
 import { coreStore } from '../state';
-import {
-  CONTROL_PLANE_URL,
-  DEFAULT_PLANE_URLS,
-  RUNTIMES_PLANE_URL,
-} from './planes';
+import { DEFAULT_PLANE_URLS, RUNTIMES_PLANE_URL } from './planes';
 
 export const FORCE_ACTIVATE_RUNTIMES_PLUGINS = false;
 
@@ -206,23 +202,15 @@ export class DatalayerConfiguration {
 }
 
 /**
- * Default configuration values for Datalayer
- */
-/**
- * Where a service lives when nothing says otherwise: the control plane.
- *
- * Kept under its old name for the callers that have it; the table every
- * service is read from is `DEFAULT_PLANE_URLS` in `config/planes`.
- */
-export const DEFAULT_DATALAYER_SERVICE_URL = CONTROL_PLANE_URL;
-
-/**
  * Where the Contents service lives when nothing says otherwise.
  *
- * Not the generic default: Contents runs on the runtimes plane, where the NFS that backs the Home Folder and Volumes lives.
+ * Not the control plane: Contents runs on the runtimes plane, where the NFS that backs the Home Folder and Volumes lives.
  */
 export const DEFAULT_DATALAYER_CONTENTS_URL = RUNTIMES_PLANE_URL;
 
+/**
+ * Default configuration values for Datalayer.
+ */
 export const DEFAULT_DATALAYER_CONFIG: Partial<IDatalayerCoreConfig> = {
   ...DEFAULT_PLANE_URLS,
   credits: 100,

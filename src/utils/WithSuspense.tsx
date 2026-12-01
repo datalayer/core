@@ -24,11 +24,9 @@ const Loading = (props: ILoadingProps) => {
 /**
  * A lazily-loaded route, with something to look at while it arrives.
  *
- * `skeleton` was a boolean between one grey box and **nothing at all**, and
- * nothing was the default — so every route in the application showed a blank
- * page for as long as its chunk took, which for an editor is seconds. It now
- * also takes a node, so a route can hand over a drawing of the thing that is
- * coming rather than a hole where it will be.
+ * `skeleton` is a boolean (one grey box, or nothing at all) or a node, so a
+ * route can hand over a drawing of the thing that is coming rather than a
+ * blank page for as long as its chunk takes, which for an editor is seconds.
  */
 export const WithSuspense =
   (Component: any, preload = true, skeleton: boolean | ReactNode = false) =>

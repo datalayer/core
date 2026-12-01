@@ -12,9 +12,9 @@
  * How the evals API is reached.
  *
  * One place builds the AI Agents origin, the `/api/ai-agents/v1` prefix and
- * the account scope. The landings UI used to assemble those in three views;
- * a service origin that moves then broke three places, silently. Here it
- * is one, and the contract tests on both sides read this module's paths.
+ * the account scope, so a service origin that moves is changed in one place
+ * rather than breaking several silently, and the contract tests on both
+ * sides read this module's paths.
  *
  * Account scope: the service answers for the caller unless `account_uid`
  * names an organization or a team the caller belongs to, in which case the

@@ -9,7 +9,7 @@
  */
 
 /**
- * Where a navigation lands (the user, 6 November 2026): the top of the page
+ * Where a navigation lands: the top of the page
  * and of every `data-scroll-root` panel by default, an element by its id
  * when one is named, nowhere when `false`.
  */

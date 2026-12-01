@@ -151,8 +151,8 @@ const TYPE_ORDER: Record<string, number> = {
  * The colours ECharts draws its text, axes, grid lines and tooltip with.
  * A canvas reads no CSS variable, so they are read off a probe the theme
  * colours (fg.default, fg.muted, border.muted, canvas.overlay), resolved to
- * what the colour mode makes them: hard-coded, the axes and the tooltip were
- * light-mode only and unreadable in the dark (28 October 2026).
+ * what the colour mode makes them: hard-coded, the axes and the tooltip would
+ * be light-mode only and unreadable in the dark.
  */
 export interface ChartInk {
   text: string;

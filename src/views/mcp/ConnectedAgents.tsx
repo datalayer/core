@@ -174,7 +174,7 @@ export const ConnectedAgents = ({
       header: 'Allowed to',
       id: 'scopes',
       // Room for its scopes, which wrap inside the cell rather than run
-      // over the dates beside it (30 October 2026).
+      // over the dates beside it.
       width: 'grow',
       minWidth: '240px',
       renderCell: row => <ScopeList scopes={row.scopes} />,

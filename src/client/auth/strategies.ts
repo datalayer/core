@@ -54,7 +54,7 @@ abstract class BaseAuthStrategy implements AuthStrategy {
       banner_s: response.profile.banner_s,
     };
 
-    return new UserDTO(userData, undefined);
+    return new UserDTO(userData);
   }
 }
 

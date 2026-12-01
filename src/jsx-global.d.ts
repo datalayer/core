@@ -6,7 +6,7 @@
 /**
  * `@primer/react` 37 types its polymorphic `as` prop (`Heading`, `Text`,
  * `Link`, `Table.Title`, ...) against the global `JSX` namespace, which
- * `@types/react` 19 no longer declares: the only global `JSX` left is the one
+ * `@types/react` 19 does not declare: the only global `JSX` left is the one
  * `@github/relative-time-element` adds, so `keyof JSX.IntrinsicElements` is
  * `'relative-time'` and every `as="h3"` fails to type-check. Restore the
  * global namespace from React's own.

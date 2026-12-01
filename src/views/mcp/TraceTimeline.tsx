@@ -66,7 +66,7 @@ export interface TimelineRow {
  * that happens: an end that will not parse is `NaN`, and every comparison
  * with `NaN` is false, so it falls to `start` along with an end that is
  * merely backwards. A `Number.isFinite` check beside it reads as belt and
- * braces but is dead code — which is what the mutation run showed.
+ * braces but is dead code, as mutation testing shows.
  *
  * The `NaN` case is the one that matters. A single unparseable timestamp
  * left in would poison the window every other bar is measured against, and

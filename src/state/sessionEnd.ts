@@ -6,11 +6,11 @@
 /**
  * What a session leaves in the browser, forgotten when the session ends.
  *
- * Signing out used to reset the query cache and nothing else. The current
- * space, the selected principal and the billing entity are persisted — in
- * cookies the next page load restores, and in local storage — and they
- * survived it: the next person to sign in on the browser opened on the
- * previous one's space, under the previous one's principal.
+ * Resetting the query cache is not enough. The current space, the selected
+ * principal and the billing entity are persisted — in cookies the next page
+ * load restores, and in local storage — and would survive it: the next person
+ * to sign in on the browser would open on the previous one's space, under the
+ * previous one's principal.
  *
  * Two kinds of state, forgotten two ways:
  *

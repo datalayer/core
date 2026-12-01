@@ -4,9 +4,9 @@
  */
 
 /**
- * The share dialog's search asks IAM in IAM's words (27 November 2026): its
- * `personal` is IAM's `user`. Sent as `personal`, IAM dropped it and answered
- * no user at all for any search, only teams and organizations.
+ * The share dialog's search asks IAM in IAM's words: its `personal` is IAM's
+ * `user`. Sent as `personal`, IAM drops it and answers no user at all for any
+ * search, only teams and organizations.
  */
 
 import { describe, expect, it } from 'vitest';

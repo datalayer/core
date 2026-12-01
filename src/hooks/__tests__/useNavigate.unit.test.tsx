@@ -14,7 +14,7 @@
  * A plain click navigates in place. A modifier click asks for a new tab:
  * on a link to the destination the browser provides it, so the hook must
  * step aside; on a button there is no link, so the hook opens the tab
- * itself. That second case is the one that used to be swallowed.
+ * itself rather than swallow the click.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -157,8 +157,8 @@ describe('useNavigate with the click event', () => {
 });
 
 describe('useNavigate remembers a shell page only for somebody signed in', () => {
-  // A page read signed out (`/features`) came back as the Platform's last page
-  // after signing in, and the header's Platform opened it (2026-10-11).
+  // A page read signed out (`/features`) must not come back as the Platform's
+  // last page after signing in, for the header's Platform to open.
   afterEach(() => {
     signedInUser = undefined;
   });

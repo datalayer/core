@@ -20,8 +20,8 @@ const base = {
 
 describe('isBillingEntityEligible', () => {
   it('takes an organization with credits and no paid plan, whatever IAM said', () => {
-    // What prod1 answered on 2026-09-18 for organizations with credits and
-    // runs left: no plan name, is_eligible false.
+    // What IAM answers for organizations with credits and runs left: no
+    // plan name, is_eligible false.
     expect(
       isBillingEntityEligible({
         ...base,

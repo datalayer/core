@@ -156,7 +156,7 @@ export type IAnyOrganization = IOrganization | ISchool;
  * What an organization created from an AWS Marketplace subscription carries.
  *
  * The subscription status is the one AWS last told us, or `pending` until it
- * does. `pending` no longer locks the organization — usage is postpaid and
+ * does. `pending` does not lock the organization — usage is postpaid and
  * metered by AWS regardless; only `failed` and `cancelled` lock it read-only,
  * and the API says so on every refused mutation. A subscription may carry
  * several concurrent agreements, each identified by a licence ARN.

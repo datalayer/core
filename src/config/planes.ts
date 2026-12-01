@@ -19,11 +19,9 @@
  *
  * One table, imported by everything that needs a default host: the core
  * store's initial configuration, the configuration helpers, and any host
- * that wants to know where to point. It used to be a literal in each of
- * those, and the examples' Makefile besides, so a service that changed plane
- * was corrected in some places and not others — inference was still pinned
- * to the control plane by the examples after it moved, and every in-page
- * agent there failed to reach it.
+ * that wants to know where to point. A literal in each of those would let a
+ * service that changes plane be corrected in some places and not others, and
+ * leave the agents that call it pointing at the wrong one.
  *
  * No imports, so anything may import it without a cycle.
  *

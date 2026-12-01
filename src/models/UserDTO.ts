@@ -9,7 +9,6 @@
  * @module models/UserDTO
  */
 
-import type { DatalayerCoreClient } from '../client';
 import { validateJSON } from '../api/utils/validation';
 
 /**
@@ -69,9 +68,8 @@ export class UserDTO {
    * Create a User instance.
    *
    * @param data - User data from API
-   * @param client - Client instance (currently unused but kept for compatibility)
    */
-  constructor(data: UserData, client?: DatalayerCoreClient) {
+  constructor(data: UserData) {
     this._data = data;
   }
 

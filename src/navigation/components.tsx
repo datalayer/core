@@ -48,15 +48,3 @@ export const NavigationLink = forwardRef<
 });
 
 NavigationLink.displayName = 'NavigationLink';
-
-/**
- * Compatibility export for react-router-dom Link
- * @deprecated Use NavigationLink
- */
-export const Link = NavigationLink;
-
-/**
- * Compatibility export for react-router-dom NavLink
- * @deprecated Use NavigationLink with custom styling
- */
-export const NavLink = NavigationLink;

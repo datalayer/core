@@ -4,7 +4,7 @@
  */
 
 /**
- * Credits level below which we refused to start a remote kernel
+ * Credits level below which we refuse to start a remote kernel
  * without explicit reservation.
  *
  * TODO what is a good LOW_CREDITS bar? - A better way would be to set it from a server settings or a cloud config.
@@ -57,7 +57,8 @@ export const availableCredits = (
   }
   const reserved = reservations.reduce(
     (consumed, reservation) =>
-      consumed + (Number.isFinite(reservation.credits) ? reservation.credits : 0),
+      consumed +
+      (Number.isFinite(reservation.credits) ? reservation.credits : 0),
     0,
   );
   return Math.max(0, balance - reserved);

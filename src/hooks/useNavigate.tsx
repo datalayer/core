@@ -44,8 +44,7 @@ export interface NavigateOptions {
    * element, by its id (with or without its `#`), scrolled into view once
    * the page has it; `false` to leave the scroll where it is. The page and
    * every scroll panel marked `data-scroll-root` are scrolled, so a layout
-   * that scrolls inside its own panel lands at the top too (the user,
-   * 6 November 2026: the Trust page opened scrolled down).
+   * that scrolls inside its own panel lands at the top too.
    */
   scroll?: boolean | string;
   /**
@@ -131,8 +130,7 @@ function isLinkTo(event: NavigateEvent, to: string): boolean {
  * The scroll panels a layout marks, beside the page itself: `data-scroll-root`,
  * or the `dla-scroll-root` class for a component that passes a class name but
  * no data attribute (Primer's `PageLayout.Content`, whose own element is the
- * one that scrolls; 9 November 2026, a card on /agentspecs/identities opened
- * its page scrolled down).
+ * one that scrolls).
  */
 const scrollRoots = (): HTMLElement[] =>
   Array.from(

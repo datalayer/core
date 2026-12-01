@@ -86,8 +86,8 @@ export interface McpObservabilityProps {
   onPaneChange: (pane: McpObservabilityPane) => void;
   /**
    * The panes offered, in this order; all three when unsaid. The Live pane
-   * reads the platform's own engine and is a platform administrator's
-   * (the user, 6 November 2026): an application shows an account its runs
+   * reads the platform's own engine and is a platform administrator's:
+   * an application shows an account its runs
    * and metrics, and its admin page the live engine.
    */
   panes?: readonly McpObservabilityPane[];
@@ -510,7 +510,7 @@ export const McpObservability = ({
 
       {pane === 'live' && (
         <Box display="grid" gap={3}>
-          {/* What runs and the engine side by side on a wide screen, one under the other on a narrow one (the user, 14 November 2026). */}
+          {/* What runs and the engine side by side on a wide screen, one under the other on a narrow one. */}
           <Box
             display="grid"
             gap={3}
@@ -518,8 +518,8 @@ export const McpObservability = ({
             alignItems="start"
           >
             {/* What is actually running first, which is what "live" means to
-              somebody who is not an operator, in a box as the engine's is
-              (the user, 12 November 2026). Polled rather than streamed: the
+              somebody who is not an operator, in a box as the engine's is.
+              Polled rather than streamed: the
               pane is refreshed by the hook itself every five seconds. */}
             <Card border shadow="none" p={3} display="grid" gap={2}>
               <Heading as="h3" sx={{ fontSize: 1 }}>

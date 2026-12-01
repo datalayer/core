@@ -21,7 +21,7 @@ export {
 } from './adapters/nextjs';
 
 // Native adapter utilities
-export { createNativeAdapter, createNativeNavigate } from './adapters/native';
+export { createNativeNavigate } from './adapters/native';
 
 // Export components if they exist
-export { NavigationLink, Link, NavLink } from './components';
+export { NavigationLink } from './components';

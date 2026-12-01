@@ -152,7 +152,7 @@ export function AnonymousKeyExpired({
             still alive, so the agent going quiet does not read as the page
             breaking.
 
-            It no longer promises that signing in brings the notebook back.
+            It does not promise that signing in brings the notebook back.
             That is the host's to keep, not this panel's: a host that swaps its
             routes when somebody signs in — the landing page does — unmounts
             the notebook, and a promise it cannot keep is worse than none.
@@ -166,7 +166,7 @@ export function AnonymousKeyExpired({
         </Text>
         {temporary && (
           /*
-            Or another trial key (the user, 6 November 2026): a new page gets
+            Or another trial key: a new page gets
             a new one, so the demo can go on without an account. The button
             reloads the browser rather than the chat, since the key is minted
             as the page opens; what was said is gone with it, and the line

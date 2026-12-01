@@ -66,8 +66,8 @@ export const APIKeyEdit = ({
   const deleteAPIKeyMutation = useDeleteAPIKey();
   const apiKeyValueMutation = useAPIKeyValue();
 
-  // The key's value, fetched only when reveal or copy is pressed (the user,
-  // 21 November 2026), never on load; forgotten when the page is left.
+  // The key's value, fetched only when reveal or copy is pressed, never on
+  // load; forgotten when the page is left.
   const [keyValue, setKeyValue] = useState<string>();
   const [keyValueVisible, setKeyValueVisible] = useState(false);
   const [keyValueCopied, setKeyValueCopied] = useState(false);

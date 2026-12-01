@@ -54,17 +54,15 @@ export type McpErrorStateFn = (
 /**
  * Where an application puts the surfaces these views link to.
  *
- * Required at every mount, with no defaults. There were defaults, naming the
- * layout the web application had when these views were written — the audit at
- * `/audit`, the runs at `/runs`. The application moved them under `/mcp`, and
- * every view mounted without `routes` went on linking to the old addresses:
- * the page rendered, the links looked right, and clicking one left the tabs
- * or landed on a route that had stopped existing.
+ * Required at every mount, with no defaults. A default would name one
+ * application's layout; when that application moves its pages, every view
+ * mounted without `routes` would go on linking to the old addresses: the page
+ * renders, the links look right, and clicking one leaves the tabs or lands on
+ * a route that does not exist.
  *
- * That was found four separate times by clicking, and fixed four times by
- * eye. A default here is a wrong answer that looks like a right one, so
- * there is none: an application that mounts these says where its own pages
- * are, or it does not compile.
+ * A default here is a wrong answer that looks like a right one, so there is
+ * none: an application that mounts these says where its own pages are, or it
+ * does not compile.
  */
 export interface McpRoutes {
   /** The dashboard: what the connected clients are doing right now. */

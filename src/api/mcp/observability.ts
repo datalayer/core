@@ -47,9 +47,8 @@ export const MCP_GATEWAY_SERVICE_NAME = 'jupyter-mcp-server';
 /**
  * The `service.name` a worker's relayed output is filed under.
  *
- * `mcp-worker` since the service was renamed to `datalayer-mcp-server`: the
- * gateway names its workers, and a name carrying `jupyter` said the wrong
- * thing about a process that serves Datalayer sandboxes as readily as a
+ * `mcp-worker`: the gateway names its workers, and a name carrying `jupyter`
+ * would say the wrong thing about a process that serves Datalayer sandboxes as readily as a
  * Jupyter server.
  */
 export const MCP_WORKER_SERVICE_NAME = 'mcp-worker';
@@ -90,7 +89,7 @@ export const MCP_METRIC_CATALOG = [
   'mcp.limit.unenforced',
   'mcp.forwards',
   'mcp.workers',
-  // A gateway replica: file descriptors open, and the limit (6 November 2026).
+  // A gateway replica: file descriptors open, and the limit.
   'mcp.process.fds',
   'mcp.worker_start_seconds',
   'mcp.bindings',

@@ -24,9 +24,9 @@ import { CreditsResponse } from '../../models/CreditsDTO';
  *
  * @example
  * ```typescript
- * import { getCredits } from '@datalayer/core/api/iam';
+ * import { usage } from '@datalayer/core/lib/api/iam';
  *
- * const creditsInfo = await getCredits(token);
+ * const creditsInfo = await usage.getCredits(token);
  * console.log(`Available credits: ${creditsInfo.credits.credits}`);
  * console.log(`Quota: ${creditsInfo.credits.quota || 'unlimited'}`);
  * ```

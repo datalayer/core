@@ -45,8 +45,8 @@ type PrincipalKind = 'personal' | 'team' | 'organization' | 'agent';
 /**
  * The kinds the dialog searches, in IAM's words (`/principals/search` takes
  * `user`, `team`, `organization`). The dialog's `personal` is IAM's `user`:
- * sent as `personal`, IAM dropped it and answered no user at all, only teams
- * and organizations (the user, 27 November 2026). An agent is not searched there.
+ * sent as `personal`, IAM drops it and answers no user at all, only teams
+ * and organizations. An agent is not searched there.
  */
 export function iamPrincipalTypesOf(kinds: readonly PrincipalKind[]): string[] {
   const types = kinds
@@ -1127,10 +1127,10 @@ export function ShareAccessComponent({
     return () => {
       cancelled = true;
       // A load dropped before it answered never clears "Loading…" by itself
-      // and its answer is thrown away: the next run has to ask again. Before,
-      // the once-per-open guard stayed set, so any re-render that re-ran this
-      // effect mid-flight (the space's name arriving, say) left the form
-      // disabled on "Loading current sharing settings…" for good.
+      // and its answer is thrown away: the next run has to ask again. The
+      // once-per-open guard is reset, or any re-render that re-runs this
+      // effect mid-flight (the space's name arriving, say) would leave the
+      // form disabled on "Loading current sharing settings…" for good.
       if (!settled && loadedSourceRef.current === source) {
         loadedSourceRef.current = null;
       }

@@ -142,7 +142,7 @@ export type ISearchOpts = {
 // Default query options for all queries
 const DEFAULT_QUERY_OPTIONS = {
   staleTime: 5 * 60 * 1000, // 5 minutes
-  gcTime: 10 * 60 * 1000, // 10 minutes (formerly cacheTime)
+  gcTime: 10 * 60 * 1000, // 10 minutes
   retry: 1,
   refetchOnMount: false, // Don't refetch on mount if data is still fresh
   refetchOnWindowFocus: true,
@@ -2995,7 +2995,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
       }) => {
         const formData = new FormData();
         formData.append('space_id', spaceId);
-        // Backward compatibility for endpoints still expecting camelCase.
+        // The spacer reads `spaceId` on some routes, `space_id` on others.
         formData.append('spaceId', spaceId);
         formData.append('notebookType', notebookType);
         formData.append('name', name);
@@ -3162,7 +3162,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
       }) => {
         const formData = new FormData();
         formData.append('space_id', spaceId);
-        // Backward compatibility for endpoints still expecting camelCase.
+        // The spacer reads `spaceId` on some routes, `space_id` on others.
         formData.append('spaceId', spaceId);
         formData.append('deckType', deckType);
         formData.append('name', name);
@@ -4117,8 +4117,8 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
           queryKey: queryKeys.contacts.detail(contactId),
         });
         // The others are marked stale, not refetched now: the deleted contact's page
-        // is still mounted until it navigates, and a refetch while it is asked for the
-        // contact that is gone ("the contact can not be found", 21 November 2026).
+        // is still mounted until it navigates, and a refetch now would ask for the
+        // contact that is gone ("the contact can not be found").
         // The list is fetched again by the page that shows it.
         queryClient.invalidateQueries({
           queryKey: queryKeys.contacts.all(),
@@ -4287,7 +4287,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
   };
 
   /**
-   * Reveal a token's value, on demand (the user, 21 November 2026).
+   * Reveal a token's value, on demand.
    *
    * A mutation, not a query: the value is fetched only when the person asks
    * (reveal or copy), never on a page's load, and never kept in the query
@@ -8402,8 +8402,8 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
    *
    * For the administration page, which has to show what *could* be featured
    * as well as what is. Publishing the agent catalogue puts artifacts in the
-   * library; without this the page reported "6 agents published" and then
-   * listed none of them, because the only list it had was the featured one.
+   * library; without this the page would report "6 agents published" and
+   * then list none of them, because the only list it has is the featured one.
    */
   const useLibraryArtifacts = (
     max: number = 100,
@@ -8482,9 +8482,9 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
   /**
    * One public artifact by uid, with its content and its library metadata.
    *
-   * The public pages used to `fetch` this endpoint themselves, which meant no
-   * token was ever sent and the page could not know whether the visitor
-   * orbits what they are reading.
+   * Through the authenticated request rather than a bare `fetch`, so the
+   * visitor's token is sent and the page knows whether the visitor orbits
+   * what they are reading.
    */
   const usePublicItem = (
     itemId?: string,
@@ -8840,15 +8840,15 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
    * `items` and `spaces` cover the library listings, but an artifact opened in
    * an editor is read through its own per-type query — `notebooks.detail(id)`
    * for the editor, `notebooks.bySpace(id)` for the table — and neither
-   * shares a prefix with either of those. Leaving them alone is what made the
-   * Publish button keep saying "Publish" after publishing, and "Published"
-   * after withdrawing: the mutation succeeded, the cached copy still held the
-   * old `is_public_b`, and nothing asked for it again for five minutes.
+   * shares a prefix with either of those. Left alone, the Publish button
+   * would keep saying "Publish" after publishing, and "Published" after
+   * withdrawing: the mutation succeeds, the cached copy still holds the old
+   * `is_public_b`, and nothing asks for it again for five minutes.
    *
    * A course is a space, but it is not read through the `spaces` queries: it
-   * has a namespace of its own, so publishing one from its header left the
-   * course page holding the `public` flag it loaded with and the button
-   * saying the opposite of what had just happened.
+   * has a namespace of its own; left alone, publishing one from its header
+   * would leave the course page holding the `public` flag it loaded with and
+   * the button saying the opposite of what had just happened.
    *
    * **`refetchType: 'all'`, which is what makes any of the above work.**
    *
@@ -8859,17 +8859,17 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
    * `DEFAULT_QUERY_OPTIONS`, and the client the web application builds). A
    * query that mounts holding stale data renders it and asks for nothing.
    *
-   * So publishing worked exactly once. The editor it was published from was
-   * mounted and flipped its button; the notebooks table, the library, the
-   * search page and the artifact's own public page were not, and kept the
-   * answer they already had. Come back to the editor after that and *it* is
-   * now the page that was not mounted for the next withdrawal, so its button
-   * is wrong too — which is what "it works the first time" means.
+   * With `'active'`, publishing would work exactly once. The editor it is
+   * published from is mounted and flips its button; the notebooks table, the
+   * library, the search page and the artifact's own public page are not, and
+   * keep the answer they already had. Come back to the editor after that and
+   * *it* is the page that was not mounted for the next withdrawal, so its
+   * button is wrong too.
    *
    * The whole of each type's namespace, not only its `details()`. A table
    * lists its artifacts under `bySpace(spaceId)`, which shares no prefix with
    * `detail(id)` — so publishing from an editor and walking back to the table
-   * showed the row exactly as it was, switch and all.
+   * would show the row exactly as it was, switch and all.
    *
    * The `model` queries are the one thing held out. A notebook's model is its
    * content, megabytes of it, and it lives *under* `detail(id)` — so
@@ -9267,14 +9267,14 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
    * Publish an artifact in the library: choose its image, then make it
    * public.
    *
-   * The one place that publishes. It used to be a `ToggleSwitch` in each of
-   * seven tables and three editors, each with its own copy of the mutation
-   * and its own idea of what to roll back; publishing is an act with
-   * consequences a switch cannot express — a picture to choose, a public page
-   * that appears, a search it enters.
+   * The one place that publishes, rather than a `ToggleSwitch` in each
+   * table and editor with its own copy of the mutation and its own idea of
+   * what to roll back; publishing is an act with consequences a switch cannot
+   * express — a picture to choose, a public page that appears, a search it
+   * enters.
    *
-   * The image is set first: a failure there leaves the artifact private, which
-   * is recoverable by trying again, where the reverse would publish something
+   * The artifact is made public first, then the image is set; if the image
+   * will not take, the artifact is withdrawn again, so nothing stays published
    * showing the wrong picture.
    */
   const usePublishArtifact = () => {
@@ -9324,15 +9324,12 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
         /*
          * Publish first, then dress it.
          *
-         * The image used to be set before the artifact was made public, so
-         * that a picture that would not take left it private rather than
-         * published with the wrong one. That order could never work: the
-         * library indexes public artifacts, so a private one has no
-         * projection, and setting an image on it answered "The artifact is
-         * not found" — every first publish with a picture failed.
+         * The image cannot be set first: the library indexes public
+         * artifacts, so a private one has no projection, and setting an
+         * image on it answers "The artifact is not found".
          *
-         * The intent survives the reordering. The artifact goes public, which
-         * is what creates the projection; if the picture then will not take,
+         * The artifact goes public, which is what creates the projection;
+         * if the picture then will not take,
          * it is withdrawn again and the message still tells the truth.
          */
         const resp = await requestDatalayer({

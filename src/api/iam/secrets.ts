@@ -54,8 +54,8 @@ export const createSecret = async (
     name: data.name,
     description: data.description || '',
     // As it is. A secret has one representation end to end (E3-05):
-    // this used to base64-encode, and nothing on the read side undid
-    // it, so a build secret arrived at its build encoded and opened nothing.
+    // nothing on the read side decodes, so an encoded value would arrive
+    // at its build encoded and open nothing.
     value: data.value,
   };
 

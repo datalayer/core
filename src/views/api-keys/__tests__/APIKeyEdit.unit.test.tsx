@@ -9,7 +9,7 @@
  */
 
 /**
- * An API key's value, revealed on demand (the user, 21 November 2026): the
+ * An API key's value, revealed on demand: the
  * edit page fetches it only when the reveal eye or the copy icon is pressed,
  * never on load, and forgets it when the page is left. A failed update says
  * so instead of failing silently.

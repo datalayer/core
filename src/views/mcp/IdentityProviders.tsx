@@ -11,8 +11,8 @@
 /**
  * An organization's own identity provider.
  *
- * Enterprise sign-in used to be one Okta for the whole deployment. Here an
- * organization registers the directory it already has — issuer, client id,
+ * Enterprise sign-in is per organization, not one provider for the whole
+ * deployment. Here an organization registers the directory it already has — issuer, client id,
  * the email domains it claims — and a sign-in with an address at one of
  * those domains is routed to it.
  *

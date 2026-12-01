@@ -143,7 +143,7 @@ export const UserAvatar = ({
       ring={ring}
       {...iconGround}
     >
-      {/* The alien in its own colours, in every theme (the user, 24 November 2026). */}
+      {/* The alien in its own colours, in every theme. */}
       <AlienIcon size={iconSize ?? Math.round(size * 0.48)} colored />
     </EntityAvatar>
   );

@@ -51,8 +51,8 @@ describe('the overview’s refusals', () => {
   });
 
   it('would lose their reasons as a map — which is why they are not one', () => {
-    // The converter renames keys, not values: the shape the gateway used to
-    // send would have come back with its reasons rewritten.
+    // The converter renames keys, not values: a map keyed by reason would
+    // come back with its reasons rewritten.
     const asMap = fromWire<{ byReason: Record<string, number> }>({
       by_reason: { rate_limit: 3 },
     });

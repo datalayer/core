@@ -102,9 +102,8 @@ export function useDatalayer(props: IDatalayerRequestProps = {}) {
             }
           } else {
             if (notifyOnError_ && !isForbidden) {
-              // One toast per failed request, its lines together and each once
-              // (2 November 2026: its message and its exception were a toast
-              // each, so a page that asked twice showed four).
+              // One toast per failed request, its lines together and each once,
+              // rather than a toast for its message and one for its exception.
               const once = (lines: unknown[]): string =>
                 Array.from(
                   new Set(

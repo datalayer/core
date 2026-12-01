@@ -812,7 +812,7 @@ export const McpDashboard = ({
       )}
 
       {/* Is anything happening: the counts, before the detail of it, in the
-          order of the tabs they open (the user, 29 November 2026). */}
+          order of the tabs they open. */}
       {draws('overview') &&
         (loading ? (
           <Box display="flex" justifyContent="center" py={5}>

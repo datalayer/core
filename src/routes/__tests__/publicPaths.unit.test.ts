@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { isPublicPath } from '../publicPaths';
 
 describe('public paths', () => {
-  it('lets a signed-out visitor open the presentations and every deck (14 November 2026)', () => {
+  it('lets a signed-out visitor open the presentations and every deck', () => {
     expect(isPublicPath('/visitors/decks')).toBe(true);
     expect(isPublicPath('/visitors/decks/agents/marketer-agent')).toBe(true);
     expect(isPublicPath('/visitors/decks/agents/marketer-agent/print')).toBe(

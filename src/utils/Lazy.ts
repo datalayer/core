@@ -22,15 +22,15 @@ export type PreloadableComponent<T extends ComponentType<any>> = T & {
  * Two rules keep it honest:
  *
  * - **One fetch.** `preload()` and React's own first render share a single
- *   call to `factory`. They used to call it separately, so a component that
- *   was preloaded and then rendered imported its module twice.
+ *   call to `factory`, so a component that is preloaded and then rendered
+ *   imports its module once.
  * - **One element type per mounted instance.** The component renders the
  *   loaded module directly when it was already loaded at mount — no fallback
  *   flash — and the lazy wrapper otherwise, and it keeps that choice for its
- *   lifetime. It used to switch from the wrapper to the loaded module on any
- *   render after `preload()` resolved, and React remounts on a change of
- *   element type: a component preloaded after it had mounted lost its state
- *   and ran its effects again on its next render.
+ *   lifetime. React remounts on a change of element type: switching from the
+ *   wrapper to the loaded module once `preload()` resolves would make a
+ *   component preloaded after it had mounted lose its state and run its
+ *   effects again on its next render.
  *
  * A failed fetch is forgotten, so the next `preload()` tries again rather
  * than replaying the failure.

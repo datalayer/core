@@ -48,7 +48,7 @@ export const ExternalTokenSilentLogin = (
 ) => {
   const queryClient = useContext(QueryClientContext);
 
-  // No navigation provider needed anymore - auto-detection works without it
+  // No navigation provider needed: auto-detection works without it
   const content = <ExternalTokenSilentLoginRoute {...props} />;
   return queryClient ? (
     content

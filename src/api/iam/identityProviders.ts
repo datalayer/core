@@ -11,8 +11,8 @@
 /**
  * An organization's own identity provider.
  *
- * Enterprise sign-in used to be one Okta for the whole deployment. This is
- * the registry that replaces it: an organization registers an OIDC provider
+ * Enterprise sign-in is per organization, not one provider for the whole
+ * deployment. This is its registry: an organization registers an OIDC provider
  * — issuer, client id, the email domains it claims — and a sign-in is routed
  * to it by domain.
  *

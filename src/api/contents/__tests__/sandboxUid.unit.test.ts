@@ -23,9 +23,9 @@ describe('isSandboxUid', () => {
     expect(isSandboxUid(undefined)).toBe(false);
   });
 
-  it('refuses the old Pod name rather than converting it', () => {
-    // `runtime-<ulid>` was the Pod's name once; converting it is how it
-    // kept travelling. It is not a runtime identifier any more.
+  it('refuses a prefixed Pod name rather than converting it', () => {
+    // `runtime-<ulid>` is not a runtime identifier; converting it would keep
+    // a second spelling travelling.
     expect(isSandboxUid(`runtime-${ULID}`)).toBe(false);
   });
 

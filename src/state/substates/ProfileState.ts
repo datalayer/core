@@ -6,10 +6,10 @@
 /**
  * ProfileState — the one place the authenticated user's profile lives.
  *
- * The avatar and the banner used to be read from whatever carried them at
- * each call site — the IAM user, a whoami response, a form snapshot — and
- * the surfaces drifted: a banner updated on the profile page did not reach
- * the user menu until the page reloaded. Every surface showing the profile
+ * Reading the avatar and the banner from whatever carries them at each call
+ * site — the IAM user, a whoami response, a form snapshot — lets the surfaces
+ * drift: a banner updated on the profile page would not reach the user menu
+ * until the page reloaded. Every surface showing the profile
  * (user menu, sidebars, profile views) reads this store instead, and every
  * flow that learns something about the profile (login, `GET /me`, a profile
  * update) writes it here.

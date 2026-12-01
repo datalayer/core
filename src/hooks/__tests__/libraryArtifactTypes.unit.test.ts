@@ -7,10 +7,10 @@
  * What the library is asked for when the caller names no types.
  *
  * The administration page for the featured ribbon lists what could be
- * featured by asking for the default. A deck was published, found by its
- * address and by searching for it, and yet never appeared there — the default
- * list had been written before decks were a library type, so the page never
- * asked for one and there was nothing to press Feature on.
+ * featured by asking for the default. Every library type has to be in that
+ * list: a type missing from it (a deck, say) is published, found by its
+ * address and by searching for it, and yet never appears there, so there is
+ * nothing to press Feature on.
  */
 
 import { readFileSync } from 'fs';

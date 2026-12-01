@@ -14,7 +14,7 @@ import { Box } from '@datalayer/primer-addons';
 
 /**
  * A policy layer while it loads: a few rows of rules, in the shape the
- * table will take, never a spinner (15 November 2026).
+ * table will take, never a spinner.
  */
 export function PolicySkeleton({
   rows = 4,

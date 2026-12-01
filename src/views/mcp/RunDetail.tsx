@@ -370,8 +370,8 @@ export const RunDetail = ({
             >
               {answer.isPending ? 'Answering…' : 'Answer'}
             </Button>
-            {/* An answer that did not go through says why: before, the box
-                emptied or not and the run went on asking (9 November 2026). */}
+            {/* An answer that did not go through says why, rather than the
+                box emptying or not while the run goes on asking. */}
             {answer.error && (
               <Text as="p" sx={{ fontSize: 0, color: 'danger.fg', mt: 2 }}>
                 The answer did not reach the run: {answer.error.message}

@@ -172,10 +172,9 @@ function createContent(
 }
 
 /**
- * Toasts in JupyterLab, as they always were: its notifications, or
- * react-toastify until they are loaded. Everywhere else (the SaaS, the
- * desktop…) they go to `ToastPanel`, primer-addons' sliding panel, which the
- * application mounts once (2 November 2026).
+ * Toasts in JupyterLab: its notifications, or react-toastify until they are
+ * loaded. Everywhere else (the SaaS, the desktop…) they go to `ToastPanel`,
+ * primer-addons' sliding panel, which the application mounts once.
  */
 export const useToast = () => {
   // This CANNOT use Jupyter React hooks as it may be used outside Jupyter React context.

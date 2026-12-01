@@ -22,7 +22,7 @@ import { describe, expect, it } from 'vitest';
 import type { McpWorkflowsHealth } from '../../../api/mcp/operations';
 import { engineLook, engineQueues, stageOf } from '../McpObservability';
 
-// The shape the gateway answers, as read on r1 on 9 November 2026 (camelCased by fromWire).
+// The shape the gateway answers (camelCased by fromWire).
 const health = (
   patch: Partial<McpWorkflowsHealth> = {},
 ): McpWorkflowsHealth => ({
@@ -146,7 +146,7 @@ describe('engineQueues', () => {
   });
 });
 
-describe('the live pane: Running now first, in a box as the engine is (12 November 2026)', () => {
+describe('the live pane: Running now first, in a box as the engine is', () => {
   it('draws Running now in a Card before the durable engine', async () => {
     const { readFileSync } = await import('fs');
     const { join } = await import('path');

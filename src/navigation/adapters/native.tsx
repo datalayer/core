@@ -43,14 +43,3 @@ export const createNativeNavigate = () => {
     }
   };
 };
-
-/**
- * Simple native adapter for backward compatibility
- */
-export const createNativeAdapter = () => {
-  return {
-    name: 'native',
-    isAvailable: () =>
-      typeof window !== 'undefined' && !!window.history && !!window.location,
-  };
-};

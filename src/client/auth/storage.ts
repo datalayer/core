@@ -227,18 +227,17 @@ export class NodeStorage implements TokenStorage {
         // Resolve a real Node `require` even when this module ends up
         // inside a webpack bundle.
         //
-        // Why not the previous `string-evaluated require` pattern? Webpack
-        // rewrites that pattern to its own loader (`__webpack_require__`),
-        // which has no entry for these runtime-only keyring modules
-        // (`@github/keytar`, `@vscode/keytar`, or legacy `keytar`)
-        // because the require call is hidden behind a string and is
-        // therefore invisible to webpack's static analysis — even when
-        // consumers declare those package IDs as commonjs/runtime
-        // externals. The result was that `this.keytar` silently stayed
+        // Not a string-evaluated `require`: webpack rewrites that pattern
+        // to its own loader (`__webpack_require__`), which has no entry for
+        // these runtime-only keyring modules (`@github/keytar`,
+        // `@vscode/keytar`, or `keytar`) because the require call is hidden
+        // behind a string and is therefore invisible to webpack's static
+        // analysis — even when consumers declare those package IDs as
+        // commonjs/runtime externals. `this.keytar` would silently stay
         // `null` in any webpacked host (e.g. the VS Code extension), so
-        // tokens written via `setAsync()` only landed in the in-memory
-        // `Map` and never made it to the OS keyring. They appeared to
-        // "save" within a session, but vanished on reload.
+        // tokens written via `setAsync()` would only land in the in-memory
+        // `Map` and never reach the OS keyring: they would appear to "save"
+        // within a session, but vanish on reload.
         //
         // `module.createRequire(...)` is the documented Node API for
         // obtaining the real require, and webpack/Vite/Rollup all leave
@@ -250,12 +249,10 @@ export class NodeStorage implements TokenStorage {
           //      binaries for every platform in the npm tarball, so a
           //      single multi-platform VSIX / Electron build can ship
           //      it without per-OS rebuilds.
-          //   2. @vscode/keytar — historically bundled with VS Code,
-          //      no longer published to npm but still resolvable in
-          //      some host environments.
-          //   3. keytar — the original, deprecated upstream. Kept as a
-          //      fallback so existing CLI installs that still depend
-          //      on it keep working.
+          //   2. @vscode/keytar — not published to npm, but resolvable
+          //      in some host environments that bundle it.
+          //   3. keytar — the original, deprecated upstream; resolvable
+          //      in CLI installs that depend on it.
           for (const id of ['@github/keytar', '@vscode/keytar', 'keytar']) {
             try {
               this.keytar = nodeRequire(id);

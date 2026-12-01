@@ -8,9 +8,8 @@
  *
  * A Datalayer runtime has one name: its uid. The Pod is called by it, the
  * `runtime_name` field and every `/runtimes/{uid}` route carry it, and
- * Contents keys an attachment on it. There used to be a second spelling — a
- * Pod name `runtime-<ulid>` — and every place the two met needed a
- * converter; the converters went with the prefix.
+ * Contents keys an attachment on it. There is no second spelling (such as a
+ * `runtime-<ulid>` Pod name) and so nothing to convert between.
  *
  * The server half of this is `datalayer_common.runtime_names`.
  */

@@ -11,8 +11,7 @@
 /**
  * Which of your running runtimes you started, and which an agent did.
  *
- * The reservation has carried the answer since agents could make one, and
- * nothing showed it. The tests below are about the two ways of getting it
+ * The reservation carries the answer. The tests below are about the two ways of getting it
  * wrong: reading a service agent as the gateway, and reading a person as an
  * agent whose name went missing.
  */

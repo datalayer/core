@@ -53,8 +53,7 @@ export type AnonymousKeyTimerProps = {
   label?: string;
   /**
    * Held full and still: a key that starts counting at the visitor's first
-   * question shows its whole time until then (the visitor's limited preview,
-   * 14 November 2026).
+   * question shows its whole time until then (the visitor's limited preview).
    */
   paused?: boolean;
   /**

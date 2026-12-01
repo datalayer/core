@@ -9,10 +9,11 @@
  * Two things have to be true at once, and the obvious call — `clear()` — only
  * manages one of them. Nothing the session was told may survive it, and
  * nothing still on screen may be left waiting for an answer that will never
- * come. The second is what broke: the anonymous home mounts the moment the
- * session ends and starts fetching its featured ribbon, the logout response
- * lands on top of that fetch, and `clear()` destroyed the query underneath
- * it — leaving the ribbon a row of empty placeholders until a reload.
+ * come. The second is what `clear()` breaks: the anonymous home mounts the
+ * moment the session ends and starts fetching its featured ribbon, the logout
+ * response lands on top of that fetch, and `clear()` destroys the query
+ * underneath it — leaving the ribbon a row of empty placeholders until a
+ * reload.
  *
  * The first test here fails against `clear()`, which is the point of it.
  */

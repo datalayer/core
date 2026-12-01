@@ -13,11 +13,11 @@
  *
  * "What applies" has no single answer once somebody has connected more than
  * one agent: a client admitted by one organization and not another, a scope
- * one grant carries and the next does not. The page used to answer for the
- * reader's own token and not say which — an answer to a question nobody
- * asked, and indistinguishable from the answer they wanted.
+ * one grant carries and the next does not. Answering for the reader's own
+ * token without saying so would answer a question nobody asked, and be
+ * indistinguishable from the answer they wanted.
  *
- * The gateway has taken an `agent` filter all along; nothing offered one.
+ * The gateway takes an `agent` filter; the page offers it.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -30,7 +30,9 @@ describe('previewing the policy as an agent', () => {
   });
 
   it('asks about the agent that was chosen', () => {
-    expect(policyFiltersOf('https://claude.ai/.well-known/mcp-client.json')).toEqual({
+    expect(
+      policyFiltersOf('https://claude.ai/.well-known/mcp-client.json'),
+    ).toEqual({
       agent: 'https://claude.ai/.well-known/mcp-client.json',
     });
   });

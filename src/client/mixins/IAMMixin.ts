@@ -76,7 +76,7 @@ export function IAMMixin<TBase extends Constructor>(Base: TBase) {
       }
 
       // Create new User instance (User model is immutable, no update method)
-      this.currentUserCache = new UserDTO(userData, this as any);
+      this.currentUserCache = new UserDTO(userData);
 
       return this.currentUserCache;
     }

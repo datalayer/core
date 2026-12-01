@@ -50,9 +50,9 @@ export type IUserOnboarding = {
  * The user's onboarding, as IAM keeps it: a child of the user whose fields
  * say the guide's position (`position_s`), each client's progress
  * (`client_<client>_i`) and each tour's status (`tour_<tour>_status_s`), over
- * what nothing has said yet. Read from the old `onboarding_s` string, a
- * status saved since was never seen: the welcome tour started again on every
- * load and was saved again (13 October 2026).
+ * what nothing has said yet. These fields are the only source: a status
+ * read from anywhere else would not be the one saved, and the welcome tour
+ * would start again on every load.
  */
 export const userOnboardingOf = (child: unknown): IUserOnboarding => {
   const stored = (Array.isArray(child) ? child[0] : child) as
