@@ -90,13 +90,13 @@ def invoke(*arguments: str) -> Any:
 
 class TestList:
     def test_lists_the_open_runs(self) -> None:
-        result = invoke("durable", "list")
+        result = invoke("durable", "ls")
         assert result.exit_code == 0
         assert "wf_1" in result.stdout
 
     def test_nothing_open_says_so(self) -> None:
         ANSWERS["runs"] = []
-        result = invoke("durable", "list")
+        result = invoke("durable", "ls")
         assert result.exit_code == 0
         assert "Nothing open." in result.stdout
 

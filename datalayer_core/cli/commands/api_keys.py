@@ -61,18 +61,6 @@ def list_api_keys(
         raise typer.Exit(1)
 
 
-@app.command(name="list")
-def list_api_keys_verbose(
-    api_key: Optional[str] = typer.Option(
-        None,
-        "--api-key",
-        help="Datalayer API key.",
-    ),
-) -> None:
-    """List all API keys."""
-    list_api_keys(api_key=api_key)
-
-
 @app.command(name="create")
 def create_api_key(
     name: str = typer.Argument(..., help="Name of the API key"),

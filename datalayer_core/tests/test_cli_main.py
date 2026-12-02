@@ -229,7 +229,10 @@ def test_organizations_are_listed_under_their_whole_name() -> None:
     assert CliRunner().invoke(cli_main.app, ["orgs", "--help"]).exit_code != 0
     for group in ("organizations", "teams", "secrets", "api-keys"):
         assert (
-            CliRunner().invoke(cli_main.app, [group, "list", "--help"]).exit_code == 0
+            CliRunner().invoke(cli_main.app, [group, "ls", "--help"]).exit_code == 0
+        ), group
+        assert (
+            CliRunner().invoke(cli_main.app, [group, "list", "--help"]).exit_code != 0
         ), group
 
 

@@ -10,7 +10,7 @@ The ``datalayer durable`` command group.
 `datalayer-durable`'s own workflow engine, for a platform administrator
 troubleshooting it directly (2026-09-13)::
 
-    datalayer durable list
+    datalayer durable ls
     datalayer durable describe exec_123
     datalayer durable describe-execution exec_123 --account org_1
     datalayer durable start NotebookRunWorkflow --task-uid tsk_1
@@ -75,7 +75,7 @@ def _runs_table(runs: list[WorkflowRun]) -> Table:
     return table
 
 
-@app.command("list")
+@app.command("ls")
 @orchestration_command
 def list_workflows(
     task_uid: Optional[str] = typer.Option(

@@ -107,28 +107,6 @@ def organizations_ls(
     _run_organizations_ls(iam_url=iam_url, api_key=api_key, as_json=as_json)
 
 
-@app.command(name="list")
-def organizations_list(
-    iam_url: Optional[str] = typer.Option(
-        None,
-        "--iam-url",
-        help="Datalayer IAM server URL",
-    ),
-    api_key: Optional[str] = typer.Option(
-        None,
-        "--api-key",
-        help="User API key",
-    ),
-    as_json: bool = typer.Option(
-        False,
-        "--json",
-        help="Print raw JSON organizations response.",
-    ),
-) -> None:
-    """List your organizations."""
-    _run_organizations_ls(iam_url=iam_url, api_key=api_key, as_json=as_json)
-
-
 @app.callback(invoke_without_command=True)
 def organizations_root(
     ctx: typer.Context,

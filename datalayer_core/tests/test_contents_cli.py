@@ -285,7 +285,7 @@ def test_contents_list_and_describe_support_machine_output(
     monkeypatch.setattr(contents_commands, "DatalayerClient", Client)
     runner = CliRunner()
 
-    listed = runner.invoke(app, ["contents", "--output", "json", "list"])
+    listed = runner.invoke(app, ["contents", "--output", "json", "ls"])
     described = runner.invoke(
         app, ["contents", "--output", "yaml", "describe", "Earth data"]
     )
@@ -319,13 +319,13 @@ def test_contents_list_filters_by_kind_under_either_flag(
     for flag, expected in (("--kind", "dataset"), ("--source", "volume")):
         seen.clear()
         listed = runner.invoke(
-            app, ["contents", "--output", "json", "list", flag, expected]
+            app, ["contents", "--output", "json", "ls", flag, expected]
         )
         assert listed.exit_code == 0, (flag, listed.output)
         assert seen["kind"] == expected, flag
 
     # Two names by design, not any name: the alias set stays deliberate.
-    rejected = runner.invoke(app, ["contents", "list", "--type", "dataset"])
+    rejected = runner.invoke(app, ["contents", "ls", "--type", "dataset"])
     assert rejected.exit_code != 0
 
 
@@ -658,17 +658,15 @@ def test_contents_datasets_capture_uploads_into_the_dataset(
 def test_contents_environment_list_names_environments_and_their_contents(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The group is `environment`, singular, as the docs say; `list` reads
+    """The group is `environment`, singular, as the docs say; `ls` reads
     the Runtimes service rather than the catalog, and shows what each
     Environment selects."""
     monkeypatch.setattr(contents_commands, "DatalayerClient", Client)
     runner = CliRunner(env={"COLUMNS": "200"})
 
-    listed = runner.invoke(app, ["contents", "environment", "list"])
-    as_json = runner.invoke(
-        app, ["contents", "--output", "json", "environment", "list"]
-    )
-    plural = runner.invoke(app, ["contents", "environments", "list"])
+    listed = runner.invoke(app, ["contents", "environment", "ls"])
+    as_json = runner.invoke(app, ["contents", "--output", "json", "environment", "ls"])
+    plural = runner.invoke(app, ["contents", "environments", "ls"])
 
     assert listed.exit_code == 0, listed.stdout
     assert "ai-env" in listed.stdout
@@ -1116,7 +1114,7 @@ def test_contents_mcp_approvals_list_approve_and_reject(
     runner = CliRunner()
 
     listed = runner.invoke(
-        app, ["contents", "mcp", "approvals", "list", "--source", "earthdata"]
+        app, ["contents", "mcp", "approvals", "ls", "--source", "earthdata"]
     )
     # Each command builds its own client; read the one that listed before
     # the next command replaces it.

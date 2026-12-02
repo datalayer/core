@@ -429,8 +429,8 @@ def fake_client(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_agents_list_and_revoke() -> None:
     runner = CliRunner()
-    listed = runner.invoke(app, ["mcp", "agents", "list"])
-    as_json = runner.invoke(app, ["mcp", "--output", "json", "agents", "list"])
+    listed = runner.invoke(app, ["mcp", "agents", "ls"])
+    as_json = runner.invoke(app, ["mcp", "--output", "json", "agents", "ls"])
     revoked = runner.invoke(app, ["mcp", "agents", "revoke", "01G", "--yes"])
 
     assert listed.exit_code == 0, listed.output
@@ -515,7 +515,7 @@ def test_activity_tasks_bindings_and_policy() -> None:
     assert activity.exit_code == 0, activity.output
     assert "Connected clients" in activity.output and "Running tasks" in activity.output
 
-    tasks = runner.invoke(app, ["mcp", "tasks", "list", "--status", "working"])
+    tasks = runner.invoke(app, ["mcp", "tasks", "ls", "--status", "working"])
     assert (
         tasks.exit_code == 0
         and "execute_cell" in tasks.output
@@ -526,7 +526,7 @@ def test_activity_tasks_bindings_and_policy() -> None:
     cancelled = runner.invoke(app, ["mcp", "tasks", "cancel", "01T"])
     assert cancelled.exit_code == 0 and "01T: cancelled" in cancelled.output
     assert RECORDED["cancelled"] == "01T"
-    bindings = runner.invoke(app, ["mcp", "bindings", "list"])
+    bindings = runner.invoke(app, ["mcp", "bindings", "ls"])
     assert (
         bindings.exit_code == 0
         and "sb_1" in bindings.output
@@ -610,7 +610,7 @@ def test_answering_needs_exactly_one_source_of_input(tmp_path: Path) -> None:
 def test_alerts_name_who_acknowledged_rather_than_showing_a_tick() -> None:
     """ "Who saw this" is the question. A tick answers a different one."""
     runner = CliRunner()
-    listed = runner.invoke(app, ["mcp", "alerts", "list", "--org", "01ORG"])
+    listed = runner.invoke(app, ["mcp", "alerts", "ls", "--org", "01ORG"])
 
     assert listed.exit_code == 0, listed.output
     assert "spend-cap" in listed.output and "critical" in listed.output
@@ -626,7 +626,7 @@ def test_alerts_can_be_narrowed_to_a_team_and_to_what_nobody_has_seen() -> None:
         [
             "mcp",
             "alerts",
-            "list",
+            "ls",
             "--org",
             "01ORG",
             "--team",
@@ -772,7 +772,7 @@ def test_service_agents_list_shows_revoked_ones_marked() -> None:
     audit rows still name it.
     """
     runner = CliRunner()
-    listed = runner.invoke(app, ["mcp", "service-agents", "list", "01ORG"])
+    listed = runner.invoke(app, ["mcp", "service-agents", "ls", "01ORG"])
 
     assert listed.exit_code == 0, listed.output
     assert "nightly ingest" in listed.output

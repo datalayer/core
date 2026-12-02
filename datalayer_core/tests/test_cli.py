@@ -48,7 +48,7 @@ def test_cli(args: List[str], expected_output: str) -> None:
         # TODO Disabled for now, we need to create a stable test account
         #        (["snapshots", "list", "--api-key", TEST_DATALAYER_API_KEY], "Snapshots"),
         #        (["snapshots", "ls", "--api-key", TEST_DATALAYER_API_KEY], "Snapshots"),
-        (["api-keys", "list", "--api-key", TEST_DATALAYER_API_KEY], "API Keys"),
+        (["api-keys", "ls", "--api-key", TEST_DATALAYER_API_KEY], "API Keys"),
         (["api-keys", "ls", "--api-key", TEST_DATALAYER_API_KEY], "API Keys"),
         (["whoami", "--api-key", TEST_DATALAYER_API_KEY], "User:"),
         (["signout"], "Stored API key cleared"),

@@ -4,7 +4,7 @@
 # Copyright (c) 2023-2026 Datalayer, Inc.
 # Datalayer License
 
-"""`datalayer mcp toolsets list|enable|disable`, and the SDK under them."""
+"""`datalayer mcp toolsets ls|enable|disable`, and the SDK under them."""
 
 from __future__ import annotations
 
@@ -128,7 +128,7 @@ class TestEnablingAndDisabling:
 class TestTheCommands:
     def test_the_three_exist(self) -> None:
         assert {command.name for command in cli.toolsets_app.registered_commands} == {
-            "list",
+            "ls",
             "enable",
             "disable",
         }
@@ -143,7 +143,7 @@ class TestTheCommands:
             ],
         )
         monkeypatch.setattr(cli, "_client", lambda: client)
-        answer = CliRunner().invoke(cli.app, ["toolsets", "list"])
+        answer = CliRunner().invoke(cli.app, ["toolsets", "ls"])
         assert answer.exit_code == 0, answer.output
         assert "Docs" in answer.output and "enabled (sess-1)" in answer.output
         assert "sess-0" not in answer.output, (
@@ -157,7 +157,7 @@ class TestTheCommands:
         monkeypatch.setattr(
             cli, "_client", lambda: Client(sources=[QUIET], manifests={})
         )
-        answer = CliRunner().invoke(cli.app, ["toolsets", "list"])
+        answer = CliRunner().invoke(cli.app, ["toolsets", "ls"])
         assert (
             answer.exit_code == 0 and "No source of yours lends tools" in answer.output
         )

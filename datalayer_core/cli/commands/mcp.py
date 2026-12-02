@@ -181,7 +181,7 @@ toolsets_app = typer.Typer(
 app.add_typer(toolsets_app)
 
 
-@toolsets_app.command(name="list")
+@toolsets_app.command(name="ls")
 @mcp_command
 def toolsets_list(ctx: typer.Context) -> None:
     """The sources that lend tools, and which of them are enabled."""
@@ -216,7 +216,7 @@ def toolsets_list(ctx: typer.Context) -> None:
 @mcp_command
 def toolsets_enable(
     ctx: typer.Context,
-    source_uid: str = typer.Argument(..., help="The source, from `toolsets list`."),
+    source_uid: str = typer.Argument(..., help="The source, from `toolsets ls`."),
     tool: list[str] = typer.Option(
         [],
         "--tool",
@@ -240,7 +240,7 @@ def toolsets_enable(
 @mcp_command
 def toolsets_disable(
     ctx: typer.Context,
-    session_uid: str = typer.Argument(..., help="The session, from `toolsets list`."),
+    session_uid: str = typer.Argument(..., help="The session, from `toolsets ls`."),
     yes: bool = typer.Option(False, "--yes", "-y", help="Do not ask for confirmation."),
 ) -> None:
     """
@@ -434,7 +434,7 @@ agents_app = typer.Typer(name="agents", help="The agents connected to your accou
 app.add_typer(agents_app)
 
 
-@agents_app.command(name="list")
+@agents_app.command(name="ls")
 @mcp_command
 def agents_list(ctx: typer.Context) -> None:
     """List the agents connected to your account, with their scopes and last use."""
@@ -454,7 +454,7 @@ def agents_list(ctx: typer.Context) -> None:
 def agents_revoke(
     ctx: typer.Context,
     grant_uid: str = typer.Argument(
-        ..., help="The grant, from `datalayer mcp agents list`."
+        ..., help="The grant, from `datalayer mcp agents ls`."
     ),
     yes: bool = typer.Option(False, "--yes", "-y", help="Do not ask for confirmation."),
 ) -> None:
@@ -478,7 +478,7 @@ service_agents_app = typer.Typer(
 app.add_typer(service_agents_app)
 
 
-@service_agents_app.command(name="list")
+@service_agents_app.command(name="ls")
 @mcp_command
 def service_agents_list(
     ctx: typer.Context,
@@ -551,7 +551,7 @@ def service_agents_create(
 def service_agents_rotate(
     ctx: typer.Context,
     org_uid: str = typer.Argument(..., help="The organization."),
-    agent_uid: str = typer.Argument(..., help="From `service-agents list`."),
+    agent_uid: str = typer.Argument(..., help="From `service-agents ls`."),
     yes: bool = typer.Option(False, "--yes", "-y", help="Do not ask for confirmation."),
 ) -> None:
     """
@@ -579,7 +579,7 @@ def service_agents_rotate(
 def service_agents_revoke(
     ctx: typer.Context,
     org_uid: str = typer.Argument(..., help="The organization."),
-    agent_uid: str = typer.Argument(..., help="From `service-agents list`."),
+    agent_uid: str = typer.Argument(..., help="From `service-agents ls`."),
     yes: bool = typer.Option(False, "--yes", "-y", help="Do not ask for confirmation."),
 ) -> None:
     """
@@ -645,7 +645,7 @@ tasks_app = typer.Typer(name="tasks", help="The runs the agents started.")
 app.add_typer(tasks_app)
 
 
-@tasks_app.command(name="list")
+@tasks_app.command(name="ls")
 @mcp_command
 def tasks_list(
     ctx: typer.Context,
@@ -783,7 +783,7 @@ bindings_app = typer.Typer(
 app.add_typer(bindings_app)
 
 
-@bindings_app.command(name="list")
+@bindings_app.command(name="ls")
 @mcp_command
 def bindings_list(
     ctx: typer.Context,
@@ -993,7 +993,7 @@ alerts_app = typer.Typer(name="alerts", help="The alert rules that fired.")
 app.add_typer(alerts_app)
 
 
-@alerts_app.command(name="list")
+@alerts_app.command(name="ls")
 @mcp_command
 def alerts_list(
     ctx: typer.Context,

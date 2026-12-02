@@ -222,7 +222,7 @@ def _home_folder_path(uri_or_path: str) -> str:
     return value
 
 
-@app.command(name="list")
+@app.command(name="ls")
 @contents_command
 def list_contents(
     ctx: typer.Context,
@@ -273,7 +273,7 @@ home_folder_app = typer.Typer(
 app.add_typer(home_folder_app)
 
 
-@home_folder_app.command(name="list")
+@home_folder_app.command(name="ls")
 @contents_command
 def home_folder_list(
     ctx: typer.Context,
@@ -668,7 +668,7 @@ def _attach_source(
     )
 
 
-@sandbox_app.command(name="list")
+@sandbox_app.command(name="ls")
 @contents_command
 def sandbox_list(
     ctx: typer.Context,
@@ -737,7 +737,7 @@ volumes_app = typer.Typer(name="volumes", help="Manage persistent Volume sources
 app.add_typer(volumes_app)
 
 
-@volumes_app.command(name="list")
+@volumes_app.command(name="ls")
 @contents_command
 def volumes_list(ctx: typer.Context) -> None:
     """List Volumes."""
@@ -815,7 +815,7 @@ datasets_app = typer.Typer(name="datasets", help="Manage versioned Dataset sourc
 app.add_typer(datasets_app)
 
 
-@datasets_app.command(name="list")
+@datasets_app.command(name="ls")
 @contents_command
 def datasets_list(ctx: typer.Context) -> None:
     """List Datasets."""
@@ -927,7 +927,7 @@ cloud_storage_app = typer.Typer(
 app.add_typer(cloud_storage_app)
 
 
-@cloud_storage_app.command(name="list")
+@cloud_storage_app.command(name="ls")
 @contents_command
 def cloud_storage_list(ctx: typer.Context) -> None:
     """List Cloud Storage sources."""
@@ -1168,7 +1168,7 @@ dataservers_app = typer.Typer(
 app.add_typer(dataservers_app)
 
 
-@dataservers_app.command(name="list")
+@dataservers_app.command(name="ls")
 @contents_command
 def dataservers_list(ctx: typer.Context) -> None:
     """List Dataserver gateways."""
@@ -1343,7 +1343,7 @@ def _resolve_datasource(client: DatalayerClient, reference: str) -> str:
     return _resolve_kind(client, reference, "datasource", "Datasource")
 
 
-@datasources_app.command(name="list")
+@datasources_app.command(name="ls")
 @contents_command
 def datasources_list(ctx: typer.Context) -> None:
     """List Datasources."""
@@ -1693,7 +1693,7 @@ mcp_app = typer.Typer(name="mcp", help="Connect and inspect MCP servers.")
 app.add_typer(mcp_app)
 
 
-@mcp_app.command(name="list")
+@mcp_app.command(name="ls")
 @contents_command
 def mcp_list(ctx: typer.Context) -> None:
     """List MCP servers."""
@@ -1996,7 +1996,7 @@ mcp_approvals_app = typer.Typer(
 mcp_app.add_typer(mcp_approvals_app)
 
 
-@mcp_approvals_app.command(name="list")
+@mcp_approvals_app.command(name="ls")
 @contents_command
 def mcp_approvals_list(
     ctx: typer.Context,
@@ -2167,7 +2167,7 @@ def _selected_contents(environment: dict[str, Any]) -> str:
     )
 
 
-@environment_app.command(name="list")
+@environment_app.command(name="ls")
 @contents_command
 def environment_list(ctx: typer.Context) -> None:
     """
