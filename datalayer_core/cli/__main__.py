@@ -13,7 +13,6 @@ import typer
 from datalayer_core.__version import __version__
 from datalayer_core.cli.commands.about import app as about_app
 from datalayer_core.cli.commands.agents import app as agents_app
-from datalayer_core.cli.commands.api_keys import api_keys_ls
 from datalayer_core.cli.commands.api_keys import app as api_keys_app
 from datalayer_core.cli.commands.authn import (
     app as auth_app,
@@ -31,16 +30,13 @@ from datalayer_core.cli.commands.executions import app as executions_app
 from datalayer_core.cli.commands.mcp import app as mcp_app
 from datalayer_core.cli.commands.memberships import app as memberships_app
 from datalayer_core.cli.commands.organizations import app as organizations_app
-from datalayer_core.cli.commands.organizations import organizations_ls
 from datalayer_core.cli.commands.otel import app as otel_app
 from datalayer_core.cli.commands.plans import app as plans_app
 from datalayer_core.cli.commands.plans import plans_root
 from datalayer_core.cli.commands.secrets import app as secrets_app
-from datalayer_core.cli.commands.secrets import secrets_ls
 from datalayer_core.cli.commands.subscription import app as subscription_app
 from datalayer_core.cli.commands.subscription import subscription_root
 from datalayer_core.cli.commands.teams import app as teams_app
-from datalayer_core.cli.commands.teams import teams_ls
 from datalayer_core.cli.commands.usage import app as usage_app
 from datalayer_core.cli.commands.usage import usage_root
 from datalayer_core.cli.commands.users import app as users_app
@@ -209,18 +205,12 @@ app.add_typer(plans_app)
 app.add_typer(web_app)
 
 # Add individual auth commands at root level for convenience
-app.command(name="login")(login_root)
-app.command(name="logout")(logout_root)
+app.command(name="signin")(login_root)
+app.command(name="signout")(logout_root)
 app.command(name="whoami")(whoami_root)
 app.command(name="usage")(usage_root)
 app.command(name="plans")(plans_root)
 app.command(name="subscription")(subscription_root)
-
-# Add convenient aliases at root level
-app.command(name="secrets-ls")(secrets_ls)
-app.command(name="api-keys-ls")(api_keys_ls)
-app.command(name="organizations-ls")(organizations_ls)
-app.command(name="teams-ls")(teams_ls)
 
 
 _GLOBAL_OPTIONS_WITH_VALUES = {

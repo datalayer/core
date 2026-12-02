@@ -6,7 +6,7 @@
 
 """The ``datalayer durable`` commands (2026-09-13): a platform administrator
 troubleshooting durable directly, over the same client seam
-``datalayer executions``' own CLI tests use.
+``datalayer agent-works``' own CLI tests use.
 """
 
 from __future__ import annotations

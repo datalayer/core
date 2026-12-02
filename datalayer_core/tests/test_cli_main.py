@@ -128,7 +128,7 @@ def test_an_extension_group_the_host_has_joins_it_rather_than_replacing_it() -> 
 
 def test_the_orchestration_commands_are_registered() -> None:
     executions = _plain(
-        CliRunner().invoke(cli_main.app, ["executions", "--help"]).stdout
+        CliRunner().invoke(cli_main.app, ["agent-works", "--help"]).stdout
     )
     for command in ("run", "watch", "steer", "cancel", "artifacts"):
         assert command in executions
@@ -174,7 +174,7 @@ def test_the_root_listing_gives_a_group_one_short_line() -> None:
         assert len(group.info.short_help) <= 80
     executions = " ".join(
         _plain(
-            CliRunner().invoke(cli_main.app, ["executions", "--help"], env=env).stdout
+            CliRunner().invoke(cli_main.app, ["agent-works", "--help"], env=env).stdout
         ).split()
     )
     assert "over A2A and ACP" in executions
@@ -222,13 +222,15 @@ def test_no_description_says_who_may_run_the_command() -> None:
 def test_organizations_are_listed_under_their_whole_name() -> None:
     env = {"COLUMNS": "120", "NO_COLOR": "1", "TERM": "dumb"}
     root = _plain(CliRunner().invoke(cli_main.app, ["--help"], env=env).stdout)
-    assert " organizations " in root and " organizations-ls " in root
+    assert " organizations " in root
+    for alias in ("organizations-ls", "teams-ls", "secrets-ls", "api-keys-ls"):
+        assert f" {alias} " not in root
     assert " orgs " not in root and "orgs-ls" not in root
     assert CliRunner().invoke(cli_main.app, ["orgs", "--help"]).exit_code != 0
-    assert (
-        CliRunner().invoke(cli_main.app, ["organizations", "ls", "--help"]).exit_code
-        == 0
-    )
+    for group in ("organizations", "teams", "secrets", "api-keys"):
+        assert (
+            CliRunner().invoke(cli_main.app, [group, "list", "--help"]).exit_code == 0
+        ), group
 
 
 def test_contents_group_is_registered_with_shared_output_option() -> None:

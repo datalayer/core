@@ -24,7 +24,7 @@ from datalayer_core.utils.urls import DatalayerURLs
 # Create a Typer app for auth commands
 app = typer.Typer(
     name="auth",
-    help="Log in, log out and show who you are.",
+    help="Sign in, sign out and show who you are.",
     invoke_without_command=True,
 )
 
@@ -131,7 +131,7 @@ def _expiration_status(exp_ts: Optional[int]) -> str:
     return f"[green]{_format_duration(remaining)} remaining[/green]"
 
 
-@app.command()
+@app.command("signin")
 def login(
     api_key: Optional[str] = typer.Option(
         None,
@@ -155,25 +155,25 @@ def login(
     ),
 ) -> None:
     """
-    Log into a Datalayer server using Client authentication.
+    Sign in to a Datalayer server.
 
     Examples
     --------
     Token authentication::
 
-        datalayer login --api-key YOUR_TOKEN
+        datalayer signin --api-key YOUR_TOKEN
 
     Credentials authentication::
 
-        datalayer login --handle user@example.com --password secret
+        datalayer signin --handle user@example.com --password secret
 
     Browser OAuth (default)::
 
-        datalayer login
+        datalayer signin
 
     CLI-only mode::
 
-        datalayer login --no-browser
+        datalayer signin --no-browser
     """
     try:
         # Use DatalayerURLs for proper URL configuration
@@ -405,9 +405,9 @@ def _authenticate_with_browser(auth: AuthenticationManager, server_url: str) -> 
         raise typer.Exit(1)
 
 
-@app.command()
+@app.command("signout")
 def logout() -> None:
-    """Log out of a Datalayer server."""
+    """Sign out of a Datalayer server."""
     try:
         urls = DatalayerURLs.from_environment()
         auth = AuthenticationManager(urls.iam_url)
@@ -656,14 +656,14 @@ def whoami(
                     console.print(f"  🌐 {env_name}: [green]{value}[/green]")
         else:
             console.print("[yellow]Not authenticated[/yellow]")
-            console.print("Run 'datalayer login' to authenticate")
+            console.print("Run 'datalayer signin' to authenticate")
 
     except Exception as e:
         console.print(f"[red]Failed to get user info: {e}[/red]")
         raise typer.Exit(1)
 
 
-# Root-level commands for backward compatibility with main CLI
+# The root's `signin`, `signout` and `whoami`
 def login_root(
     api_key: Optional[str] = typer.Option(
         None,
@@ -687,7 +687,7 @@ def login_root(
     ),
 ) -> None:
     """
-    Log into a Datalayer server.
+    Sign in to a Datalayer server.
     """
     login(
         api_key=api_key,
@@ -698,7 +698,7 @@ def login_root(
 
 
 def logout_root() -> None:
-    """Log out of a Datalayer server."""
+    """Sign out of a Datalayer server."""
     logout()
 
 

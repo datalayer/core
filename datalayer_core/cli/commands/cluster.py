@@ -49,7 +49,7 @@ def _fetch_api(
     resolved_token = _resolve_token(api_key)
     if not resolved_token:
         raise RuntimeError(
-            "No authentication api_key found. Pass --api-key, set DATALAYER_API_KEY, or run 'datalayer login'."
+            "No authentication api_key found. Pass --api-key, set DATALAYER_API_KEY, or run 'datalayer signin'."
         )
 
     urls = DatalayerURLs.from_environment(runtimes_url=runtimes_url)

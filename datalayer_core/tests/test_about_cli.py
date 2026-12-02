@@ -19,7 +19,7 @@ from datalayer_core.cli.commands import about
 
 
 def _page(width: int, *, colour: bool = False, monkeypatch: pytest.MonkeyPatch) -> str:
-    monkeypatch.setattr(about, "_account", lambda: "Not signed in — `d login`")
+    monkeypatch.setattr(about, "_account", lambda: "Not signed in — `d signin`")
     out = io.StringIO()
     console = Console(
         file=out,
@@ -47,7 +47,7 @@ def test_the_wordmark_is_whole_at_100_columns(monkeypatch: pytest.MonkeyPatch) -
     assert "https://datalayer.ai/docs" in page
     assert "https://datalayer.ai\n" in page
     assert "https://github.com/datalayer" in page
-    assert "Not signed in — `d login`" in page
+    assert "Not signed in — `d signin`" in page
     assert "☷" not in page
 
 
@@ -109,4 +109,4 @@ def test_nobody_signed_in_says_how_to(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("DATALAYER_API_KEY", raising=False)
     monkeypatch.setattr(AuthenticationManager, "get_stored_token", lambda self: None)
 
-    assert about._account() == "Not signed in — `d login`"
+    assert about._account() == "Not signed in — `d signin`"

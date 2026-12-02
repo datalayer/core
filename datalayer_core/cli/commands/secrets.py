@@ -198,19 +198,8 @@ def delete_secret(
         raise typer.Exit(1)
 
 
-# Root level commands for convenience
+@app.command(name="list")
 def secrets_list(
-    api_key: Optional[str] = typer.Option(
-        None,
-        "--api-key",
-        help="Datalayer API key.",
-    ),
-) -> None:
-    """List all secrets."""
-    list_secrets(api_key=api_key)
-
-
-def secrets_ls(
     api_key: Optional[str] = typer.Option(
         None,
         "--api-key",

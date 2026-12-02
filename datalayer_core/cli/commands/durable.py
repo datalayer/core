@@ -179,7 +179,7 @@ def start(
 
     What every service caller does through its own key, done here as yourself —
     troubleshooting, not the ordinary path a person's work takes (that is `datalayer
-    executions run`).
+    agent-works run`).
     """
     parsed = call(lambda: json.loads(arguments) if arguments else {})
     run = call(

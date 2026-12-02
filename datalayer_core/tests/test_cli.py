@@ -41,7 +41,7 @@ def test_cli(args: List[str], expected_output: str) -> None:
     "args,expected_output",
     [
         (
-            ["login", "--api-key", TEST_DATALAYER_API_KEY],
+            ["signin", "--api-key", TEST_DATALAYER_API_KEY],
             "API key saved for future use",
         ),
         (["secrets", "ls", "--api-key", TEST_DATALAYER_API_KEY], "Secrets"),
@@ -51,7 +51,7 @@ def test_cli(args: List[str], expected_output: str) -> None:
         (["api-keys", "list", "--api-key", TEST_DATALAYER_API_KEY], "API Keys"),
         (["api-keys", "ls", "--api-key", TEST_DATALAYER_API_KEY], "API Keys"),
         (["whoami", "--api-key", TEST_DATALAYER_API_KEY], "User:"),
-        (["logout"], "Stored API key cleared"),
+        (["signout"], "Stored API key cleared"),
     ],
 )
 @pytest.mark.skipif(

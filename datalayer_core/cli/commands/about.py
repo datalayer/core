@@ -106,7 +106,7 @@ def _account() -> str:
     Who is signed in, and where, from what this machine holds.
 
     No call is made: the token is the one in DATALAYER_API_KEY or the one
-    `login` stored, and the handle is the one the token carries. A token
+    `signin` stored, and the handle is the one the token carries. A token
     that names nobody says only where it signs in.
     """
     from datalayer_core.authn.authn import AuthenticationManager
@@ -120,7 +120,7 @@ def _account() -> str:
         except Exception:
             token = None
     if not token:
-        return "Not signed in — `d login`"
+        return "Not signed in — `d signin`"
     server = urlparse(urls.iam_url).netloc or urls.iam_url
     handle = _handle(token)
     return f"Signed in as {handle} on {server}" if handle else f"Signed in on {server}"

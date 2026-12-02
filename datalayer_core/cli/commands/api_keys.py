@@ -187,14 +187,3 @@ def api_keys_list(
 ) -> None:
     """List all API keys."""
     list_api_keys(api_key=api_key)
-
-
-def api_keys_ls(
-    api_key: Optional[str] = typer.Option(
-        None,
-        "--api-key",
-        help="Datalayer API key.",
-    ),
-) -> None:
-    """List all API keys."""
-    list_api_keys(api_key=api_key)

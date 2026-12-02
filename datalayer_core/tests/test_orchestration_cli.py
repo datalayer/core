@@ -1,7 +1,7 @@
 # Copyright (c) 2023-2025 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""The ``datalayer agents`` and ``datalayer executions`` commands (O1-13).
+"""The ``datalayer agents`` and ``datalayer agent-works`` commands (O1-13).
 
 Against a client that answers what the control plane would: which worker a
 run is delegated to and with what, the key a command carries when none is
@@ -213,7 +213,7 @@ class TestDiscover:
 class TestRun:
     def test_it_delegates_to_the_discovered_worker_with_its_context(self) -> None:
         result = invoke(
-            "executions",
+            "agent-works",
             "run",
             "--agent",
             "validator",
@@ -249,7 +249,7 @@ class TestRun:
 
     def test_the_same_command_twice_is_one_key_and_a_named_key_is_kept(self) -> None:
         arguments = (
-            "executions",
+            "agent-works",
             "run",
             "--agent",
             "validator",
@@ -266,7 +266,7 @@ class TestRun:
         self,
     ) -> None:
         result = invoke(
-            "executions", "run", "--agent", "someone-else", "--goal", "Validate"
+            "agent-works", "run", "--agent", "someone-else", "--goal", "Validate"
         )
         assert result.exit_code == 1
         assert "datalayer agents discover" in plain(result.output)
@@ -276,7 +276,7 @@ class TestRun:
         self,
     ) -> None:
         result = invoke(
-            "executions",
+            "agent-works",
             "run",
             "--agent",
             "validator",
@@ -294,7 +294,7 @@ class TestSteerCancelAndArtifacts:
     def test_steer_and_cancel_carry_what_they_ask_under_a_derived_key(self) -> None:
         assert (
             invoke(
-                "executions", "steer", "exec_1", "Check the statistical assumptions"
+                "agent-works", "steer", "exec_1", "Check the statistical assumptions"
             ).exit_code
             == 0
         )
@@ -302,7 +302,7 @@ class TestSteerCancelAndArtifacts:
         assert steered.instructions == "Check the statistical assumptions"
         assert steered.idempotency_key.startswith("cmd-")
         result = invoke(
-            "executions",
+            "agent-works",
             "cancel",
             "exec_1",
             "--reason",
@@ -319,7 +319,7 @@ class TestSteerCancelAndArtifacts:
 
     def test_pause_resume_and_terminate_carry_what_they_ask(self) -> None:
         paused = invoke(
-            "executions", "pause", "exec_1", "--reason", "Waiting for the data owner"
+            "agent-works", "pause", "exec_1", "--reason", "Waiting for the data owner"
         )
         assert paused.exit_code == 0, paused.output
         assert (RECORDED["paused"].execution_id, RECORDED["paused"].reason) == (
@@ -329,11 +329,11 @@ class TestSteerCancelAndArtifacts:
         assert RECORDED["paused"].idempotency_key.startswith("cmd-")
         assert "the worker was asked to pause" in plain(paused.stdout)
         assert (
-            invoke("executions", "resume", "exec_1", "--checkpoint", "ckpt_2").exit_code
+            invoke("agent-works", "resume", "exec_1", "--checkpoint", "ckpt_2").exit_code
             == 0
         )
         assert RECORDED["resumed"].checkpoint_id == "ckpt_2"
-        ended = invoke("executions", "terminate", "exec_1", "--keep-worker")
+        ended = invoke("agent-works", "terminate", "exec_1", "--keep-worker")
         assert ended.exit_code == 0, ended.output
         assert RECORDED["terminated"].release_worker is False
         assert "it has not been ended yet" in plain(ended.stdout)
@@ -341,13 +341,13 @@ class TestSteerCancelAndArtifacts:
     def test_artifacts_lists_what_was_registered_with_its_children_by_default(
         self,
     ) -> None:
-        table = invoke("executions", "artifacts", "exec_1")
+        table = invoke("agent-works", "artifacts", "exec_1")
         assert table.exit_code == 0, table.output
         assert "Artifact" in plain(table.stdout)
         assert RECORDED["collected"].include_children is True
         # The table fits the terminal; what was registered is read from the JSON.
         emitted = json.loads(
-            plain(invoke("executions", "artifacts", "exec_1", "-o", "json").stdout)
+            plain(invoke("agent-works", "artifacts", "exec_1", "-o", "json").stdout)
         )
         assert [
             (one["name"], one["status"], one["committedBy"])
@@ -373,7 +373,7 @@ class TestWatch:
                 "exec_1:1,exec_2:1",
             ),
         ]
-        result = invoke("executions", "watch", "exec_1")
+        result = invoke("agent-works", "watch", "exec_1")
         assert result.exit_code == 0, result.output
         text = plain(result.stdout)
         assert f"{NOW}  Re-attached to task-1." in text
@@ -394,7 +394,7 @@ class TestWatch:
     def test_as_json_it_is_one_line_per_event_with_its_cursor(self) -> None:
         ANSWERS["events"] = [(an_event("exec_1", message="Started."), "exec_1:1")]
         result = invoke(
-            "executions", "watch", "exec_1", "-o", "json", "--last-event-id", "exec_1:0"
+            "agent-works", "watch", "exec_1", "-o", "json", "--last-event-id", "exec_1:0"
         )
         assert result.exit_code == 0, result.output
         [line] = [one for one in result.stdout.splitlines() if one.strip()]

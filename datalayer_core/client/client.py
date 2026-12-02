@@ -91,7 +91,7 @@ class DatalayerClient(
         resolved_api_key = self._get_api_key()
         if not resolved_api_key:
             raise ValueError(
-                "An API key is required. Set it via the `api_key` parameter, the `DATALAYER_API_KEY` environment variable, or authenticate with `datalayer login`"
+                "An API key is required. Set it via the `api_key` parameter, the `DATALAYER_API_KEY` environment variable, or authenticate with `datalayer signin`"
             )
 
     @property

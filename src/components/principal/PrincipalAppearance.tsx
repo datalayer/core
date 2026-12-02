@@ -997,18 +997,20 @@ export function PrincipalAvatarPicker({
             },
           }}
         >
-          <SegmentedControl
-            aria-label="Avatar kind"
-            sx={{ mb: 3 }}
-            onChange={index => setTab(index === 0 ? 'emoji' : 'icons')}
-          >
-            <SegmentedControl.Button selected={tab === 'emoji'}>
-              Emoji
-            </SegmentedControl.Button>
-            <SegmentedControl.Button selected={tab === 'icons'}>
-              Icons
-            </SegmentedControl.Button>
-          </SegmentedControl>
+          {/* The gap is the wrapper's: SegmentedControl does not apply `sx`. */}
+          <Box mb={4}>
+            <SegmentedControl
+              aria-label="Avatar kind"
+              onChange={index => setTab(index === 0 ? 'emoji' : 'icons')}
+            >
+              <SegmentedControl.Button selected={tab === 'emoji'}>
+                Emoji
+              </SegmentedControl.Button>
+              <SegmentedControl.Button selected={tab === 'icons'}>
+                Icons
+              </SegmentedControl.Button>
+            </SegmentedControl>
+          </Box>
           {tab === 'emoji' ? (
             <Box
               display="grid"
