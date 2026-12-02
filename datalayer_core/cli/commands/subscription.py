@@ -808,14 +808,3 @@ def subscription_dry_run(
     except Exception as e:
         console.print(f"[red]Error running subscriptions dry-run: {e}[/red]")
         raise typer.Exit(1)
-
-
-def subscription_root(
-    api_key: Optional[str] = typer.Option(
-        None,
-        "--api-key",
-        help="Datalayer API key.",
-    ),
-) -> None:
-    """Show subscription status."""
-    subscription_show(api_key=api_key)

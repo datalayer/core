@@ -36,7 +36,6 @@ from datalayer_core.cli.commands.plans import app as plans_app
 from datalayer_core.cli.commands.plans import plans_root
 from datalayer_core.cli.commands.secrets import app as secrets_app
 from datalayer_core.cli.commands.subscription import app as subscription_app
-from datalayer_core.cli.commands.subscription import subscription_root
 from datalayer_core.cli.commands.teams import app as teams_app
 from datalayer_core.cli.commands.usage import app as usage_app
 from datalayer_core.cli.commands.usage import usage_root
@@ -212,7 +211,6 @@ app.add_typer(sign_app)
 app.command(name="whoami")(whoami_root)
 app.command(name="usage")(usage_root)
 app.command(name="plans")(plans_root)
-app.command(name="subscription")(subscription_root)
 
 
 _GLOBAL_OPTIONS_WITH_VALUES = {
