@@ -51,7 +51,7 @@ import { registerSessionState } from '../sessionEnd';
  *
  * `studio` is where scenes, battles and stages are composed, at `/studio`.
  * `home` is the platform, shown as *Sessions*, at `/sessions`: every address
- * no other shell claims, the running agents at `/runtime-agents/<runtime>`
+ * no other shell claims, the running agents at `/agents/runtimes/<runtime>`
  * among them. `spaces` is the spaces and what they hold; `agentify` is the
  * business cases; `research` is the research areas, each one a space of the
  * `datalayer-research` organization, at `/research`; `admin` is the
@@ -273,7 +273,6 @@ export const AGENT_SHELL_PAGES: readonly string[] = [
   // My Agents (`/agents/my`) and New Agent (`/agents/new`).
   'my',
   'new',
-  'runtime-agents',
   'examples',
   'shared',
   'ui-components',

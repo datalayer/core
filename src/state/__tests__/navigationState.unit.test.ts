@@ -148,7 +148,8 @@ describe('where each shell was left', () => {
     // The platform's other `/agents/…` pages and the running agents are the Platform's.
     expect(viewForRoute('/agents/runtimes')).toBe('home');
     expect(viewForRoute('/agents/monitoring/usage')).toBe('home');
-    expect(viewForRoute('/runtime-agents/rt-123')).toBe('home');
+    expect(viewForRoute('/agents/runtimes/rt-123')).toBe('home');
+    expect(viewForRoute('/agents/runtimes/rt-123/notebook')).toBe('home');
     expect(viewForRoute('/agentsx')).toBe('home');
     expect(viewForRoute('/personal')).toBe('home');
     expect(isAgentsShellPath('/agents/personalx')).toBe(false);
@@ -211,7 +212,6 @@ describe('where each shell was left', () => {
       '/agents/my',
       '/agents/my/abc',
       '/agents/new',
-      '/agents/runtime-agents',
       '/agents/plays',
       '/agents/deployments?x=1',
       '/agents/exchange-desk',
@@ -227,7 +227,7 @@ describe('where each shell was left', () => {
     }
     expect(viewForRoute('/apps')).toBe('home');
     expect(viewForRoute('/apps/apps')).toBe('home');
-    expect(viewForRoute('/runtime-agents/rt-1')).toBe('home');
+    expect(viewForRoute('/agents/runtimes/rt-1')).toBe('home');
     expect(NAVIGATION_VIEW_HOMES.apps).toBe('/agents');
     navigationStore.setState({ lastRouteByView: {} });
     expect(navigationStore.getState().routeForView('apps')).toBe('/agents');
