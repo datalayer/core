@@ -208,8 +208,9 @@ describe('where each shell was left', () => {
     for (const route of [
       '/agents',
       '/agents/home',
-      '/agents/agents',
-      '/agents/agents/abc',
+      '/agents/my',
+      '/agents/my/abc',
+      '/agents/new',
       '/agents/runtime-agents',
       '/agents/plays',
       '/agents/deployments?x=1',
@@ -483,8 +484,10 @@ describe('a hosted agent is visited, not returned to', () => {
     );
     expect(isHostedAgentRoute('/agents/exchange-desk/preview/3')).toBe(true);
     for (const page of [
+      '/agents/my',
+      '/agents/my/01M4WH6KD9HADNXRVAGA7WX9Y2',
+      '/agents/new',
       '/agents/agents',
-      '/agents/agents/01M4WH6KD9HADNXRVAGA7WX9Y2',
       '/agents/runs',
       '/agents/home',
       '/agents/runtimes',
@@ -511,6 +514,6 @@ describe('a hosted agent is visited, not returned to', () => {
       '/agents/runs',
     );
     expect(isRememberableRoute('/agents/exchange-desk')).toBe(false);
-    expect(isRememberableRoute('/agents/agents')).toBe(true);
+    expect(isRememberableRoute('/agents/my')).toBe(true);
   });
 });

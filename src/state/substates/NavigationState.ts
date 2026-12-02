@@ -270,7 +270,9 @@ export function isRememberableRoute(route: string): boolean {
 export const AGENT_SHELL_PAGES: readonly string[] = [
   'home',
   'playground',
-  'agents',
+  // My Agents (`/agents/my`) and New Agent (`/agents/new`).
+  'my',
+  'new',
   'runtime-agents',
   'examples',
   'shared',
@@ -312,6 +314,7 @@ export const AGENTS_RESERVED_SLUGS: readonly string[] = [
   'access',
   'activity',
   'agentcore',
+  'agents',
   'approvals',
   'durables',
   'events',
@@ -321,7 +324,6 @@ export const AGENTS_RESERVED_SLUGS: readonly string[] = [
   'launching',
   'memories',
   'monitoring',
-  'new',
   'observability',
   'orchestration-protocols',
   'outputs',
