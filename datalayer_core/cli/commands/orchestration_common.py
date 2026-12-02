@@ -2,7 +2,7 @@
 # Distributed under the terms of the Modified BSD License.
 
 """
-What the ``agents`` and ``agent-works`` command groups share.
+What the ``agents`` and ``works`` command groups share.
 
 The client, the error boundary, the options every command takes, and the
 machine-readable output (O1-13).
