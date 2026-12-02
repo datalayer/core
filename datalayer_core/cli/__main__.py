@@ -20,6 +20,7 @@ from datalayer_core.cli.commands.authn import (
 from datalayer_core.cli.commands.authn import (
     login_root,
     logout_root,
+    sign_app,
     whoami_root,
 )
 from datalayer_core.cli.commands.cluster import app as cluster_app
@@ -204,9 +205,10 @@ app.add_typer(usage_app)
 app.add_typer(plans_app)
 app.add_typer(web_app)
 
-# Add individual auth commands at root level for convenience
-app.command(name="signin")(login_root)
-app.command(name="signout")(logout_root)
+# `datalayer sign in` and `datalayer sign out` at the root, `whoami` beside them.
+sign_app.command(name="in")(login_root)
+sign_app.command(name="out")(logout_root)
+app.add_typer(sign_app)
 app.command(name="whoami")(whoami_root)
 app.command(name="usage")(usage_root)
 app.command(name="plans")(plans_root)

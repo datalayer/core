@@ -168,7 +168,7 @@ def test_the_root_listing_gives_a_group_one_short_line() -> None:
     )
     assert "Run, watch and steer the work delegated to agents." in root
     assert "over A2A and ACP" not in root
-    assert "and the MCP clients' configuration." in root
+    assert "The MCP gateway, its clients and its servers." in root
     assert "their audit log and runs" not in root
     for group in (cli_main.executions_app, cli_main.mcp_app):
         assert len(group.info.short_help) <= 80

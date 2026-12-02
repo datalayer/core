@@ -28,6 +28,14 @@ app = typer.Typer(
     invoke_without_command=True,
 )
 
+#: `datalayer sign in` / `datalayer sign out`: the root's way in and out, `sign`
+#: the command and the direction its subcommand (the `auth` group has the same).
+sign_app = typer.Typer(
+    name="sign",
+    help="Sign in to a Datalayer server, or out of it.",
+    no_args_is_help=True,
+)
+
 console = Console()
 
 
@@ -131,7 +139,7 @@ def _expiration_status(exp_ts: Optional[int]) -> str:
     return f"[green]{_format_duration(remaining)} remaining[/green]"
 
 
-@app.command("signin")
+@app.command("in")
 def login(
     api_key: Optional[str] = typer.Option(
         None,
@@ -405,7 +413,7 @@ def _authenticate_with_browser(auth: AuthenticationManager, server_url: str) -> 
         raise typer.Exit(1)
 
 
-@app.command("signout")
+@app.command("out")
 def logout() -> None:
     """Sign out of a Datalayer server."""
     try:

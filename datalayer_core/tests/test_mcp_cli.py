@@ -701,6 +701,7 @@ def test_setup_writes_each_client_s_file(
         app,
         [
             "mcp",
+            "clients",
             "setup",
             "cursor",
             "--path",
@@ -722,6 +723,7 @@ def test_setup_writes_each_client_s_file(
         app,
         [
             "mcp",
+            "clients",
             "setup",
             "vscode",
             "--print",
@@ -741,6 +743,7 @@ def test_setup_writes_each_client_s_file(
             "mcp",
             "-o",
             "json",
+            "clients",
             "setup",
             "codex",
             "--path",
@@ -754,12 +757,12 @@ def test_setup_writes_each_client_s_file(
         tmp_path / "config.toml"
     ).read_text() == '[mcp_servers.datalayer]\nurl = "https://mcp.test/mcp"\n'
 
-    unknown = runner.invoke(app, ["mcp", "setup", "emacs"])
+    unknown = runner.invoke(app, ["mcp", "clients", "setup", "emacs"])
     assert unknown.exit_code == 1
 
 
 def test_setup_help_says_which_clients_register_by_url() -> None:
-    result = CliRunner().invoke(app, ["mcp", "setup", "--help"])
+    result = CliRunner().invoke(app, ["mcp", "clients", "setup", "--help"])
     assert result.exit_code == 0
     assert "Client ID Metadata Document" in result.output
     assert "dynamic client registration" in result.output

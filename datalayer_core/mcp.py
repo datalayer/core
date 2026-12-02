@@ -19,7 +19,7 @@ Three things live here beside the facade:
 - the **SLI arithmetic** the CLI and the SDK share: availability, p95
   latency, task success and sandbox launch, over catalog points or over
   ``mcp.request`` spans;
-- the **client setups**: what ``datalayer mcp setup <client>`` writes, and
+- the **client setups**: what ``datalayer mcp clients setup <client>`` writes, and
   where, for each of the seven clients the documentation covers.
 """
 
@@ -332,7 +332,7 @@ Renderer = Callable[[str, str, str], str]
 
 @dataclass(frozen=True)
 class McpClientSetup:
-    """What ``datalayer mcp setup <client>`` writes, and where."""
+    """What ``datalayer mcp clients setup <client>`` writes, and where."""
 
     id: str
     name: str

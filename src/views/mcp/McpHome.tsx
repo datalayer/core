@@ -97,7 +97,7 @@ export interface McpHomeProps {
 
 /**
  * The clients the documentation carries a page for, in the order it lists
- * them, with the name `datalayer mcp setup` takes.
+ * them, with the name `datalayer mcp clients setup` takes.
  */
 /**
  * The command that writes a client's configuration.
@@ -110,7 +110,7 @@ export interface McpHomeProps {
  * way to tell which is current.
  */
 export const mcpSetupCommand = (client: string): string =>
-  `datalayer mcp setup ${client}`;
+  `datalayer mcp clients setup ${client}`;
 
 export const MCP_CLIENTS: { name: string; setup: string }[] = [
   { name: 'Claude Code', setup: 'claude-code' },

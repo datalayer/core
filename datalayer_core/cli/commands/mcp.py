@@ -108,9 +108,9 @@ def _client_registration_notes() -> str:
 
 app = typer.Typer(
     name="mcp",
-    help="The agents connected to your account, their audit log and runs, and the MCP clients' configuration.",
+    help="The MCP gateway: the agents connected to your account, their audit log and runs; the MCP clients (`clients`) and servers (`servers`).",
     # The one line a listing of this group among others shows.
-    short_help="Manage the agents connected to your account and the MCP clients' configuration.",
+    short_help="The MCP gateway, its clients and its servers.",
     invoke_without_command=True,
     no_args_is_help=True,
 )
@@ -443,7 +443,7 @@ def agents_list(ctx: typer.Context) -> None:
         return
     if not agents:
         console.print(
-            "No agent is connected. Connect one from an MCP client: `datalayer mcp setup --help`."
+            "No agent is connected. Connect one from an MCP client: `datalayer mcp clients setup --help`."
         )
         return
     console.print(connected_agents_table(agents))
@@ -1429,7 +1429,16 @@ def logs(
 # ---------------------------------------------------------------------------
 
 
-@app.command(
+#: `mcp clients`: the MCP clients' side of the gateway, their configuration first.
+clients_app = typer.Typer(
+    name="clients",
+    help="The MCP clients of the Datalayer endpoint: write one's configuration.",
+    no_args_is_help=True,
+)
+app.add_typer(clients_app)
+
+
+@clients_app.command(
     name="setup",
     help=f"Write an MCP client's configuration for the Datalayer endpoint.\n\n{_client_registration_notes()}",
 )
