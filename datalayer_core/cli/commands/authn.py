@@ -492,12 +492,22 @@ def whoami(
             email = user.get("email_s", user.get("email", ""))
 
             console.print(f"👤 User: [cyan]{handle}[/cyan]")
+            # Who you are, by default: your name, your uid and your roles.
+            first_name = user.get("first_name_t", "")
+            last_name = user.get("last_name_t", "")
+            if first_name or last_name:
+                console.print(f"📝 Name: {first_name} {last_name}".strip())
             if email:
                 console.print(f"📧 Email: {email}")
-            console.print(f"🌐 Datalayer IAM URL: [green]{urls.iam_url}[/green]")
+            if user.get("uid"):
+                console.print(f"🆔 UID: {user.get('uid')}")
+            roles = user.get("roles_ss", [])
+            if roles:
+                console.print(f"🎭 Roles: {', '.join(roles)}")
 
             if details:
                 console.print("\n[bold]Detailed Information:[/bold]")
+                console.print(f"🌐 Datalayer IAM URL: [green]{urls.iam_url}[/green]")
 
                 url_items = [
                     ("DATALAYER_IAM_URL", urls.iam_url),
@@ -520,22 +530,9 @@ def whoami(
                     ("DATALAYER_SCHEDULER_URL", urls.scheduler_url),
                 ]
 
-                # Full name
-                first_name = user.get("first_name_t", "")
-                last_name = user.get("last_name_t", "")
-                if first_name or last_name:
-                    console.print(f"📝 Name: {first_name} {last_name}".strip())
-
-                # User IDs
-                if user.get("uid"):
-                    console.print(f"🆔 UID: {user.get('uid')}")
+                # The record's own id
                 if user.get("id"):
                     console.print(f"🔑 ID: {user.get('id')}")
-
-                # Roles
-                roles = user.get("roles_ss", [])
-                if roles:
-                    console.print(f"🎭 Roles: {', '.join(roles)}")
 
                 # Avatar
                 if user.get("avatar_url_s"):
