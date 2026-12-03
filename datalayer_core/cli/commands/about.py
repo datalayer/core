@@ -61,26 +61,23 @@ def _tagline() -> str:
 
 def _wordmark() -> Text:
     """
-    The wordmark in the brand's greens: each stripe in its own, and the
-    letters beside it in the same green, bold (the line above the first
-    stripe takes its green, the line under the last takes its).
+    The wordmark: its three stripes in the brand's three greens, its letters
+    all in one, the brand's main green, bold.
     """
+    letters = f"bold {STRIPES[1]}"
     art = Text()
-    lines = WORDMARK.splitlines()
-    striped = [number for number, line in enumerate(lines) if "─" in line]
-    for number, line in enumerate(lines):
+    stripes = iter(STRIPES)
+    for number, line in enumerate(WORDMARK.splitlines()):
         if number:
             art.append("\n")
-        nearest = min(striped, key=lambda at: abs(at - number))
-        green = STRIPES[striped.index(nearest)]
         start = line.find("─")
         if start < 0:
-            art.append(line, style=f"bold {green}")
+            art.append(line, style=letters)
             continue
         end = len(line) - len(line[start:].lstrip("─"))
         art.append(line[:start])
-        art.append(line[start:end], style=green)
-        art.append(line[end:], style=f"bold {green}")
+        art.append(line[start:end], style=next(stripes))
+        art.append(line[end:], style=letters)
     return art
 
 

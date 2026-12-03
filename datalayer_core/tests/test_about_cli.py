@@ -118,6 +118,9 @@ def test_the_wordmark_is_green_stripes_and_letters() -> None:
     # Every drawn character is in one of the brand's greens.
     for span in art.spans:
         assert any(green.lower() in str(span.style).lower() for green in about.STRIPES)
+    # The letters are all one green: the brand's main.
+    letters = {str(span.style) for span in art.spans if "bold" in str(span.style)}
+    assert letters == {f"bold {about.STRIPES[1]}"}
     coloured = sum(span.end - span.start for span in art.spans)
     drawn = sum(len(line.strip()) for line in about.WORDMARK.splitlines())
     assert coloured >= drawn
