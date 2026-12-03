@@ -85,7 +85,8 @@ def test_the_stripes_are_the_brands_greens(monkeypatch: pytest.MonkeyPatch) -> N
 
     # #2ECC71, #1ABC9C and #16A085, one per stripe, top to bottom.
     stripes = ["38;2;46;204;113", "38;2;26;188;156", "38;2;22;160;133"]
-    positions = [page.index(stripe) for stripe in stripes]
+    # Each stripe's colour opens a run of its dashes (the letters share one).
+    positions = [page.index(f"{stripe}m─") for stripe in stripes]
     assert positions == sorted(positions)
 
 
