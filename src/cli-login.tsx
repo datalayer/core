@@ -9,11 +9,13 @@ import { Button, Spinner, Text } from '@primer/react';
 import { ShieldLockIcon } from '@primer/octicons-react';
 import {
   Box,
+  DatalayerLogoText,
   DatalayerThemeProvider,
   themeConfigs,
   createThemeStore,
+  useSystemColorMode,
 } from '@datalayer/primer-addons';
-import { SvgLinesLogo, SvgUsecasesHero } from '@datalayer/design';
+import { SvgUsecasesHero } from '@datalayer/design';
 import { AppearanceControls } from '@datalayer/primer-addons/lib/components/appearance';
 import { ConfettiSuccess } from './components/confetti';
 import { formatFriendlyHandle } from './utils/Handles';
@@ -55,6 +57,9 @@ function SignInCLIApp() {
   const [message, setMessage] = useState('');
   const [closeHelp, setCloseHelp] = useState('');
   const { colorMode, theme: themeVariant } = useCliThemeStore();
+  // The logo follows the theme, as in the anonymous pages' header.
+  const systemMode = useSystemColorMode();
+  const logoMode = colorMode === 'auto' ? systemMode : colorMode;
   const cfg = themeConfigs[themeVariant];
 
   const handleCloseWindow = useCallback(() => {
@@ -185,9 +190,12 @@ function SignInCLIApp() {
           bg="canvas.default"
         >
           <Box display="flex" justifyContent="center" mb={3}>
-            <Box width={210}>
-              <SvgLinesLogo height={32} />
-            </Box>
+            <DatalayerLogoText
+              size={32}
+              inverse
+              variant={themeVariant}
+              colorMode={logoMode}
+            />
           </Box>
           <Text
             as="h2"
