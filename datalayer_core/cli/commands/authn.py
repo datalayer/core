@@ -29,7 +29,7 @@ app = typer.Typer(
 )
 
 #: `datalayer sign in` / `datalayer sign out`: the root's way in and out, `sign`
-#: the command and the direction its subcommand (the `auth` group has the same).
+#: the command and the direction its subcommand.
 sign_app = typer.Typer(
     name="sign",
     help="Sign in to a Datalayer server, or out of it.",
