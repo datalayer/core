@@ -483,11 +483,24 @@ def whoami(
         # Which key answers: --api-key, else DATALAYER_API_KEY, else the one
         # kept from your last sign-in. A given key is never stored (it would
         # replace your sign-in's) and never falls back to the stored one.
-        env_key = os.environ.get("DATALAYER_API_KEY")
+        # The environment variables a client reads its key from, in its order.
+        env_name = next(
+            (
+                name
+                for name in (
+                    "DATALAYER_API_KEY",
+                    "TEST_DATALAYER_API_KEY",
+                    "DATALAYER_EXTERNAL_TOKEN",
+                )
+                if os.environ.get(name)
+            ),
+            None,
+        )
+        env_key = os.environ.get(env_name) if env_name else None
         if token:
             source = "the --api-key option"
-        elif env_key:
-            source = "the DATALAYER_API_KEY environment variable"
+        elif env_name:
+            source = f"the {env_name} environment variable"
         else:
             source = "your sign-in"
         given = token or env_key

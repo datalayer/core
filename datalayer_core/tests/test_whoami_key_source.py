@@ -53,7 +53,12 @@ def run(monkeypatch: pytest.MonkeyPatch):
         False,
     )
     monkeypatch.setattr(authn_cmd, "AuthenticationManager", FakeAuth)
-    monkeypatch.delenv("DATALAYER_API_KEY", raising=False)
+    for name in (
+        "DATALAYER_API_KEY",
+        "TEST_DATALAYER_API_KEY",
+        "DATALAYER_EXTERNAL_TOKEN",
+    ):
+        monkeypatch.delenv(name, raising=False)
     app = typer.Typer()
     app.command()(authn_cmd.whoami)
 
@@ -99,3 +104,12 @@ def test_a_refused_given_key_does_not_fall_back_to_the_sign_in(run) -> None:
     )
     assert "User:" not in result.output
     assert "Failed to get user info" not in result.output
+
+
+def test_the_test_key_is_said_by_its_name(run) -> None:
+    result = run(env={"TEST_DATALAYER_API_KEY": "test-key"})
+    assert result.exit_code == 0, result.output
+    assert (
+        "🔑 Key: from the TEST_DATALAYER_API_KEY environment variable" in result.output
+    )
+    assert FakeAuth.logins == ["test-key"]
