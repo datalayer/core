@@ -1,5 +1,5 @@
 ## About
 
-Datalayer is a managed AI agents platform for collaborative data analysis, designed to eliminate vendor lock-in.
+Always-on AI Agents for your Business
 
 Read more on https://datalayer.ai/docs
