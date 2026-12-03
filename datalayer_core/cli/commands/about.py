@@ -61,21 +61,26 @@ def _tagline() -> str:
 
 def _wordmark() -> Text:
     """
-    The wordmark: its three stripes in the brand's greens, its letters bold.
+    The wordmark in the brand's greens: each stripe in its own, and the
+    letters beside it in the same green, bold (the line above the first
+    stripe takes its green, the line under the last takes its).
     """
     art = Text()
-    stripes = iter(STRIPES)
-    for number, line in enumerate(WORDMARK.splitlines()):
+    lines = WORDMARK.splitlines()
+    striped = [number for number, line in enumerate(lines) if "─" in line]
+    for number, line in enumerate(lines):
         if number:
             art.append("\n")
+        nearest = min(striped, key=lambda at: abs(at - number))
+        green = STRIPES[striped.index(nearest)]
         start = line.find("─")
         if start < 0:
-            art.append(line, style="bold")
+            art.append(line, style=f"bold {green}")
             continue
         end = len(line) - len(line[start:].lstrip("─"))
         art.append(line[:start])
-        art.append(line[start:end], style=next(stripes))
-        art.append(line[end:], style="bold")
+        art.append(line[start:end], style=green)
+        art.append(line[end:], style=f"bold {green}")
     return art
 
 
@@ -106,7 +111,7 @@ def _account() -> str:
     Who is signed in, and where, from what this machine holds.
 
     No call is made: the token is the one in DATALAYER_API_KEY or the one
-    `signin` stored, and the handle is the one the token carries. A token
+    `sign in` stored, and the handle is the one the token carries. A token
     that names nobody says only where it signs in.
     """
     from datalayer_core.authn.authn import AuthenticationManager
@@ -120,7 +125,7 @@ def _account() -> str:
         except Exception:
             token = None
     if not token:
-        return "Not signed in — `d signin`"
+        return "Not signed in — `d sign in`"
     server = urlparse(urls.iam_url).netloc or urls.iam_url
     handle = _handle(token)
     return f"Signed in as {handle} on {server}" if handle else f"Signed in on {server}"
@@ -139,8 +144,8 @@ def render(console: Console) -> None:
     width = min(console.width, WIDTH)
     facts = (
         ("Version", __version__),
-        ("Docs", DOCS_URL),
         ("Site", SITE_URL),
+        ("Docs", DOCS_URL),
         ("Source", SOURCE_URL),
         ("Account", _account()),
     )

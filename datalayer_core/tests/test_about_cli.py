@@ -19,7 +19,7 @@ from datalayer_core.cli.commands import about
 
 
 def _page(width: int, *, colour: bool = False, monkeypatch: pytest.MonkeyPatch) -> str:
-    monkeypatch.setattr(about, "_account", lambda: "Not signed in — `d signin`")
+    monkeypatch.setattr(about, "_account", lambda: "Not signed in — `d sign in`")
     out = io.StringIO()
     console = Console(
         file=out,
@@ -47,7 +47,7 @@ def test_the_wordmark_is_whole_at_100_columns(monkeypatch: pytest.MonkeyPatch) -
     assert "https://datalayer.ai/docs" in page
     assert "https://datalayer.ai\n" in page
     assert "https://github.com/datalayer" in page
-    assert "Not signed in — `d signin`" in page
+    assert "Not signed in — `d sign in`" in page
     assert "☷" not in page
 
 
@@ -61,7 +61,7 @@ def test_the_page_is_composed(monkeypatch: pytest.MonkeyPatch) -> None:
     assert all(line == line.rstrip() for line in lines)
     assert max(len(line) for line in lines) <= 80
     # The facts are one aligned list: every value starts in the same column.
-    names = ("Version", "Docs", "Site", "Source", "Account")
+    names = ("Version", "Site", "Docs", "Source", "Account")
     facts = [line for line in lines if line.split()[:1] and line.split()[0] in names]
     assert [line.split()[0] for line in facts] == list(names)
     assert len({line.index(line.split()[1]) for line in facts}) == 1
@@ -109,4 +109,15 @@ def test_nobody_signed_in_says_how_to(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("DATALAYER_API_KEY", raising=False)
     monkeypatch.setattr(AuthenticationManager, "get_stored_token", lambda self: None)
 
-    assert about._account() == "Not signed in — `d signin`"
+    assert about._account() == "Not signed in — `d sign in`"
+
+
+def test_the_wordmark_is_green_stripes_and_letters() -> None:
+    art = about._wordmark()
+    assert art.plain == about.WORDMARK
+    # Every drawn character is in one of the brand's greens.
+    for span in art.spans:
+        assert any(green.lower() in str(span.style).lower() for green in about.STRIPES)
+    coloured = sum(span.end - span.start for span in art.spans)
+    drawn = sum(len(line.strip()) for line in about.WORDMARK.splitlines())
+    assert coloured >= drawn
