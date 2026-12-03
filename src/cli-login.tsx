@@ -23,9 +23,11 @@ const DATALAYER_IAM_USER_KEY = '@datalayer/iam:user';
 
 const DATALAYER_IAM_TOKEN_KEY = '@datalayer/iam:token';
 
-const useCliThemeStore = createThemeStore('datalayer-core-cli-theme-v2', {
-  colorMode: 'dark',
-  theme: 'matrix',
+// Metal, following the system's color mode. A new key: the one before kept
+// Matrix dark in every browser that had opened the page.
+const useCliThemeStore = createThemeStore('datalayer-core-cli-theme-v3', {
+  colorMode: 'auto',
+  theme: 'metal',
 });
 
 type LoginState = 'checking' | 'signin' | 'success';
