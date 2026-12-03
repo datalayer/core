@@ -169,19 +169,19 @@ def login(
     --------
     Token authentication::
 
-        datalayer signin --api-key YOUR_TOKEN
+        datalayer sign in --api-key YOUR_TOKEN
 
     Credentials authentication::
 
-        datalayer signin --handle user@example.com --password secret
+        datalayer sign in --handle user@example.com --password secret
 
     Browser OAuth (default)::
 
-        datalayer signin
+        datalayer sign in
 
     CLI-only mode::
 
-        datalayer signin --no-browser
+        datalayer sign in --no-browser
     """
     try:
         # Use DatalayerURLs for proper URL configuration
@@ -480,12 +480,25 @@ def whoami(
 
         auth = AuthenticationManager(urls.iam_url)
 
-        # If token provided, store it temporarily for whoami
-        access_token = token or os.environ.get("DATALAYER_API_KEY")
-        if access_token:
-            auth.store_token(access_token)
-
-        user = asyncio.run(auth.whoami())
+        # Which key answers: --api-key, else DATALAYER_API_KEY, else the one
+        # kept from your last sign-in. A given key is never stored (it would
+        # replace your sign-in's) and never falls back to the stored one.
+        env_key = os.environ.get("DATALAYER_API_KEY")
+        if token:
+            source = "the --api-key option"
+        elif env_key:
+            source = "the DATALAYER_API_KEY environment variable"
+        else:
+            source = "your sign-in"
+        given = token or env_key
+        if given:
+            try:
+                user, _ = asyncio.run(auth.login(token=given, no_store=True))
+            except Exception:
+                console.print(f"[red]The API key from {source} was refused.[/red]")
+                raise typer.Exit(1)
+        else:
+            user = asyncio.run(auth.whoami())
 
         if user:
             handle = user.get("handle_s", user.get("handle", "unknown"))
@@ -504,6 +517,11 @@ def whoami(
             roles = user.get("roles_ss", [])
             if roles:
                 console.print(f"🎭 Roles: {', '.join(roles)}")
+            signed_in = bool(given and auth.get_stored_token())
+            console.print(
+                f"🔑 Key: from {source}"
+                + (" (your sign-in's key is not used)" if signed_in else "")
+            )
 
             if details:
                 console.print("\n[bold]Detailed Information:[/bold]")
@@ -546,7 +564,7 @@ def whoami(
 
                 # JWT token details
                 token_for_details = (
-                    access_token or auth.current_token or auth.get_stored_token()
+                    given or auth.current_token or auth.get_stored_token()
                 )
                 if token_for_details:
                     claims = _decode_jwt_claims(token_for_details)
@@ -603,7 +621,9 @@ def whoami(
                     )
 
                 # Memberships (organizations + teams)
-                memberships = _fetch_memberships(urls.iam_url, access_token)
+                memberships = _fetch_memberships(
+                    urls.iam_url, given or auth.get_stored_token()
+                )
                 if memberships is not None:
                     orgs = [
                         m
@@ -661,8 +681,10 @@ def whoami(
                     console.print(f"  🌐 {env_name}: [green]{value}[/green]")
         else:
             console.print("[yellow]Not authenticated[/yellow]")
-            console.print("Run 'datalayer signin' to authenticate")
+            console.print("Run 'datalayer sign in' to authenticate")
 
+    except typer.Exit:
+        raise
     except Exception as e:
         console.print(f"[red]Failed to get user info: {e}[/red]")
         raise typer.Exit(1)
