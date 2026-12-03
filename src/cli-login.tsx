@@ -11,6 +11,7 @@ import {
   Box,
   DatalayerLogoText,
   DatalayerThemeProvider,
+  getColorPalette,
   themeConfigs,
   createThemeStore,
   useSystemColorMode,
@@ -173,7 +174,8 @@ function SignInCLIApp() {
         overflow="hidden"
       >
         <Box position="absolute" inset={0} opacity={0.45} pointerEvents="none">
-          <SvgUsecasesHero />
+          {/* In the page's own theme (its appearance menu), not the global store's. */}
+          <SvgUsecasesHero palette={getColorPalette(themeVariant, logoMode)} />
         </Box>
         <Box position="absolute" inset={0} pointerEvents="none" zIndex={2}>
           <ConfettiSuccess />
