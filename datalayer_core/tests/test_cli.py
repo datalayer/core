@@ -42,7 +42,7 @@ def test_cli(args: List[str], expected_output: str) -> None:
     [
         (
             ["sign", "in", "--api-key", TEST_DATALAYER_API_KEY],
-            "API key saved for future use",
+            "API key saved in",
         ),
         (["secrets", "ls", "--api-key", TEST_DATALAYER_API_KEY], "Secrets"),
         # TODO Disabled for now, we need to create a stable test account
@@ -58,11 +58,23 @@ def test_cli(args: List[str], expected_output: str) -> None:
     not bool(TEST_DATALAYER_API_KEY),
     reason="TEST_DATALAYER_API_KEY is not set, skipping secret tests.",
 )
-def test_cli_authenticated(args: List[str], expected_output: str) -> None:
+def test_cli_authenticated(
+    args: List[str], expected_output: str, tmp_path_factory: pytest.TempPathFactory
+) -> None:
     """
     Test the Datalayer CLI application.
+
+    Signed in and out in a home of its own, with no system keyring: run in
+    yours, `sign out` deleted your own sign-in's key from your keyring.
     """
-    p = Popen(["datalayer"] + args, stdout=PIPE, stderr=PIPE)
+    home = tmp_path_factory.getbasetemp() / "cli-home"
+    home.mkdir(exist_ok=True)
+    env = {
+        **os.environ,
+        "HOME": str(home),
+        "PYTHON_KEYRING_BACKEND": "keyring.backends.fail.Keyring",
+    }
+    p = Popen(["datalayer"] + args, stdout=PIPE, stderr=PIPE, env=env)
     stdout_bytes, stderr_bytes = p.communicate()
     stdout, stderr = stdout_bytes.decode(), stderr_bytes.decode()
     print(stdout)

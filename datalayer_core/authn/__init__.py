@@ -3,7 +3,13 @@
 """Authentication module for Datalayer Core."""
 
 from .authn import AuthenticationManager
-from .storage import EnvironmentStorage, FileStorage, KeyringStorage, TokenStorage
+from .storage import (
+    EnvironmentStorage,
+    FileStorage,
+    KeyringStorage,
+    TokenStorage,
+    TokenStorageError,
+)
 from .strategies import (
     AuthStrategy,
     BrowserAuthStrategy,
@@ -15,6 +21,7 @@ from .strategies import (
 __all__ = [
     "AuthenticationManager",
     "TokenStorage",
+    "TokenStorageError",
     "KeyringStorage",
     "EnvironmentStorage",
     "FileStorage",

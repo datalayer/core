@@ -36,6 +36,32 @@ const useCliThemeStore = createThemeStore('datalayer-core-cli-theme-v3', {
 
 type LoginState = 'checking' | 'signin' | 'success';
 
+const getIAMUrl = (): string => {
+  const configScript = document.getElementById('datalayer-config-data');
+  try {
+    const config = JSON.parse(configScript?.textContent || '{}');
+    return String(config?.iamUrl || '').replace(/\/$/, '');
+  } catch {
+    return '';
+  }
+};
+
+/**
+ * Whether IAM accepts the token: one kept in this browser may be revoked or
+ * expired, and is never handed to the CLI before IAM says it works.
+ */
+const isTokenAccepted = async (token: string): Promise<boolean> => {
+  const response = await fetch(`${getIAMUrl()}/api/iam/v1/whoami`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return response.ok;
+};
+
+const forgetStoredAuth = () => {
+  window.localStorage.removeItem(DATALAYER_IAM_TOKEN_KEY);
+  window.localStorage.removeItem(DATALAYER_IAM_USER_KEY);
+};
+
 const readStoredAuth = (): { token: string; userHandle: string } | null => {
   const token = window.localStorage.getItem(DATALAYER_IAM_TOKEN_KEY) || '';
   const rawUser = window.localStorage.getItem(DATALAYER_IAM_USER_KEY) || '';
@@ -92,6 +118,12 @@ function SignInCLIApp() {
   const finalizeCliAuthentication = useCallback(async () => {
     const auth = readStoredAuth();
     if (!auth) {
+      setState('signin');
+      return;
+    }
+    if (!(await isTokenAccepted(auth.token))) {
+      // A refused sign-in is dropped, and the sign-in form shown.
+      forgetStoredAuth();
       setState('signin');
       return;
     }

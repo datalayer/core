@@ -13,8 +13,17 @@ from typing import Any, Dict, Optional
 from datalayer_core.utils.urls import DEFAULT_DATALAYER_IAM_URL
 
 
+class TokenStorageError(RuntimeError):
+    """A token could not be read, saved or deleted where it is kept."""
+
+
 class TokenStorage(ABC):
     """Abstract base class for token storage backends."""
+
+    @property
+    def location(self) -> str:
+        """Where the token is kept, said to the person."""
+        return type(self).__name__
 
     @abstractmethod
     def get(self, key: str) -> Optional[str]:
@@ -72,36 +81,62 @@ class KeyringStorage(TokenStorage):
             # keyring is optional; if not available, this storage backend will be disabled
             pass
 
+    @property
+    def location(self) -> str:
+        """The system keyring entry the token is kept in."""
+        return f"the system keyring ({self.service_name})"
+
     def is_available(self) -> bool:
-        """Check if keyring is available."""
-        return self._keyring is not None
+        """Check if keyring is installed and has a backend to keep secrets in."""
+        if self._keyring is None:
+            return False
+        from keyring.backends import fail
+
+        return not isinstance(self._keyring.get_keyring(), fail.Keyring)
+
+    def _require(self) -> Any:
+        if not self.is_available():
+            raise TokenStorageError("No system keyring is available.")
+        return self._keyring
 
     def get(self, key: str) -> Optional[str]:
-        """Get value from keyring."""
-        if not self.is_available():
-            return None
+        """Get value from keyring; a keyring that cannot be read raises."""
+        keyring = self._require()
         try:
-            return self._keyring.get_password(self.service_name, key)
-        except Exception:
-            return None
+            return keyring.get_password(self.service_name, key)
+        except Exception as error:
+            raise TokenStorageError(
+                f"Could not read {self.location}: {error}"
+            ) from error
 
     def set(self, key: str, value: str) -> None:
-        """Set value in keyring."""
-        if not self.is_available():
-            return
+        """Set value in keyring, and read it back: a save that did not land raises."""
+        keyring = self._require()
         try:
-            self._keyring.set_password(self.service_name, key, value)
-        except Exception:
-            pass
+            keyring.set_password(self.service_name, key, value)
+            saved = keyring.get_password(self.service_name, key)
+        except Exception as error:
+            raise TokenStorageError(
+                f"Could not save to {self.location}: {error}"
+            ) from error
+        if saved != value:
+            raise TokenStorageError(
+                f"Saved to {self.location}, but it does not read back."
+            )
 
     def delete(self, key: str) -> None:
-        """Delete value from keyring."""
-        if not self.is_available():
-            return
+        """Delete value from keyring; nothing kept is not an error."""
+        keyring = self._require()
         try:
-            self._keyring.delete_password(self.service_name, key)
-        except Exception:
-            pass
+            keyring.delete_password(self.service_name, key)
+        except Exception as error:
+            from keyring.errors import PasswordDeleteError
+
+            if isinstance(error, PasswordDeleteError):
+                return
+            raise TokenStorageError(
+                f"Could not delete from {self.location}: {error}"
+            ) from error
 
 
 class EnvironmentStorage(TokenStorage):
@@ -153,6 +188,11 @@ class FileStorage(TokenStorage):
         self.config_dir = Path(config_dir)
         self.config_file = self.config_dir / "auth.json"
 
+    @property
+    def location(self) -> str:
+        """The file the token is kept in."""
+        return str(self.config_file)
+
     def is_available(self) -> bool:
         """File storage is always available."""
         return True
@@ -169,14 +209,16 @@ class FileStorage(TokenStorage):
 
     def _save_data(self, data: Dict[str, Any]) -> None:
         """Save data to config file."""
-        self.config_dir.mkdir(parents=True, exist_ok=True)
         try:
+            self.config_dir.mkdir(parents=True, exist_ok=True)
             with open(self.config_file, "w") as f:
                 json.dump(data, f, indent=2)
             # Set file permissions to user-only (600)
             os.chmod(self.config_file, 0o600)
-        except Exception:
-            pass
+        except Exception as error:
+            raise TokenStorageError(
+                f"Could not save to {self.location}: {error}"
+            ) from error
 
     def get(self, key: str) -> Optional[str]:
         """Get value from file."""

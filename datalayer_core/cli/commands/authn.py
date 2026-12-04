@@ -68,6 +68,14 @@ def _fetch_memberships(
         return None
 
 
+def _refusal(error: Exception) -> str:
+    """IAM's answer to a refused key, in a few words (e.g. 401 Unauthorized)."""
+    response = getattr(error, "response", None)
+    if response is not None and getattr(response, "status_code", None):
+        return f"{response.status_code} {response.reason_phrase}"
+    return str(error)
+
+
 def _decode_jwt_claims(token: str) -> Optional[dict[str, Any]]:
     """Decode JWT claims without verifying signature (display purpose only)."""
     try:
@@ -411,7 +419,8 @@ def _authenticate_with_browser(auth: AuthenticationManager, server_url: str) -> 
             raise
         except Exception as e:
             console.print(
-                f"[red]The sign-in page handed back a key {server_url} refused: {e}[/red]"
+                f"[red]The sign-in page handed back a key {server_url} refused"
+                f" ({_refusal(e)}).[/red]"
             )
             console.print("Run 'datalayer sign in' again.")
             raise typer.Exit(1)
@@ -550,7 +559,7 @@ def whoami(
             except Exception as e:
                 console.print(
                     f"[red]Your stored sign-in (in {auth.storage.location}) "
-                    f"was refused by {urls.iam_url}: {e}[/red]"
+                    f"was refused by {urls.iam_url} ({_refusal(e)}).[/red]"
                 )
                 console.print("Run 'datalayer sign in' to sign in again.")
                 raise typer.Exit(1)

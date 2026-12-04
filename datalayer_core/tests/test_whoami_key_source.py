@@ -15,6 +15,10 @@ from datalayer_core.cli.commands import authn as authn_cmd
 USER = {"handle_s": "eric", "uid": "U1", "roles_ss": ["platform_member"]}
 
 
+class FakeStorage:
+    location = "the system keyring (https://iam.test)"
+
+
 class FakeAuth:
     """An AuthenticationManager with a stored key, recording what it is asked."""
 
@@ -25,6 +29,7 @@ class FakeAuth:
 
     def __init__(self, url: str) -> None:
         self.current_token: Optional[str] = None
+        self.storage = FakeStorage()
 
     async def login(
         self, token: str, no_store: bool = False
@@ -113,3 +118,25 @@ def test_the_test_key_is_said_by_its_name(run) -> None:
         "🔑 Key: from the TEST_DATALAYER_API_KEY environment variable" in result.output
     )
     assert FakeAuth.logins == ["test-key"]
+
+
+def test_no_key_anywhere_says_so_and_where_it_looked(run) -> None:
+    FakeAuth.stored = None
+    result = run()
+    assert result.exit_code == 1
+    assert "Not authenticated" in result.output
+    assert "no sign-in kept in the system keyring (https://iam.test)" in result.output
+    assert FakeAuth.logins == []
+
+
+def test_a_refused_stored_sign_in_is_said_as_refused(run) -> None:
+    FakeAuth.refuse = True
+    result = run()
+    assert result.exit_code == 1
+    assert "Your stored sign-in (in the system keyring (https://iam.test))" in (
+        result.output
+    )
+    assert "was refused" in result.output
+    assert "datalayer sign in" in result.output
+    assert FakeAuth.logins == ["stored-key"]
+    assert FakeAuth.stores == []
