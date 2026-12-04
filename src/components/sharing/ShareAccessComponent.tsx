@@ -8,7 +8,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronDownIcon,
   ChevronUpIcon,
+  GlobeIcon,
   KeyIcon,
+  LockIcon,
   PersonIcon,
   OrganizationIcon,
   PeopleIcon,
@@ -19,7 +21,10 @@ import {
   ActionMenu,
   Button,
   Dialog,
+  FormControl,
   Label,
+  Radio,
+  RadioGroup,
   Spinner,
   Text,
   TextInput,
@@ -76,7 +81,60 @@ type SharingLevelPayload = {
 
 type SharingPayload = {
   access?: Partial<Record<string, SharingLevelPayload>>;
+  /**
+   * Anyone may access it, signed-out visitors included. Read and sent only
+   * when the component is given `allowPublic`; it sits beside the shares,
+   * which are kept as they are while it is public, and are what is left when
+   * it is made private again.
+   */
+  public?: boolean;
 };
+
+/**
+ * Whether a sharing document says the resource is public: `public: true`
+ * and nothing else (a missing or non-boolean value is not public).
+ */
+export function isPublicSharing(
+  sharing: { public?: unknown } | null | undefined,
+): boolean {
+  return sharing?.public === true;
+}
+
+/**
+ * The sharing document sent on a save: the shares by level and, only when
+ * the resource can be made public, `public`. A resource that cannot (a
+ * notebook) is sent exactly what it was sent before.
+ */
+export function sharingPayloadOf(
+  snapshot: Record<
+    string,
+    {
+      userUids: string[];
+      teamUids: string[];
+      organizationUids: string[];
+      agentUids: string[];
+    }
+  >,
+  publicAccess: boolean | undefined,
+): SharingPayload {
+  const body: SharingPayload = {
+    access: Object.fromEntries(
+      Object.entries(snapshot).map(([level, principals]) => [
+        level,
+        {
+          userUids: principals.userUids,
+          teamUids: principals.teamUids,
+          organizationUids: principals.organizationUids,
+          agentUids: principals.agentUids,
+        },
+      ]),
+    ),
+  };
+  if (publicAccess !== undefined) {
+    body.public = publicAccess;
+  }
+  return body;
+}
 
 export type ShareAccessTransport = {
   load: () => Promise<Record<string, any>>;
@@ -100,6 +158,15 @@ export type ShareAccessComponentProps = {
   levels?: readonly AccessLevelOption[];
   principalKinds?: readonly PrincipalKind[];
   displayMode?: 'dialog' | 'inline';
+  /**
+   * Offer *Public*: anyone may access it, signed-out visitors included. Off
+   * by default, so a notebook, a document or a space is never offered it
+   * (their services keep no such flag). When on, `public` is read from the
+   * loaded sharing and sent with every save, beside the shares.
+   */
+  allowPublic?: boolean;
+  /** What *Public* means for this resource, said under the choice. */
+  publicDescription?: string;
   onClose: () => void;
 };
 
@@ -847,6 +914,8 @@ export function ShareAccessComponent({
   levels = DEFAULT_ACCESS_LEVELS,
   principalKinds = DEFAULT_PRINCIPAL_KINDS,
   displayMode = 'dialog',
+  allowPublic = false,
+  publicDescription,
   onClose,
 }: ShareAccessComponentProps): JSX.Element | null {
   void _resourceDescription;
@@ -871,6 +940,10 @@ export function ShareAccessComponent({
   const [access, setAccess] = useState<AccessByLevel>(() =>
     emptyAccessByLevel(levels),
   );
+  // Public, beside the shares: only ever true when `allowPublic`.
+  const [isPublic, setIsPublic] = useState(false);
+  const allowPublicRef = useRef(allowPublic);
+  allowPublicRef.current = allowPublic;
   const [ownerPrincipals, setOwnerPrincipals] = useState<OwnerPrincipal[]>([]);
   const [shareablePrincipals, setShareablePrincipals] = useState<
     ShareablePrincipal[]
@@ -1015,6 +1088,7 @@ export function ShareAccessComponent({
       setPrincipalCache({});
       setOwnerPrincipals([]);
       setShareablePrincipals([]);
+      setIsPublic(false);
       setHydratingUserUids({});
       userHydrationMissesRef.current = new Set();
       return;
@@ -1091,6 +1165,9 @@ export function ShareAccessComponent({
         const sharing = (payload?.sharing || {}) as SharingPayload;
         const owners = extractOwnerPrincipals(payload);
         const hydrated = hydrateAccessFromSharing(sharing, levels);
+        const hydratedPublic = allowPublicRef.current
+          ? isPublicSharing(sharing)
+          : false;
 
         setOwnerPrincipals(owners);
         owners.forEach(owner => {
@@ -1103,7 +1180,11 @@ export function ShareAccessComponent({
           });
         });
         setAccess(hydrated);
-        lastSavedSharingRef.current = JSON.stringify(hydrated);
+        setIsPublic(hydratedPublic);
+        lastSavedSharingRef.current = JSON.stringify({
+          access: hydrated,
+          public: hydratedPublic,
+        });
         hasHydratedSharingRef.current = true;
         setIsSharingAccessConfirmed(true);
       } catch (error) {
@@ -1652,25 +1733,16 @@ export function ShareAccessComponent({
 
   // ----- Auto-save on access change after hydration -----
   const saveAccess = useCallback(
-    async (snapshot: AccessByLevel) => {
+    async (snapshot: AccessByLevel, publicAccess: boolean) => {
       if (!canRequest) {
         return;
       }
       setIsSaving(true);
       try {
-        const body: SharingPayload = {
-          access: Object.fromEntries(
-            Object.entries(snapshot).map(([level, principals]) => [
-              level,
-              {
-                userUids: principals.userUids,
-                teamUids: principals.teamUids,
-                organizationUids: principals.organizationUids,
-                agentUids: principals.agentUids,
-              },
-            ]),
-          ),
-        };
+        const body = sharingPayloadOf(
+          snapshot,
+          allowPublic ? publicAccess : undefined,
+        );
         if (transport) {
           await transport.save(body);
           enqueueToastRef.current(`${resourceLabel} sharing updated.`, {
@@ -1721,20 +1793,22 @@ export function ShareAccessComponent({
         setIsSaving(false);
       }
     },
-    [canRequest, requestUrl, token, resourceLabel, transport],
+    [canRequest, requestUrl, token, resourceLabel, transport, allowPublic],
   );
 
   useEffect(() => {
     if (!hasHydratedSharingRef.current) {
       return;
     }
-    if (!canRequest || !requestUrl) {
+    // A transport saves as a URL does: gated on the URL alone, a change
+    // made through a transport was never sent.
+    if (!canRequest) {
       return;
     }
     if (!isSharingAccessConfirmed || sharingAccessMessage) {
       return;
     }
-    const serialized = JSON.stringify(access);
+    const serialized = JSON.stringify({ access, public: isPublic });
     if (lastSavedSharingRef.current === serialized) {
       return;
     }
@@ -1744,7 +1818,7 @@ export function ShareAccessComponent({
     autoSaveTimerRef.current = setTimeout(() => {
       autoSaveTimerRef.current = null;
       lastSavedSharingRef.current = serialized;
-      void saveAccess(access);
+      void saveAccess(access, isPublic);
     }, 400);
     return () => {
       if (autoSaveTimerRef.current) {
@@ -1754,8 +1828,8 @@ export function ShareAccessComponent({
     };
   }, [
     access,
+    isPublic,
     canRequest,
-    requestUrl,
     isSharingAccessConfirmed,
     sharingAccessMessage,
     saveAccess,
@@ -2090,6 +2164,63 @@ export function ShareAccessComponent({
             </ActionMenu.Overlay>
           </ActionMenu>
         </Box>
+
+        {allowPublic && (
+          <Box
+            px={3}
+            py={2}
+            borderRadius={2}
+            borderWidth={1}
+            borderStyle="solid"
+            borderColor="border.default"
+            bg="canvas.default"
+            data-sharing-general-access={isPublic ? 'public' : 'restricted'}
+          >
+            <RadioGroup
+              name="sharing-general-access"
+              onChange={selected => setIsPublic(selected === 'public')}
+            >
+              <RadioGroup.Label>General access</RadioGroup.Label>
+              <FormControl disabled={isSaving || isReadOnly}>
+                <Radio
+                  value="restricted"
+                  checked={!isPublic}
+                  data-testid="sharing-restricted"
+                />
+                <FormControl.Label>
+                  <Box display="inline-flex" alignItems="center" gap={1}>
+                    <LockIcon size={14} />
+                    Restricted
+                  </Box>
+                </FormControl.Label>
+                <FormControl.Caption>
+                  {aclEntries.length === 0
+                    ? 'Only the owner.'
+                    : 'The owner and the people, teams and organizations below.'}
+                </FormControl.Caption>
+              </FormControl>
+              <FormControl disabled={isSaving || isReadOnly}>
+                <Radio
+                  value="public"
+                  checked={isPublic}
+                  data-testid="sharing-public"
+                />
+                <FormControl.Label>
+                  <Box display="inline-flex" alignItems="center" gap={1}>
+                    <GlobeIcon size={14} />
+                    Public
+                  </Box>
+                </FormControl.Label>
+                <FormControl.Caption>
+                  {publicDescription || 'Anyone, signed-out visitors included.'}
+                  {aclEntries.length > 0
+                    ? ' The shares below are kept, for when it is restricted again.'
+                    : ''}
+                </FormControl.Caption>
+              </FormControl>
+            </RadioGroup>
+          </Box>
+        )}
 
         {!isExpanded && (
           <Box

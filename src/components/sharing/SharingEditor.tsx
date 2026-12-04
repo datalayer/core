@@ -39,6 +39,12 @@ export type SharingLevelPayload = {
 
 export type SharingPayload = {
   access?: Partial<Record<SharingAccessLevel, SharingLevelPayload>>;
+  /**
+   * Anyone may access it, signed-out visitors included, beside the shares
+   * (kept as they are while it is public). Only a resource whose service
+   * keeps it sends it: an agent does, a notebook does not.
+   */
+  public?: boolean;
 };
 
 export const EMPTY_SHARING_PAYLOAD: SharingPayload = {
