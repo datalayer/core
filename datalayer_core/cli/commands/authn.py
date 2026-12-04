@@ -531,8 +531,23 @@ def whoami(
             if roles:
                 console.print(f"🎭 Roles: {', '.join(roles)}")
             signed_in = bool(given and auth.get_stored_token())
+            # When the key in use was issued and when it expires.
+            key_claims = _decode_jwt_claims(
+                given or auth.current_token or auth.get_stored_token() or ""
+            )
+            key_dates = ""
+            if key_claims:
+                key_iat = _coerce_unix_timestamp(key_claims.get("iat"))
+                key_exp = _coerce_unix_timestamp(key_claims.get("exp"))
+                if key_iat is not None:
+                    key_dates += f", issued {_format_unix_timestamp(key_iat)}"
+                if key_exp is not None:
+                    key_dates += (
+                        f", expires {_format_unix_timestamp(key_exp)}"
+                        f" ({_expiration_status(key_exp)})"
+                    )
             console.print(
-                f"🔑 Key: from {source}"
+                f"🔑 Key: from {source}{key_dates}"
                 + (" (your sign-in's key is not used)" if signed_in else "")
             )
 
