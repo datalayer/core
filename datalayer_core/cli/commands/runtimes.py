@@ -2,7 +2,7 @@
 # Distributed under the terms of the Modified BSD License.
 
 """
-The ``datalayer agents`` command group.
+The ``datalayer runtimes`` command group: agent runtimes, and the workers to delegate to.
 
 The workers work is delegated to (O1-13).
 
@@ -13,7 +13,8 @@ The agent runtime commands of ``agent-runtimes`` — ``ls``, ``create``,
 ``terminate`` and the rest — join this group when that distribution is
 installed: the CLI merges an extension's group into the one it already has
 rather than letting it replace this one. They are that distribution's, and
-this group adds none of them.
+this group adds none of them. There is no ``datalayer agents`` group: an
+agent is reached through the runtime it runs on.
 """
 
 from __future__ import annotations
@@ -41,15 +42,15 @@ from datalayer_core.orchestration import (
 )
 
 app = typer.Typer(
-    name="agents",
-    help="Manage agents and their runtimes.",
+    name="runtimes",
+    help="Agent runtimes on Datalayer, and the workers to delegate to.",
     invoke_without_command=True,
 )
 
 
 @app.callback()
-def agents_callback(ctx: typer.Context) -> None:
-    """Agents: the workers work is delegated to, and their runtimes."""
+def runtimes_callback(ctx: typer.Context) -> None:
+    """Agent runtimes, and the workers work is delegated to."""
     if ctx.invoked_subcommand is None:
         typer.echo(ctx.get_help())
 

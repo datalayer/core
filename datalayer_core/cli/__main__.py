@@ -12,7 +12,7 @@ import typer
 
 from datalayer_core.__version import __version__
 from datalayer_core.cli.commands.about import app as about_app
-from datalayer_core.cli.commands.agents import app as agents_app
+from datalayer_core.cli.commands.runtimes import app as runtimes_app
 from datalayer_core.cli.commands.api_keys import app as api_keys_app
 from datalayer_core.cli.commands.authn import (
     login_root,
@@ -181,7 +181,7 @@ def main_callback(
 
 # Register commands (without name to add them at the top level)
 app.add_typer(about_app)
-app.add_typer(agents_app)
+app.add_typer(runtimes_app)
 app.add_typer(cluster_app)
 app.add_typer(config_app)
 app.add_typer(contents_app)
@@ -268,7 +268,7 @@ class _ExtensionHost:
 
     Click keys a group's subcommands by name, so an extension adding a group
     under a name this application already has replaced this application's
-    group with its own: agent-runtimes' ``agents`` took ``datalayer agents
+    group with its own: agent-runtimes' ``runtimes`` took ``datalayer runtimes
     discover`` away the moment it registered. Such a group joins the one
     already here instead — its commands and subgroups are added to it, one
     whose name is taken keeps this application's (and records that at debug

@@ -135,7 +135,7 @@ def resolve_binding(
         ]
     )
     raise OrchestrationCommandError(
-        f"No worker '{agent_id}' was discovered{constraints}: `datalayer agents discover` lists the "
+        f"No worker '{agent_id}' was discovered{constraints}: `datalayer runtimes discover` lists the "
         "workers work can be delegated to."
     )
 
@@ -204,7 +204,7 @@ def run(
         ...,
         "--agent",
         "-a",
-        help="The worker's agent id, as `datalayer agents discover` lists it.",
+        help="The worker's agent id, as `datalayer runtimes discover` lists it.",
     ),
     goal: str = typer.Option(..., "--goal", "-g", help="What the worker is to do."),
     context: Optional[list[str]] = typer.Option(

@@ -1,7 +1,7 @@
 # Copyright (c) 2023-2025 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""The ``datalayer agents`` and ``datalayer works`` commands (O1-13).
+"""The ``datalayer runtimes discover`` and ``datalayer works`` commands (O1-13).
 
 Against a client that answers what the control plane would: which worker a
 run is delegated to and with what, the key a command carries when none is
@@ -187,7 +187,7 @@ def an_event(execution_id: str, **fields: Any) -> ExecutionEvent:
 class TestDiscover:
     def test_it_lists_the_workers_found_under_the_constraints_given(self) -> None:
         result = invoke(
-            "agents",
+            "runtimes",
             "discover",
             "--capability",
             "notebook.validate",
@@ -206,7 +206,7 @@ class TestDiscover:
         )
 
     def test_it_emits_the_descriptors_as_json(self) -> None:
-        result = invoke("agents", "discover", "-o", "json")
+        result = invoke("runtimes", "discover", "-o", "json")
         assert json.loads(plain(result.stdout))[0]["agentId"] == "validator"
 
 
@@ -269,7 +269,7 @@ class TestRun:
             "works", "run", "--agent", "someone-else", "--goal", "Validate"
         )
         assert result.exit_code == 1
-        assert "datalayer agents discover" in plain(result.output)
+        assert "datalayer runtimes discover" in plain(result.output)
         assert "delegated" not in RECORDED
 
     def test_a_context_that_is_not_a_reference_is_refused_before_anything_is_asked(

@@ -77,16 +77,16 @@ def test_register_extensions_adds_discovered_cli_groups(
 
 
 def test_an_extension_group_the_host_has_joins_it_rather_than_replacing_it() -> None:
-    """`agents` is the host's (`discover`) and agent-runtimes' (`ls` and the rest).
+    """`runtimes` is the host's (`discover`) and agent-runtimes' (`ls` and the rest).
 
     Click keys a group's subcommands by name, so a second group under a name
-    the host has replaced the host's own: `datalayer agents discover` was gone
-    the moment agent-runtimes registered its `agents`.
+    the host has replaced the host's own: `datalayer runtimes discover` was gone
+    the moment agent-runtimes registered its `runtimes`.
     """
     import typer
 
     host = typer.Typer()
-    ours = typer.Typer(name="agents")
+    ours = typer.Typer(name="runtimes")
 
     @ours.command("discover")
     def discover() -> None:
@@ -94,7 +94,7 @@ def test_an_extension_group_the_host_has_joins_it_rather_than_replacing_it() -> 
 
     host.add_typer(ours)
 
-    theirs = typer.Typer(name="agents")
+    theirs = typer.Typer(name="runtimes")
 
     @theirs.command("ls")
     def ls() -> None:
@@ -115,9 +115,11 @@ def test_an_extension_group_the_host_has_joins_it_rather_than_replacing_it() -> 
     extension.add_typer(other)
 
     runner = CliRunner()
-    assert runner.invoke(host, ["agents", "ls"]).stdout.strip() == "the extension's ls"
     assert (
-        runner.invoke(host, ["agents", "discover"]).stdout.strip()
+        runner.invoke(host, ["runtimes", "ls"]).stdout.strip() == "the extension's ls"
+    )
+    assert (
+        runner.invoke(host, ["runtimes", "discover"]).stdout.strip()
         == "the host's discover"
     )
     assert (
@@ -127,13 +129,13 @@ def test_an_extension_group_the_host_has_joins_it_rather_than_replacing_it() -> 
 
 
 def test_the_orchestration_commands_are_registered() -> None:
-    executions = _plain(
-        CliRunner().invoke(cli_main.app, ["works", "--help"]).stdout
-    )
+    executions = _plain(CliRunner().invoke(cli_main.app, ["works", "--help"]).stdout)
     for command in ("run", "watch", "steer", "cancel", "artifacts"):
         assert command in executions
-    agents = _plain(CliRunner().invoke(cli_main.app, ["agents", "--help"]).stdout)
-    assert "discover" in agents
+    runtimes = _plain(CliRunner().invoke(cli_main.app, ["runtimes", "--help"]).stdout)
+    assert "discover" in runtimes
+    # No `datalayer agents`: an agent is reached through its runtime.
+    assert CliRunner().invoke(cli_main.app, ["agents", "--help"]).exit_code != 0
 
 
 def _plain(text: str) -> str:
