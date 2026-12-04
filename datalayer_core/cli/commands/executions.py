@@ -136,7 +136,7 @@ def resolve_binding(
     )
     raise OrchestrationCommandError(
         f"No worker '{agent_id}' was discovered{constraints}: `datalayer runtimes discover` lists the "
-        "workers work can be delegated to."
+        "runtimes work can be delegated to."
     )
 
 

@@ -43,14 +43,14 @@ from datalayer_core.orchestration import (
 
 app = typer.Typer(
     name="runtimes",
-    help="Agent runtimes on Datalayer, and the workers to delegate to.",
+    help="Agent runtimes on Datalayer: create, discover, drive and stop them.",
     invoke_without_command=True,
 )
 
 
 @app.callback()
 def runtimes_callback(ctx: typer.Context) -> None:
-    """Agent runtimes, and the workers work is delegated to."""
+    """Agent runtimes: the ones you run, and the ones work can be delegated to."""
     if ctx.invoked_subcommand is None:
         typer.echo(ctx.get_help())
 
@@ -92,7 +92,7 @@ def discover(
     account: Optional[str] = account_option(),
     output: OutputFormat = output_option(),
 ) -> None:
-    """Find the workers that meet every constraint given."""
+    """Find the runtimes that meet every constraint given."""
     command = call(
         lambda: AgentsDiscover(
             capabilities=capability or [],
