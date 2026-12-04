@@ -473,7 +473,7 @@ def whoami(
                 ),
                 ("DATALAYER_SCHEDULER_URL", urls.scheduler_url),
             ]
-            console.print("[bold]Defined URLs:[/bold]")
+            console.print("[bold]🌐 Defined URLs:[/bold]")
             for env_name, value in url_items:
                 console.print(f"  🌐 {env_name}: [green]{value}[/green]")
             return
@@ -537,8 +537,7 @@ def whoami(
             )
 
             if details:
-                console.print("\n[bold]Detailed Information:[/bold]")
-                console.print(f"🌐 Datalayer IAM URL: [green]{urls.iam_url}[/green]")
+                console.print("\n[bold]📋 Detailed Information:[/bold]")
 
                 url_items = [
                     ("DATALAYER_IAM_URL", urls.iam_url),
@@ -588,7 +587,7 @@ def whoami(
                         exp_ts = _coerce_unix_timestamp(claims.get("exp"))
                         iat_ts = _coerce_unix_timestamp(claims.get("iat"))
 
-                        console.print("\n[bold]JWT Token:[/bold]")
+                        console.print("\n[bold]🔐 JWT:[/bold]")
                         if claims.get("jti"):
                             console.print(f"  🪪 JTI: {claims.get('jti')}")
                         if subject is not None:
@@ -606,32 +605,6 @@ def whoami(
                         console.print(
                             f"  ⌛ Time to Expiration: {_expiration_status(exp_ts)}"
                         )
-
-                # IAM Providers
-                iam_providers = user.get("iam_providers", [])
-                if iam_providers:
-                    console.print("\n[bold]Connected Accounts:[/bold]")
-                    for provider in iam_providers:
-                        provider_name = provider.get("iam_provider_name_s", "unknown")
-                        linked_id = provider.get("linked_account_id_s", "")
-                        linked_url = provider.get("linked_account_url_s", "")
-
-                        if linked_url:
-                            console.print(
-                                f"  🔗 {provider_name.capitalize()}: {linked_url}"
-                            )
-                        elif linked_id:
-                            console.print(
-                                f"  🔗 {provider_name.capitalize()}: ID {linked_id}"
-                            )
-                        else:
-                            console.print(f"  🔗 {provider_name.capitalize()}")
-
-                # Customer UID
-                if user.get("stripe_customer_id_s"):
-                    console.print(
-                        f"\n💳 Credits Customer: {user.get('stripe_customer_id_s')}"
-                    )
 
                 # Memberships (organizations + teams)
                 memberships = _fetch_memberships(
@@ -689,7 +662,40 @@ def whoami(
                             "  [dim]No organization or team memberships.[/dim]"
                         )
 
-                console.print("\n[bold]Defined URLs:[/bold]")
+                # Customer UID
+                if user.get("stripe_customer_id_s"):
+                    console.print(
+                        f"\n💳 Credits Customer: {user.get('stripe_customer_id_s')}"
+                    )
+
+                # IAM Providers
+                iam_providers = user.get("iam_providers", [])
+                if iam_providers:
+                    console.print("\n[bold]🔗 Connected Accounts:[/bold]")
+                    # One line per account: the record can link the same
+                    # account twice (a provider signed in with again).
+                    shown_accounts: set[tuple[str, str, str]] = set()
+                    for provider in iam_providers:
+                        provider_name = provider.get("iam_provider_name_s", "unknown")
+                        linked_id = provider.get("linked_account_id_s", "")
+                        linked_url = provider.get("linked_account_url_s", "")
+                        account = (provider_name.lower(), linked_id, linked_url)
+                        if account in shown_accounts:
+                            continue
+                        shown_accounts.add(account)
+
+                        if linked_url:
+                            console.print(
+                                f"  🔗 {provider_name.capitalize()}: {linked_url}"
+                            )
+                        elif linked_id:
+                            console.print(
+                                f"  🔗 {provider_name.capitalize()}: ID {linked_id}"
+                            )
+                        else:
+                            console.print(f"  🔗 {provider_name.capitalize()}")
+
+                console.print("\n[bold]🌐 Defined URLs:[/bold]")
                 for env_name, value in url_items:
                     console.print(f"  🌐 {env_name}: [green]{value}[/green]")
         else:
