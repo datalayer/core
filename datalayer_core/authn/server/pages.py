@@ -9,7 +9,7 @@ LANDING_PAGE = """<!DOCTYPE html>
 <html>
   <head>
     <meta charset="UTF-8"/>
-    <title>🪐 ⚪ Datalayer Login</title>
+    <title>☰ Datalayer Sign In</title>
     <script id="datalayer-config-data" type="application/json">
       __DATALAYER_CONFIG_JSON__
     </script>
@@ -30,7 +30,7 @@ AUTH_SUCCESS_PAGE = """<!DOCTYPE html>
 <html>
   <head>
     <meta charset="utf-8" />
-    <title>Datalayer CLI Login</title>
+    <title>☰ Datalayer Sign In</title>
     <style>
       body {
         margin: 0;
