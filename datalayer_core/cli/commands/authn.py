@@ -17,7 +17,7 @@ import requests
 import typer
 from rich.console import Console
 
-from datalayer_core.authn import AuthenticationManager
+from datalayer_core.authn import AuthenticationManager, TokenStorageError
 from datalayer_core.utils.network import find_http_port
 from datalayer_core.utils.urls import DatalayerURLs
 
@@ -261,8 +261,11 @@ async def _login_with_api_key(
         console.print(
             f"🎉 Successfully authenticated as [cyan]{user_handle}[/cyan] on [green]{server_url}[/green]"
         )
-        console.print("🔑 API key saved for future use")
+        console.print(f"🔑 API key saved in {auth.storage.location}")
 
+    except TokenStorageError as e:
+        console.print(f"[red]Your API key was accepted but not saved: {e}[/red]")
+        raise typer.Exit(1)
     except Exception as e:
         console.print(f"[red]Authentication failed: {e}[/red]")
         console.print("[yellow]Please check your API key and try again.[/yellow]")
@@ -287,8 +290,11 @@ async def _login_with_credentials(
         console.print(
             f"🎉 Successfully authenticated as [cyan]{user_handle}[/cyan] on [green]{server_url}[/green]"
         )
-        console.print("🔑 API key saved for future use")
+        console.print(f"🔑 API key saved in {auth.storage.location}")
 
+    except TokenStorageError as e:
+        console.print(f"[red]You were signed in but your key was not saved: {e}[/red]")
+        raise typer.Exit(1)
     except Exception as e:
         console.print(f"[red]Failed to authenticate as {handle} on {server_url}[/red]")
         console.print(f"[red]Error: {e}[/red]")
@@ -395,18 +401,34 @@ def _authenticate_with_browser(auth: AuthenticationManager, server_url: str) -> 
             console.print("[yellow]Authentication was cancelled or failed[/yellow]")
             raise typer.Exit(1)
 
-        user_handle, token = result
+        _, token = result
 
-        # Store token using Client
-        auth.store_token(token)
+        # The key the page handed back is checked with IAM before it is said
+        # to work, and stored (and read back) only once IAM accepts it.
+        try:
+            user, _ = asyncio.run(auth.login(token=token))
+        except TokenStorageError:
+            raise
+        except Exception as e:
+            console.print(
+                f"[red]The sign-in page handed back a key {server_url} refused: {e}[/red]"
+            )
+            console.print("Run 'datalayer sign in' again.")
+            raise typer.Exit(1)
+        user_handle = user.get("handle_s", user.get("handle", "unknown"))
 
         console.print(
             f"🎉 Successfully authenticated as [cyan]{user_handle}[/cyan] on [green]{server_url}[/green]"
         )
-        console.print("🔑 API key saved for future use")
+        console.print(f"🔑 API key saved in {auth.storage.location}")
 
     except KeyboardInterrupt:
         console.print("\n[yellow]Authentication cancelled by user[/yellow]")
+        raise typer.Exit(1)
+    except typer.Exit:
+        raise
+    except TokenStorageError as e:
+        console.print(f"[red]You were signed in but your key was not saved: {e}[/red]")
         raise typer.Exit(1)
     except Exception as e:
         console.print(f"[red]Browser authentication failed: {e}[/red]")
@@ -511,7 +533,27 @@ def whoami(
                 console.print(f"[red]The API key from {source} was refused.[/red]")
                 raise typer.Exit(1)
         else:
-            user = asyncio.run(auth.whoami())
+            # The key kept from your last sign-in: none is said as none, and
+            # one IAM refuses (revoked or expired) is said as refused.
+            stored = auth.get_stored_token()
+            if not stored:
+                console.print("[yellow]Not authenticated[/yellow]")
+                console.print(
+                    f"No API key in --api-key, DATALAYER_API_KEY, "
+                    f"TEST_DATALAYER_API_KEY or DATALAYER_EXTERNAL_TOKEN, "
+                    f"and no sign-in kept in {auth.storage.location}."
+                )
+                console.print("Run 'datalayer sign in' to authenticate")
+                raise typer.Exit(1)
+            try:
+                user, _ = asyncio.run(auth.login(token=stored, no_store=True))
+            except Exception as e:
+                console.print(
+                    f"[red]Your stored sign-in (in {auth.storage.location}) "
+                    f"was refused by {urls.iam_url}: {e}[/red]"
+                )
+                console.print("Run 'datalayer sign in' to sign in again.")
+                raise typer.Exit(1)
 
         if user:
             handle = user.get("handle_s", user.get("handle", "unknown"))
@@ -521,8 +563,15 @@ def whoami(
             # Who you are, by default: your name, your uid and your roles.
             first_name = user.get("first_name_t", "")
             last_name = user.get("last_name_t", "")
-            if first_name or last_name:
-                console.print(f"📝 Name: {first_name} {last_name}".strip())
+            display_name = (
+                user.get("display_name_t") or f"{first_name} {last_name}".strip()
+            )
+            if first_name:
+                console.print(f"📝 First Name: {first_name}")
+            if last_name:
+                console.print(f"📝 Last Name: {last_name}")
+            if display_name:
+                console.print(f"🏷️  Display Name: {display_name}")
             if email:
                 console.print(f"📧 Email: {email}")
             if user.get("uid"):
