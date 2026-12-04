@@ -22,7 +22,7 @@ import React, {
 } from 'react';
 import { PageConfig, URLExt } from '@jupyterlab/coreutils';
 import { createGlobalStyle } from 'styled-components';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import {
   Button,
   FormControl,
@@ -888,21 +888,18 @@ export const SignInSimple: React.FC<SignInSimpleProps> = ({
                 alignItems="center"
                 justifyContent="center"
               >
-                <Box
+                <Card
                   as="form"
-                  onClick={event => event.stopPropagation()}
-                  onSubmit={event => {
+                  border
+                  shadow="large"
+                  display="block"
+                  onClick={(event: React.MouseEvent) => event.stopPropagation()}
+                  onSubmit={(event: React.FormEvent) => {
                     event.preventDefault();
                     handleApiKeyAuthenticate();
                   }}
                   width="min(560px, 100%)"
                   p={3}
-                  borderRadius={2}
-                  border="1px solid"
-                  borderColor="border.default"
-                  bg="canvas.overlay"
-                  color="fg.default"
-                  boxShadow="shadow.large"
                 >
                   <Heading
                     id="signin-api-key-title"
@@ -934,7 +931,7 @@ export const SignInSimple: React.FC<SignInSimpleProps> = ({
                       Authenticate
                     </Button>
                   </Box>
-                </Box>
+                </Card>
               </Box>
             )}
           </>

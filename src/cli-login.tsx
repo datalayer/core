@@ -9,6 +9,7 @@ import { Button, Spinner, Text } from '@primer/react';
 import { ShieldLockIcon } from '@primer/octicons-react';
 import {
   Box,
+  Card,
   DatalayerLogoText,
   DatalayerThemeProvider,
   getColorPalette,
@@ -180,16 +181,16 @@ function SignInCLIApp() {
         <Box position="absolute" inset={0} pointerEvents="none" zIndex={2}>
           <ConfettiSuccess />
         </Box>
-        <Box
+        <Card
+          border
+          shadow="medium"
+          display="block"
           position="relative"
           zIndex={3}
           textAlign="center"
           maxWidth={560}
           p={4}
-          borderRadius={2}
-          border="1px solid"
-          borderColor="border.default"
-          bg="canvas.default"
+          data-cli-signin-success=""
         >
           <Box display="flex" justifyContent="center" mb={3}>
             <DatalayerLogoText
@@ -216,44 +217,66 @@ function SignInCLIApp() {
           <Box display="flex" justifyContent="center">
             <Button onClick={handleCloseWindow}>Close this window</Button>
           </Box>
-        </Box>
+        </Card>
       </Box>,
     );
   }
 
   return renderLayout(
-    <SignInSimple
-      name="Datalayer CLI"
-      description="Sign in to continue in your CLI session."
-      icon={<ShieldLockIcon size={24} />}
-      github
-      google
-      linkedin
-      signUp
-      apiKey={false}
-      socialSignInNavigationTarget={null}
-      onSignIn={async (token, handle) => {
-        window.localStorage.setItem(DATALAYER_IAM_TOKEN_KEY, token);
-        window.localStorage.setItem(
-          DATALAYER_IAM_USER_KEY,
-          JSON.stringify({
-            handle,
-            displayName: handle,
-            uid: '',
-            firstName: '',
-            lastName: '',
-            email: '',
-          }),
-        );
-        try {
-          await finalizeCliAuthentication();
-        } catch (error) {
-          setMessage(
-            error instanceof Error ? error.message : 'Authentication failed.',
-          );
-        }
-      }}
-    />,
+    // The sign-in on a primer-addons Card, so it wears the theme's surface.
+    <Box
+      minHeight="100vh"
+      display="flex"
+      alignItems="center"
+      justifyContent="center"
+      px={3}
+      py={4}
+    >
+      <Card
+        border
+        shadow="medium"
+        display="block"
+        width="100%"
+        maxWidth={520}
+        p={4}
+        data-cli-signin=""
+      >
+        <SignInSimple
+          name="Datalayer CLI"
+          description="Sign in to continue in your CLI session."
+          icon={<ShieldLockIcon size={24} />}
+          github
+          google
+          linkedin
+          signUp
+          apiKey={false}
+          socialSignInNavigationTarget={null}
+          onSignIn={async (token, handle) => {
+            window.localStorage.setItem(DATALAYER_IAM_TOKEN_KEY, token);
+            window.localStorage.setItem(
+              DATALAYER_IAM_USER_KEY,
+              JSON.stringify({
+                handle,
+                displayName: handle,
+                uid: '',
+                firstName: '',
+                lastName: '',
+                email: '',
+              }),
+            );
+            try {
+              await finalizeCliAuthentication();
+            } catch (error) {
+              setMessage(
+                error instanceof Error
+                  ? error.message
+                  : 'Authentication failed.',
+              );
+            }
+          }}
+        />
+      </Card>
+    </Box>,
   );
 }
 
