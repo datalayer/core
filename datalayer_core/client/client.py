@@ -19,7 +19,6 @@ from datalayer_core.mixins.mcp import McpMixin
 from datalayer_core.mixins.orchestration import OrchestrationMixin
 from datalayer_core.mixins.runtime_sharing import RuntimeSharingMixin
 from datalayer_core.mixins.secrets import SecretsMixin
-from datalayer_core.mixins.services import ServicesMixin
 from datalayer_core.mixins.spaces import SpacesMixin
 from datalayer_core.mixins.usage import UsageMixin
 from datalayer_core.mixins.whoami import WhoamiAppMixin
@@ -44,7 +43,6 @@ class DatalayerClient(
     OrchestrationMixin,
     DurableMixin,
     RuntimeSharingMixin,
-    ServicesMixin,
 ):
     """
     Client for Datalayer AI platform.

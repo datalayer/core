@@ -32,7 +32,6 @@ from datalayer_core.cli.commands.otel import app as otel_app
 from datalayer_core.cli.commands.plans import app as plans_app
 from datalayer_core.cli.commands.plans import plans_root
 from datalayer_core.cli.commands.secrets import app as secrets_app
-from datalayer_core.cli.commands.status import app as status_app
 from datalayer_core.cli.commands.subscription import app as subscription_app
 from datalayer_core.cli.commands.teams import app as teams_app
 from datalayer_core.cli.commands.usage import app as usage_app
@@ -194,7 +193,6 @@ app.add_typer(organizations_app)
 app.add_typer(teams_app)
 app.add_typer(otel_app)
 app.add_typer(secrets_app)
-app.add_typer(status_app)
 app.add_typer(subscription_app)
 app.add_typer(api_keys_app)
 app.add_typer(users_app)
