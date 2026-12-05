@@ -296,6 +296,9 @@ export const AGENT_SHELL_PAGES: readonly string[] = [
   'plays',
   // Interactions, after Plays in Ship: the Agent shell's, so Sessions never returns to it.
   'interactions',
+  // The running agents and each agent's page (`/agents/runtimes/<runtime>/<tab>`):
+  // the Agent shell's, so the Sessions button never comes back to an agent.
+  'runtimes',
   'shields',
   'usage',
 ];

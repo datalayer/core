@@ -146,11 +146,12 @@ describe('where each shell was left', () => {
     expect(viewForRoute('/agents/personal/shopper')).toBe('agents');
     expect(viewForRoute('/agents/technology/aws-steward?x=1')).toBe('agents');
     expect(viewForRoute('/agents/business')).toBe('agents');
-    // The platform's other `/agents/…` pages and the running agents are the Platform's.
-    expect(viewForRoute('/agents/runtimes')).toBe('home');
+    // The platform's other `/agents/…` pages are the Platform's; the running
+    // agents and an agent's page are the Agent shell's.
+    expect(viewForRoute('/agents/runtimes')).toBe('apps');
     expect(viewForRoute('/agents/monitoring/usage')).toBe('home');
-    expect(viewForRoute('/agents/runtimes/rt-123')).toBe('home');
-    expect(viewForRoute('/agents/runtimes/rt-123/notebook')).toBe('home');
+    expect(viewForRoute('/agents/runtimes/rt-123')).toBe('apps');
+    expect(viewForRoute('/agents/runtimes/rt-123/notebook')).toBe('apps');
     expect(viewForRoute('/agentsx')).toBe('home');
     expect(viewForRoute('/personal')).toBe('home');
     expect(isAgentsShellPath('/agents/personalx')).toBe(false);
@@ -170,11 +171,11 @@ describe('where each shell was left', () => {
 
   it('returns to the page a shell was left on', () => {
     const state = navigationStore.getState();
-    state.rememberRoute('/agents/runtimes');
+    state.rememberRoute('/agents/monitoring/usage');
     state.setView('agentify');
     state.rememberRoute('/agentify/tutor/lessons');
     expect(navigationStore.getState().routeForView('home')).toBe(
-      '/agents/runtimes',
+      '/agents/monitoring/usage',
     );
     expect(navigationStore.getState().routeForView('agentify')).toBe(
       '/agentify/tutor/lessons',
@@ -192,10 +193,10 @@ describe('where each shell was left', () => {
   it('files a page under the shell its route names, and moves the view there', () => {
     // The toggle said Agentify; the reader went Home through a sidebar link.
     navigationStore.getState().setView('agentify');
-    navigationStore.getState().rememberRoute('/agents/runtimes');
+    navigationStore.getState().rememberRoute('/agents/monitoring/usage');
     const state = navigationStore.getState();
     expect(state.view).toBe('home');
-    expect(state.lastRouteByView.home).toBe('/agents/runtimes');
+    expect(state.lastRouteByView.home).toBe('/agents/monitoring/usage');
     expect(state.lastRouteByView.agentify).toBeUndefined();
     // So the toggle can take them to Agentify: it is not "already there".
     expect(viewForRoute('/agentify/tutor?tab=home')).toBe('agentify');
@@ -250,7 +251,7 @@ describe('where each shell was left', () => {
     }
     expect(viewForRoute('/apps')).toBe('home');
     expect(viewForRoute('/apps/apps')).toBe('home');
-    expect(viewForRoute('/agents/runtimes/rt-1')).toBe('home');
+    expect(viewForRoute('/agents/runtimes/rt-1')).toBe('apps');
     expect(NAVIGATION_VIEW_HOMES.apps).toBe('/agents');
     navigationStore.setState({ lastRouteByView: {} });
     expect(navigationStore.getState().routeForView('apps')).toBe('/agents');
@@ -288,7 +289,7 @@ describe('where each shell was left', () => {
     expect(viewForRoute('/spacesx')).toBe('home');
     expect(viewForRoute('/libraryx')).toBe('home');
     expect(viewForRoute('/sessions')).toBe('home');
-    expect(viewForRoute('/agents/runtimes')).toBe('home');
+    expect(viewForRoute('/agents/runtimes')).toBe('apps');
     expect(NAVIGATION_VIEW_HOMES.spaces).toBe('/spaces');
     navigationStore.setState({ lastRouteByView: {} });
     expect(navigationStore.getState().routeForView('spaces')).toBe('/spaces');
