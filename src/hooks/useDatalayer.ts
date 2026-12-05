@@ -141,7 +141,9 @@ export function useDatalayer(props: IDatalayerRequestProps = {}) {
         }
         // The error is not an RunResponseError...log it and throw it.
         console.log('Error', error);
-        if (notifyOnError_) {
+        // An expired token is not an error to show: the application's
+        // onTokenExpired listener ends the session and opens the home page.
+        if (notifyOnError_ && error?.name !== 'TokenExpiredError') {
           enqueueToast(`${error.message}`, { variant: 'error' });
         }
         throw error;
