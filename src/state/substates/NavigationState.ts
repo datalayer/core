@@ -303,6 +303,13 @@ export const AGENT_SHELL_PAGES: readonly string[] = [
   'usage',
 ];
 
+/**
+ * The Agent shell's pages outside `/agents`: Agent Teams (`/agent-teams`, a
+ * team's page, a new team), listed in the Agent sidebar right after My Agents,
+ * so the Sessions button never comes back to a team.
+ */
+export const AGENT_SHELL_OUTSIDE_ROUTES: readonly string[] = ['/agent-teams'];
+
 /** The Home shell's categories, each with its agents beneath: `/agents/personal/shopper`. */
 export const AGENTS_SHELL_CATEGORIES = [
   'personal',
@@ -465,6 +472,13 @@ export function isAgentShellPath(path: string): boolean {
   if (page && AGENT_SHELL_PAGES.includes(page)) {
     return true;
   }
+  if (
+    AGENT_SHELL_OUTSIDE_ROUTES.some(
+      route => path === route || path.startsWith(`${route}/`),
+    )
+  ) {
+    return true;
+  }
   if (isHostedAgentRoute(path)) {
     return true;
   }
@@ -540,6 +554,9 @@ export function viewForRoute(
 /** The Spaces shell's pages: the spaces, then the work they hold. */
 const SPACES_SHELL_ROUTES = [
   '/spaces',
+  // Search, right after Spaces in the Spaces sidebar: the Spaces shell's, so
+  // the Spaces button comes back to it.
+  '/search',
   '/items',
   // The Library, public and private.
   '/library',

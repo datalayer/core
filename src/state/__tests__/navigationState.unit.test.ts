@@ -245,12 +245,18 @@ describe('where each shell was left', () => {
       '/studio/agents/new',
       '/studio/agents/01ABC',
       '/studio/readiness',
+      // Agent Teams, outside `/agents`: the Agent sidebar's, after My Agents.
+      '/agent-teams',
+      '/agent-teams/new',
+      '/agent-teams/mocks%2Fsync-crm-contacts',
     ]) {
       expect([route, viewForRoute(route)]).toEqual([route, 'apps']);
       expect(isAgentShellPath(route.split('?')[0])).toBe(true);
     }
     expect(viewForRoute('/apps')).toBe('home');
     expect(viewForRoute('/apps/apps')).toBe('home');
+    expect(viewForRoute('/agent-teamsx')).toBe('home');
+    expect(viewForRoute('/agent-nodes')).toBe('home');
     expect(viewForRoute('/agents/runtimes/rt-1')).toBe('apps');
     expect(NAVIGATION_VIEW_HOMES.apps).toBe('/agents');
     navigationStore.setState({ lastRouteByView: {} });
@@ -266,6 +272,9 @@ describe('where each shell was left', () => {
     for (const route of [
       '/spaces',
       '/spaces/new',
+      // Search, after Spaces in the Spaces sidebar.
+      '/search',
+      '/search?q=notebook',
       '/items',
       '/library',
       '/library/private',
@@ -288,6 +297,7 @@ describe('where each shell was left', () => {
     expect(viewForRoute('/decks/funding/aws-partner')).not.toBe('spaces');
     expect(viewForRoute('/spacesx')).toBe('home');
     expect(viewForRoute('/libraryx')).toBe('home');
+    expect(viewForRoute('/searchx')).toBe('home');
     expect(viewForRoute('/sessions')).toBe('home');
     expect(viewForRoute('/agents/runtimes')).toBe('apps');
     expect(NAVIGATION_VIEW_HOMES.spaces).toBe('/spaces');
