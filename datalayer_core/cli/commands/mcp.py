@@ -831,7 +831,7 @@ def bindings_terminate(
 
 policy_app = typer.Typer(
     name="policy",
-    help="The effective policy for your token, each rule naming the layer that decided it; `get` and `set` read and write one layer.",
+    help="The effective policy for your token, and each layer's own rules (`get`, `set`).",
     invoke_without_command=True,
 )
 app.add_typer(policy_app)
