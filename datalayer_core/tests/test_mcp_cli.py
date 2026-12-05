@@ -865,10 +865,10 @@ def test_service_agents_revoke_asks_first_and_says_it_stays_listed() -> None:
 
 def test_policy_get_reads_the_layer_not_the_effective_policy() -> None:
     """Two different questions. `policy` is what applies to you, with the
-    layer that decided each rule; `policy-get` is what one layer narrows,
+    layer that decided each rule; `policy get` is what one layer narrows,
     which is the only thing that can be written back."""
     runner = CliRunner()
-    read = runner.invoke(app, ["mcp", "policy-get", "--org", "01ORG"])
+    read = runner.invoke(app, ["mcp", "policy", "get", "--org", "01ORG"])
 
     assert read.exit_code == 0, read.output
     assert RECORDED["read_layer"] == ("organization", "01ORG")
@@ -877,7 +877,7 @@ def test_policy_get_reads_the_layer_not_the_effective_policy() -> None:
 
 def test_policy_get_defaults_to_your_own_layer() -> None:
     runner = CliRunner()
-    read = runner.invoke(app, ["mcp", "policy-get"])
+    read = runner.invoke(app, ["mcp", "policy", "get"])
 
     assert read.exit_code == 0, read.output
     assert RECORDED["read_layer"] == ("personal", "01USER")
@@ -886,7 +886,7 @@ def test_policy_get_defaults_to_your_own_layer() -> None:
 def test_policy_get_says_no_layer_is_not_a_layer_that_narrows_nothing() -> None:
     ANSWERS["layer"] = None
     runner = CliRunner()
-    read = runner.invoke(app, ["mcp", "policy-get", "--org", "01ORG"])
+    read = runner.invoke(app, ["mcp", "policy", "get", "--org", "01ORG"])
     ANSWERS.pop("layer", None)
 
     assert "narrows nothing" in read.output
@@ -897,7 +897,8 @@ def test_policy_set_carries_the_version_it_read() -> None:
     and the loser would not know."""
     runner = CliRunner()
     written = runner.invoke(
-        app, ["mcp", "policy-set", "--org", "01ORG", "--deny", "execute_cell", "--yes"]
+        app,
+        ["mcp", "policy", "set", "--org", "01ORG", "--deny", "execute_cell", "--yes"],
     )
 
     assert written.exit_code == 0, written.output
@@ -910,7 +911,8 @@ def test_policy_set_refuses_a_limit_of_zero_and_says_what_to_do() -> None:
     an organization's agents would lift its limit instead."""
     runner = CliRunner()
     refused = runner.invoke(
-        app, ["mcp", "policy-set", "--org", "01ORG", "--calls-per-minute", "0", "--yes"]
+        app,
+        ["mcp", "policy", "set", "--org", "01ORG", "--calls-per-minute", "0", "--yes"],
     )
 
     assert refused.exit_code != 0
@@ -920,7 +922,7 @@ def test_policy_set_refuses_a_limit_of_zero_and_says_what_to_do() -> None:
 def test_policy_set_refuses_two_scopes_at_once() -> None:
     runner = CliRunner()
     refused = runner.invoke(
-        app, ["mcp", "policy-set", "--org", "01ORG", "--team", "01TEAM", "--yes"]
+        app, ["mcp", "policy", "set", "--org", "01ORG", "--team", "01TEAM", "--yes"]
     )
     assert refused.exit_code != 0
 
@@ -931,7 +933,7 @@ def test_policy_set_says_which_rules_it_would_clear() -> None:
     runner = CliRunner()
     declined = runner.invoke(
         app,
-        ["mcp", "policy-set", "--org", "01ORG", "--calls-per-minute", "30"],
+        ["mcp", "policy", "set", "--org", "01ORG", "--calls-per-minute", "30"],
         input="n\n",
     )
     assert "toolDenylist" in declined.output

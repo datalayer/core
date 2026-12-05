@@ -829,7 +829,15 @@ def bindings_terminate(
     console.print(f"{binding.uid}: {binding.state or 'closed'}")
 
 
-@app.command(name="policy")
+policy_app = typer.Typer(
+    name="policy",
+    help="The effective policy for your token, each rule naming the layer that decided it; `get` and `set` read and write one layer.",
+    invoke_without_command=True,
+)
+app.add_typer(policy_app)
+
+
+@policy_app.callback()
 @mcp_command
 def policy(
     ctx: typer.Context,
@@ -838,6 +846,8 @@ def policy(
     ),
 ) -> None:
     """The effective policy for your token, each rule naming the layer that decided it."""
+    if ctx.invoked_subcommand is not None:
+        return
     answer = _call(lambda: _client().get_mcp_effective_policy(agent=agent))
     if _emit_machine(answer, _context(ctx)):
         return
@@ -867,7 +877,7 @@ def _scope_of(org: str | None, team: str | None) -> tuple[str, str]:
     return "personal", ""
 
 
-@app.command(name="policy-get")
+@policy_app.command(name="get")
 @mcp_command
 def policy_get(
     ctx: typer.Context,
@@ -901,7 +911,7 @@ def policy_get(
     console.print(f"[dim]version {layer.get('version')}[/dim]")
 
 
-@app.command(name="policy-set")
+@policy_app.command(name="set")
 @mcp_command
 def policy_set(
     ctx: typer.Context,
