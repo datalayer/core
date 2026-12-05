@@ -10,7 +10,7 @@
  * same thing. It answers five questions:
  *
  * - **the shell** — Home, Agent, the Studio, Sessions, Spaces, Agentify,
- *   Research or Admin;
+ *   Research, Admin or Benchmarks;
  * - **the page each shell was left on**, so switching shells returns the
  *   reader to their work rather than to a landing page;
  *   {@link useNavigate} records it on every navigation;
@@ -46,8 +46,10 @@ import { registerSessionState } from '../sessionEnd';
  * `apps` is the Agent shell: the agents built by spec, by drag and drop or in
  * Python, under the Agent sidebar. It opens at `/agents`; its pages are the
  * sidebar's (`/agents/<page>`, {@link AGENT_SHELL_PAGES}), a hosted agent at
- * `/agents/<slug>`, the app pages under `/studio/…` that are not the Studio
- * shell's own, and the benchmarks.
+ * `/agents/<slug>`, and the app pages under `/studio/…` that are not the
+ * Studio shell's own.
+ * `benchmarks` is the benchmarks, their runs, reports and investigations, and
+ * the evals, under a sidebar of their own, at `/benchmarks`.
  *
  * `studio` is where scenes, battles and stages are composed, at `/studio`.
  * `home` is the platform, shown as *Sessions*, at `/sessions`: every address
@@ -65,7 +67,8 @@ export type NavigationView =
   | 'agentify'
   | 'research'
   | 'admin'
-  | 'apps';
+  | 'apps'
+  | 'benchmarks';
 
 /** The shells, and where each one opens when it has not been visited. */
 export const NAVIGATION_VIEW_HOMES: Record<NavigationView, string> = {
@@ -77,6 +80,7 @@ export const NAVIGATION_VIEW_HOMES: Record<NavigationView, string> = {
   research: '/research',
   admin: '/admin',
   apps: '/agents',
+  benchmarks: '/benchmarks',
 };
 
 /** Well-known view identifiers for {@link NavigationState.tabsByView}. */
@@ -147,7 +151,8 @@ const isView = (value: unknown): value is NavigationView =>
   value === 'agentify' ||
   value === 'research' ||
   value === 'admin' ||
-  value === 'apps';
+  value === 'apps' ||
+  value === 'benchmarks';
 
 function readCookie(name: string): string | undefined {
   if (typeof document === 'undefined') {
@@ -429,7 +434,7 @@ export function isStudioShellPath(path: string): boolean {
   );
 }
 
-/** The benchmarks, beside the Agent sidebar. */
+/** The benchmarks, their runs, reports and investigations, and the evals: the Benchmarks shell's. */
 const BENCHMARK_ROUTES = [
   '/benchmarks',
   '/evals',
@@ -437,10 +442,17 @@ const BENCHMARK_ROUTES = [
   '/benchmarks/investigations',
 ];
 
+/** Whether a path is the Benchmarks shell's: the benchmarks, their runs, reports and investigations, and the evals. */
+export function isBenchmarksShellPath(path: string): boolean {
+  return BENCHMARK_ROUTES.some(
+    route => path === route || path.startsWith(`${route}/`),
+  );
+}
+
 /**
  * Whether a path is the Agent shell's: `/agents`, the Agent sidebar's pages
- * (`/agents/<page>…`), a hosted agent, the app pages under `/studio/…` that
- * are not the Studio shell's own, and the benchmarks.
+ * (`/agents/<page>…`), a hosted agent, and the app pages under `/studio/…`
+ * that are not the Studio shell's own.
  */
 export function isAgentShellPath(path: string): boolean {
   if (path === '/agents' || path === '/agents/') {
@@ -453,12 +465,7 @@ export function isAgentShellPath(path: string): boolean {
   if (isHostedAgentRoute(path)) {
     return true;
   }
-  if (path.startsWith('/studio/') && !isStudioShellPath(path)) {
-    return true;
-  }
-  return BENCHMARK_ROUTES.some(
-    route => path === route || path.startsWith(`${route}/`),
-  );
+  return path.startsWith('/studio/') && !isStudioShellPath(path);
 }
 
 /**
@@ -478,6 +485,9 @@ export function viewForRoute(
   }
   if (isAgentsShellPath(path)) {
     return 'agents';
+  }
+  if (isBenchmarksShellPath(path)) {
+    return 'benchmarks';
   }
   if (isAgentShellPath(path)) {
     return 'apps';

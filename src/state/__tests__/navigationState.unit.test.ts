@@ -21,6 +21,7 @@ import {
   isAgentsShellPath,
   NAVIGATION_VIEW_HOMES,
   isAgentShellPath,
+  isBenchmarksShellPath,
   isHostedAgentRoute,
   isRememberableRoute,
   isShellNeutralRoute,
@@ -205,7 +206,29 @@ describe('where each shell was left', () => {
     expect(viewForRoute('/agentifyx')).toBe('home');
   });
 
-  it('gives the Agent sidebar a shell of its own: its pages, the hosted agents, the app pages and the benchmarks', () => {
+  it('gives the benchmarks a shell of their own, opening at /benchmarks (the user, 5 December 2026)', () => {
+    for (const route of [
+      '/benchmarks',
+      '/benchmarks/01M6BK57PAH27W7A18AH27SZHF/tasks',
+      '/benchmarks/reports/r1',
+      '/benchmarks/investigations',
+      '/benchmark/runs',
+      '/benchmark/runs/01L/experiments/01R',
+      '/evals',
+      '/evals/e1',
+    ]) {
+      expect([route, viewForRoute(route, 'apps')]).toEqual([
+        route,
+        'benchmarks',
+      ]);
+      expect(isBenchmarksShellPath(route)).toBe(true);
+      expect(isAgentShellPath(route)).toBe(false);
+    }
+    expect(NAVIGATION_VIEW_HOMES.benchmarks).toBe('/benchmarks');
+    expect(isBenchmarksShellPath('/benchmarksx')).toBe(false);
+  });
+
+  it('gives the Agent sidebar a shell of its own: its pages, the hosted agents and the app pages', () => {
     for (const route of [
       '/agents',
       '/agents/home',
@@ -221,8 +244,6 @@ describe('where each shell was left', () => {
       '/studio/agents/new',
       '/studio/agents/01ABC',
       '/studio/readiness',
-      '/benchmarks',
-      '/evals/e1',
     ]) {
       expect([route, viewForRoute(route)]).toEqual([route, 'apps']);
       expect(isAgentShellPath(route.split('?')[0])).toBe(true);
