@@ -140,3 +140,40 @@ def test_a_refused_stored_sign_in_is_said_as_refused(run) -> None:
     assert "datalayer sign in" in result.output
     assert FakeAuth.logins == ["stored-key"]
     assert FakeAuth.stores == []
+
+
+def test_the_connected_accounts_are_sorted_by_provider(run, monkeypatch) -> None:
+    monkeypatch.setitem(
+        USER,
+        "iam_providers",
+        [
+            {"iam_provider_name_s": name, "linked_account_id_s": f"id-{name}"}
+            for name in ("linkedin", "github", "google", "bluesky", "x", "github")
+        ],
+    )
+    result = run("--details")
+    assert result.exit_code == 0, result.output
+    lines = [
+        line.strip()
+        for line in result.output.splitlines()
+        if "🔗 " in line and ": ID " in line
+    ]
+    assert lines == [
+        "🔗 Bluesky: ID id-bluesky",
+        "🔗 Github: ID id-github",
+        "🔗 Google: ID id-google",
+        "🔗 Linkedin: ID id-linkedin",
+        "🔗 X: ID id-x",
+    ]
+
+
+def test_the_urls_are_sorted(run) -> None:
+    result = run("--details")
+    assert result.exit_code == 0, result.output
+    names = [
+        line.split("🌐 ")[1].split(":")[0]
+        for line in result.output.splitlines()
+        if line.startswith("  🌐 DATALAYER_")
+    ]
+    assert names and names == sorted(names)
+    assert names[0] == "DATALAYER_AI_AGENTS_URL"

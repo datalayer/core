@@ -505,7 +505,7 @@ def whoami(
                 ("DATALAYER_SCHEDULER_URL", urls.scheduler_url),
             ]
             console.print("[bold]🌐 Defined URLs:[/bold]")
-            for env_name, value in url_items:
+            for env_name, value in sorted(url_items):
                 console.print(f"  🌐 {env_name}: [green]{value}[/green]")
             return
 
@@ -748,7 +748,13 @@ def whoami(
                     # One line per account: the record can link the same
                     # account twice (a provider signed in with again).
                     shown_accounts: set[tuple[str, str, str]] = set()
-                    for provider in iam_providers:
+                    # Sorted by provider name, so the list reads the same each time.
+                    for provider in sorted(
+                        iam_providers,
+                        key=lambda p: str(
+                            p.get("iam_provider_name_s", "unknown")
+                        ).lower(),
+                    ):
                         provider_name = provider.get("iam_provider_name_s", "unknown")
                         linked_id = provider.get("linked_account_id_s", "")
                         linked_url = provider.get("linked_account_url_s", "")
@@ -769,7 +775,7 @@ def whoami(
                             console.print(f"  🔗 {provider_name.capitalize()}")
 
                 console.print("\n[bold]🌐 Defined URLs:[/bold]")
-                for env_name, value in url_items:
+                for env_name, value in sorted(url_items):
                     console.print(f"  🌐 {env_name}: [green]{value}[/green]")
         else:
             console.print("[yellow]Not authenticated[/yellow]")
