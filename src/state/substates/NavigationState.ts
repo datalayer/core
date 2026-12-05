@@ -289,6 +289,8 @@ export const AGENT_SHELL_PAGES: readonly string[] = [
   'rules',
   'deployments',
   'plays',
+  // Interactions, after Plays in Ship: the Agent shell's, so Sessions never returns to it.
+  'interactions',
   'shields',
   'usage',
 ];
@@ -319,7 +321,6 @@ export const AGENTS_RESERVED_SLUGS: readonly string[] = [
   'events',
   'flows',
   'guardrails',
-  'interactions',
   'launching',
   'memories',
   'monitoring',

@@ -213,6 +213,8 @@ describe('where each shell was left', () => {
       '/agents/my/abc',
       '/agents/new',
       '/agents/plays',
+      '/agents/interactions',
+      '/agents/interactions/exec_1',
       '/agents/deployments?x=1',
       '/agents/exchange-desk',
       '/agents/exchange-desk/preview/3',
