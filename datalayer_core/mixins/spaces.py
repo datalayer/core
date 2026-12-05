@@ -30,6 +30,73 @@ class SpacesListMixin:
         except RuntimeError as e:
             return {"success": False, "message": str(e)}
 
+    def _create_space(
+        self,
+        handle: str,
+        name: str,
+        description: str = "",
+        variant: str = "default",
+        public: bool = False,
+        organization_uid: str | None = None,
+        team_uid: str | None = None,
+    ) -> dict[str, Any]:
+        """
+        Create a space for the authenticated user, or for one of its teams or organizations.
+
+        Parameters
+        ----------
+        handle : str
+            The space's handle, unique in its account scope.
+        name : str
+            Its display name.
+        description : str
+            What it is for.
+        variant : str
+            ``default``, ``project`` or ``course``.
+        public : bool
+            Whether anyone may view it.
+        organization_uid : str, optional
+            The organization owning it.
+        team_uid : str, optional
+            The team owning it.
+
+        Returns
+        -------
+        dict
+            The platform response, carrying the created ``space`` on success
+            and the platform's refusal as ``message`` otherwise.
+        """
+        body: dict[str, Any] = {
+            "spaceHandle": handle,
+            "name": name,
+            "description": description,
+            "variant": variant,
+            "public": public,
+            "visibility": "public" if public else "private",
+        }
+        if organization_uid:
+            body["organizationId"] = organization_uid
+        if team_uid:
+            body["teamId"] = team_uid
+        try:
+            response = self._fetch(  # type: ignore
+                "{}/api/spacer/v1/spaces".format(self.urls.spacer_url),  # type: ignore
+                method="POST",
+                json=body,
+            )
+            return response.json()
+        except RuntimeError as e:
+            # A refusal (409 on a taken handle) carries the spacer's own words.
+            cause = getattr(e.__cause__, "response", None)
+            if cause is not None:
+                try:
+                    message = cause.json().get("message")
+                except ValueError:
+                    message = None
+                if message:
+                    return {"success": False, "message": message}
+            return {"success": False, "message": str(e)}
+
 
 class NotebookVersionsMixin:
     """The spacer's notebook versions: kept moments, each naming its actor."""
