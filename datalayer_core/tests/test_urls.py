@@ -56,6 +56,22 @@ def test_an_explicit_contents_url_still_wins(monkeypatch: pytest.MonkeyPatch) ->
     assert DatalayerURLs.from_environment().contents_url == "https://contents.example"
 
 
+def test_scheduler_follows_runtimes_not_iam(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The scheduler runs on the runtimes plane: the IAM host answers it 404."""
+    monkeypatch.setenv("DATALAYER_IAM_URL", "https://iam.example")
+    monkeypatch.setenv("DATALAYER_RUNTIMES_URL", "https://runtimes.example")
+    monkeypatch.delenv("DATALAYER_SCHEDULER_URL", raising=False)
+
+    assert DatalayerURLs.from_environment().scheduler_url == "https://runtimes.example"
+
+
+def test_an_explicit_scheduler_url_still_wins(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATALAYER_RUNTIMES_URL", "https://runtimes.example")
+    monkeypatch.setenv("DATALAYER_SCHEDULER_URL", "https://scheduler.example")
+
+    assert DatalayerURLs.from_environment().scheduler_url == "https://scheduler.example"
+
+
 def test_ai_and_mcp_services_default_to_the_runtimes_plane(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

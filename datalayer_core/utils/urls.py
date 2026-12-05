@@ -184,7 +184,7 @@ class DatalayerURLs:
             DEFAULT_DATALAYER_MCP_SERVER_URL.
         scheduler_url : Optional[str]
             Override for the scheduler URL. If None, will check DATALAYER_SCHEDULER_URL env var
-            then fallback to DEFAULT_DATALAYER_SCHEDULER_URL.
+            then fallback to the resolved runtimes URL.
         durable_url : Optional[str]
             Override for the durable URL. If None, will check DATALAYER_DURABLE_URL env var
             then follow the resolved runtimes URL, as contents does — durable runs on that
@@ -293,11 +293,13 @@ class DatalayerURLs:
             or os.environ.get("DATALAYER_MCP_SERVER_URL")
             or DEFAULT_DATALAYER_MCP_SERVER_URL
         )
+        # The scheduler follows runtimes too: it runs on the runtimes plane, so
+        # inheriting base_url_for_services sent a caller whose only override
+        # was DATALAYER_IAM_URL to the IAM host, which has no scheduler (404).
         resolved_scheduler_url = (
             scheduler_url
             or os.environ.get("DATALAYER_SCHEDULER_URL")
-            or base_url_for_services
-            or DEFAULT_DATALAYER_SCHEDULER_URL
+            or resolved_runtimes_url
         )
         # Contents follows **runtimes**, not IAM. It is deployed on the
         # runtimes plane, beside the NFS that backs the Home Folder and the
