@@ -130,6 +130,20 @@ export type SavedDeckVideo = {
   expiresIn: number;
 };
 
+/**
+ * The users registered per UTC day, over every user
+ * (`GET /api/iam/v1/users/registrations`, a platform admin's): by their join
+ * date, else their account's creation, counted by Solr.
+ */
+export type UserRegistrations = {
+  /** The days someone registered on, in order; a day with none is absent. */
+  days: { day: string; count: number }[];
+  /** Every user. */
+  total: number;
+  /** The users with neither date, whom no day counts. */
+  undated: number;
+};
+
 export type ISearchOpts = {
   q: string;
   types: string[];
@@ -474,6 +488,7 @@ export const queryKeys = {
       [...queryKeys.users.all(), 'public-profile', handle] as const,
     search: (pattern: string) =>
       [...queryKeys.users.all(), 'search', pattern] as const,
+    registrations: () => [...queryKeys.users.all(), 'registrations'] as const,
     bulk: (userIdsKey: string) =>
       [...queryKeys.users.all(), 'bulk', userIdsKey] as const,
     settings: (userId: string) =>
@@ -2227,6 +2242,37 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
       },
       ...DEFAULT_QUERY_OPTIONS,
       enabled: namingPattern !== undefined && namingPattern !== null,
+    });
+  };
+
+  /**
+   * The users registered per UTC day, over every user (a platform admin's):
+   * counted by IAM, not drawn from the user search, which answers at most
+   * 2,000 users. A refusal or failure is the query's error.
+   */
+  const useUserRegistrations = () => {
+    return useQuery({
+      queryKey: queryKeys.users.registrations(),
+      queryFn: async (): Promise<UserRegistrations> => {
+        const resp = await requestDatalayer({
+          url: `${configuration.iamUrl}/api/iam/v1/users/registrations`,
+          method: 'GET',
+        });
+        if (!resp.success || !Array.isArray(resp.days)) {
+          throw new Error(
+            resp.message || 'The registrations per day could not be read.',
+          );
+        }
+        return {
+          days: resp.days.map((d: { day: string; count: number }) => ({
+            day: String(d.day),
+            count: Number(d.count),
+          })),
+          total: Number(resp.total),
+          undated: Number(resp.undated),
+        };
+      },
+      ...DEFAULT_QUERY_OPTIONS,
     });
   };
 
@@ -11009,6 +11055,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
     useUserByHandle,
     useUserPublicProfileByHandle,
     useSearchUsers,
+    useUserRegistrations,
     useUsersByUids,
     useUpdateUserOnboarding,
     useUpdateUserSettings,
