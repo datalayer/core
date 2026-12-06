@@ -46,6 +46,8 @@ export class User implements IUser {
   displayName: string;
   friendlyName?: string;
   joinDate?: Date;
+  /** When the account was created (`creation_ts_dt`): in what a platform admin reads. */
+  creationDate?: Date;
   roles: string[];
   credits?: number;
   creditsCustomerId?: string;
@@ -83,6 +85,9 @@ export class User implements IUser {
     this.showOrbits = Boolean(u.show_orbits_b ?? u.showOrbits ?? false);
     this.origin = u.origin_s;
     this.joinDate = u.join_ts_dt ? new Date(u.join_ts_dt) : undefined;
+    this.creationDate = u.creation_ts_dt
+      ? new Date(u.creation_ts_dt)
+      : undefined;
     this.credits = u.credits_i ? Number(u.credits_i) : 0;
     this.creditsCustomerId = u.stripe_customer_id_s;
     this.roles = u.roles_ss ?? [];
@@ -128,6 +133,8 @@ export type IBaseUser = {
   displayName: string;
   friendlyName?: string;
   joinDate?: Date;
+  /** When the account was created (`creation_ts_dt`): in what a platform admin reads. */
+  creationDate?: Date;
   roles: string[];
   setRoles: (roles: string[]) => void;
 };
