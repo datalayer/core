@@ -29,14 +29,14 @@ npm run storybook
 
 ## Working with Jupyter Packages
 
-The `@datalayer/core` package depends on `@datalayer/jupyter-lexical` and `@datalayer/jupyter-react` from the jupyter-ui monorepo. During development, you may need to sync changes from those packages.
+The `@datalayer/core` package depends on `@datalayer/docs` and `@datalayer/jupyter-react` (datalayer/docs) and the jupyter-ui monorepo. During development, you may need to sync changes from those packages.
 
 ### Development Scripts
 
 ```bash
 # Sync latest changes from jupyter-ui packages
 npm run sync:jupyter
-# Builds jupyter-lexical and jupyter-react, copies lib/ to node_modules
+# Builds @datalayer/docs and jupyter-react, copies lib/ to node_modules
 
 # Watch mode - auto-sync on file changes
 npm run sync:jupyter:watch
@@ -53,7 +53,7 @@ npm run apply:patches
 
 ### Workflow
 
-1. **Make changes** in `../jupyter-ui/packages/lexical` or `../jupyter-ui/packages/react`
+1. **Make changes** in `../docs` or `../jupyter-ui/packages/react`
 2. **Option A - Manual sync**: `npm run sync:jupyter` when ready to test
 3. **Option B - Auto sync**: `npm run sync:jupyter:watch` in a separate terminal for live updates
 4. **Test changes**: Run Storybook or build examples (`npm run storybook` or `npm run examples`)
@@ -239,7 +239,7 @@ EXAMPLE=AgUIExample npm run examples
 
 ### Why Patches?
 
-The core package uses `patch-package` to maintain local modifications to `@datalayer/jupyter-lexical` and `@datalayer/jupyter-react`. This allows us to:
+The core package uses `patch-package` to maintain local modifications to `@datalayer/docs` and `@datalayer/jupyter-react`. This allows us to:
 
 1. Test changes from jupyter-ui packages before they're published
 2. Maintain custom modifications if needed
@@ -267,7 +267,7 @@ npm run apply:patches
 ### Patch Files
 
 Patches are stored in `patches/` directory:
-- `@datalayer+jupyter-lexical+1.0.6.patch`
+- `@datalayer+docs+1.0.6.patch`
 - `@datalayer+jupyter-react+1.1.8.patch`
 
 **Important**: Commit patch files to the repository so all developers get the same modifications.
@@ -325,7 +325,7 @@ The ag-ui adapter uses **separated hook files** to prevent unnecessary package l
   - Used by: `AgUINotebookExample.tsx`
 
 - **`src/tools/adapters/agui/lexicalHooks.tsx`** - Lexical-only functionality
-  - Imports: `@datalayer/jupyter-lexical` only
+  - Imports: `@datalayer/docs` only
   - Exports: `useLexicalToolActions`, `ActionRegistrar`, `UseFrontendToolFn`
   - Used by: `AgUILexicalExample.tsx`
 
@@ -337,7 +337,7 @@ The ag-ui adapter uses **separated hook files** to prevent unnecessary package l
 
 **Critical Fix (November 2024)**: The original combined `hooks.tsx` file caused crashes because:
 
-1. It imported from **both** `@datalayer/jupyter-lexical` and `@datalayer/jupyter-react`
+1. It imported from **both** `@datalayer/docs` and `@datalayer/jupyter-react`
 2. When `useNotebookToolActions` was called, the entire lexical package loaded
 3. Lexical package initialization includes Jupyter output nodes that create Lumino widgets
 4. Lumino widget initialization failed with: `Cannot set properties of undefined (setting 'class-name')`
@@ -355,7 +355,7 @@ The ag-ui adapter uses **separated hook files** to prevent unnecessary package l
 
 ```typescript
 // ❌ BAD - This will cause crashes!
-import { ... } from '@datalayer/jupyter-lexical';
+import { ... } from '@datalayer/docs';
 import { ... } from '@datalayer/jupyter-react';
 ```
 
@@ -366,7 +366,7 @@ import { ... } from '@datalayer/jupyter-react';
 import { ... } from '@datalayer/jupyter-react';
 
 // ✅ GOOD - lexicalHooks.tsx
-import { ... } from '@datalayer/jupyter-lexical';
+import { ... } from '@datalayer/docs';
 ```
 
 ## Common Issues

@@ -22,6 +22,7 @@ NC='\033[0m' # No Color
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 CORE_ROOT="$( cd "$SCRIPT_DIR/.." && pwd )"
 JUPYTER_UI_ROOT="$( cd "$CORE_ROOT/../jupyter-ui" && pwd )"
+DOCS_ROOT="$( cd "$CORE_ROOT/../docs" && pwd )"
 
 # Function to perform the sync
 sync_packages() {
@@ -57,9 +58,9 @@ sync_packages() {
   mkdir -p node_modules/@datalayer/jupyter-react/lib
   cp -r "$JUPYTER_UI_ROOT/packages/react/lib/." node_modules/@datalayer/jupyter-react/lib/
 
-  # Now build jupyter-lexical (finds react via workspace hoisting)
-  echo -e "${BLUE}📦 Building @datalayer/jupyter-lexical...${NC}"
-  cd "$JUPYTER_UI_ROOT/packages/lexical"
+  # Now build @datalayer/docs (finds react via workspace hoisting)
+  echo -e "${BLUE}📦 Building @datalayer/docs...${NC}"
+  cd "$DOCS_ROOT"
   rm -f tsconfig.tsbuildinfo
   rm -rf lib
   echo -e "${YELLOW}[DEBUG] Running gulp resources-to-lib...${NC}"
@@ -71,9 +72,9 @@ sync_packages() {
   echo -e "${BLUE}📋 Copying lexical to node_modules...${NC}"
   cd "$CORE_ROOT"
   # Only replace lib/ directory, preserving package.json, LICENSE, README.md, etc from npm
-  rm -rf node_modules/@datalayer/jupyter-lexical/lib
-  mkdir -p node_modules/@datalayer/jupyter-lexical/lib
-  cp -r "$JUPYTER_UI_ROOT/packages/lexical/lib/." node_modules/@datalayer/jupyter-lexical/lib/
+  rm -rf node_modules/@datalayer/docs/lib
+  mkdir -p node_modules/@datalayer/docs/lib
+  cp -r "$DOCS_ROOT/lib/." node_modules/@datalayer/docs/lib/
 
   echo -e "${GREEN}✅ Successfully synced at $(date +"%H:%M:%S")${NC}"
 }
@@ -95,7 +96,7 @@ if [[ "$1" == "--watch" ]]; then
 
   echo -e "${BLUE}👁️  Watch mode enabled. Monitoring jupyter-ui packages for changes...${NC}"
   echo -e "${YELLOW}📁 Watching:${NC}"
-  echo -e "${YELLOW}   - $JUPYTER_UI_ROOT/packages/lexical/src${NC}"
+  echo -e "${YELLOW}   - $DOCS_ROOT/src${NC}"
   echo -e "${YELLOW}   - $JUPYTER_UI_ROOT/packages/react/src${NC}"
   echo -e "${YELLOW}Press Ctrl+C to stop${NC}"
   echo ""
@@ -110,7 +111,7 @@ if [[ "$1" == "--watch" ]]; then
   # -l 1: latency 1 second (debounce rapid changes)
   fswatch -r -l 1 \
     -e ".*" -i "\\.tsx?$" -i "\\.jsx?$" -i "\\.css$" \
-    "$JUPYTER_UI_ROOT/packages/lexical/src" \
+    "$DOCS_ROOT/src" \
     "$JUPYTER_UI_ROOT/packages/react/src" | while read -r file; do
     echo -e "\n${YELLOW}📝 Change detected in: $(basename "$file")${NC}"
     sync_packages

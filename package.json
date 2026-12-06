@@ -110,8 +110,8 @@
     },
     "dependencies": {
         "@datalayer/design": "^1.0.3",
+        "@datalayer/docs": "^0.0.1",
         "@datalayer/icons-react": "^1.0.14",
-        "@datalayer/jupyter-lexical": "^2.0.18",
         "@datalayer/jupyter-react": "^2.0.18",
         "@datalayer/primer-addons": "^1.0.57",
         "@datalayer/primer-rjsf": "^1.0.3",
