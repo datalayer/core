@@ -343,6 +343,8 @@ export const AGENTS_RESERVED_SLUGS: readonly string[] = [
   'orchestration-protocols',
   'outputs',
   'paused',
+  // Protocols (`/agents/protocols`), in the Home sidebar's Channels group.
+  'protocols',
   'runtimes',
   'scorecards',
   'specs',
