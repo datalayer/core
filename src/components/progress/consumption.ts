@@ -12,6 +12,10 @@ export function getConsumptionDuration(
   expiredAt?: number,
   nowSeconds = Date.now() / 1000,
 ): number {
+  // A runtime whose start is not known yet has consumed nothing we can count.
+  if (!Number.isFinite(startedAt) || startedAt <= 0) {
+    return 0;
+  }
   if (expiredAt !== undefined) {
     return Math.max(0, expiredAt - startedAt);
   }

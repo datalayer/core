@@ -122,9 +122,16 @@ export function ConsumptionBar(props: IConsumptionBarProps): JSX.Element {
     : 'neutral.emphasis';
   const burntCredits = duration * burningRate;
   const secondsRemaining = (1 - progress / 100) * duration;
+  // A start not known yet (a runtime still read) is not a date: never formatted.
+  const started =
+    Number.isFinite(startedAt) && startedAt > 0
+      ? new Date(startedAt * 1000).toISOString()
+      : '';
   const title = duration
     ? `${formatTimeRemaining(secondsRemaining)} left - ${((progress / 100) * burntCredits).toFixed(2)} / ${burntCredits.toFixed(2)} credits`
-    : `Started at ${new Date(startedAt * 1000).toISOString()} - ${burntCredits.toFixed(2)} credits consumed`;
+    : started
+      ? `Started at ${started} - ${burntCredits.toFixed(2)} credits consumed`
+      : `${burntCredits.toFixed(2)} credits consumed`;
   return (
     <>
       <Tooltip text={title}>
