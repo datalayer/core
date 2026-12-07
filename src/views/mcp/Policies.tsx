@@ -399,7 +399,7 @@ export const Policies = ({
               m={0}
               p={0}
               display="grid"
-              gridTemplateColumns="repeat(auto-fill, minmax(280px, 1fr))"
+              gridTemplateColumns="repeat(auto-fit, minmax(280px, 1fr))"
               gap={3}
               sx={{ listStyle: 'none' }}
             >
