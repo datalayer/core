@@ -32,7 +32,6 @@ import {
   ActionList,
   ActionMenu,
   Button,
-  Heading,
   Label,
   RelativeTime,
   Spinner,
@@ -66,8 +65,6 @@ export interface ConnectedAgentsProps {
   errorState: McpErrorStateFn;
   /** Where this application puts the surfaces this view links to. */
   routes: McpRoutes;
-  /** Drawn without its heading, when the page around it carries one. */
-  showTitle?: boolean;
   /**
    * Read-only: an owner looking at the delegated grants of an
    * organization's members may see them, and asks the member to revoke.
@@ -77,16 +74,76 @@ export interface ConnectedAgentsProps {
 
 type AgentRow = ConnectedAgent & { id: string };
 
+/**
+ * Disconnecting one client, asked first: what stops at once, what dies with
+ * its expiry, and what is not undone. `onDone` runs on success and on Keep.
+ */
+export const DisconnectClientDialog = ({
+  client,
+  returnFocusRef,
+  onDone,
+  onDisconnected,
+}: {
+  client: Pick<ConnectedAgent, 'uid' | 'clientId' | 'clientName'>;
+  returnFocusRef?: React.RefObject<HTMLElement>;
+  onDone: () => void;
+  /** After the grant is revoked, before `onDone`. */
+  onDisconnected?: () => void;
+}): JSX.Element => {
+  const { enqueueToast } = useToast();
+  const disconnect = useDisconnectAgent();
+  const name = client.clientName || client.clientId;
+  const confirm = () => {
+    disconnect.mutate(client.uid, {
+      onSuccess: () => {
+        enqueueToast(`${name} is disconnected.`, { variant: 'success' });
+        onDisconnected?.();
+        onDone();
+      },
+      onError: reason => {
+        enqueueToast(`Could not disconnect: ${reason.message}`, {
+          variant: 'error',
+        });
+        onDone();
+      },
+    });
+  };
+  return (
+    <Dialog
+      title="Disconnect this client?"
+      onClose={onDone}
+      returnFocusRef={returnFocusRef}
+      footerButtons={[
+        { buttonType: 'default', content: 'Keep it', onClick: onDone },
+        {
+          buttonType: 'danger',
+          content: 'Disconnect',
+          onClick: confirm,
+          disabled: disconnect.isPending,
+        },
+      ]}
+    >
+      <Text sx={{ fontSize: 1 }}>
+        {name} loses its grant at once and its next call is refused. An access
+        token it still holds dies with its own short expiry. The other clients
+        are untouched, and nothing this one already did is undone.
+      </Text>
+    </Dialog>
+  );
+};
+
+/** The page of one authorized client, under the clients list. */
+export const clientPath = (routes: McpRoutes, grantUid: string): string =>
+  `${routes.clients}/${encodeURIComponent(grantUid)}`;
+
 export const ConnectedAgents = ({
   errorState,
   routes,
-  showTitle = true,
   readOnly = false,
 }: ConnectedAgentsProps): JSX.Element => {
   const navigate = useNavigate();
   const { enqueueToast } = useToast();
   const agents = useConnectedAgents();
-  const disconnect = useDisconnectAgent();
   const disconnectEvery = useDisconnectEveryAgent();
   const [disconnecting, setDisconnecting] = useState<AgentRow | null>(null);
   const [disconnectingEvery, setDisconnectingEvery] = useState(false);
@@ -122,38 +179,22 @@ export const ConnectedAgents = ({
     });
   };
 
-  const confirmDisconnect = () => {
-    const agent = disconnecting;
-    if (!agent) {
-      return;
-    }
-    disconnect.mutate(agent.uid, {
-      onSuccess: () => {
-        enqueueToast(`${agent.clientName || agent.clientId} is disconnected.`, {
-          variant: 'success',
-        });
-        setDisconnecting(null);
-      },
-      onError: reason => {
-        enqueueToast(`Could not disconnect: ${reason.message}`, {
-          variant: 'error',
-        });
-        setDisconnecting(null);
-      },
-    });
-  };
-
   const columns: DataTableProps<AgentRow>['columns'] = [
     {
       header: 'Client',
       field: 'clientId',
       rowHeader: true,
       renderCell: row => (
+        // The name and how it registered; its ids are on its own page,
+        // where they are explained rather than printed bare.
         <ClientBadge
           clientId={row.clientId}
           clientName={row.clientName}
           registration={row.registration}
           clientHostname={row.clientHostname}
+          compact
+          href={clientPath(routes, row.uid)}
+          onOpen={() => navigate(clientPath(routes, row.uid))}
         />
       ),
     },
@@ -269,34 +310,6 @@ export const ConnectedAgents = ({
 
   return (
     <Box display="grid" gap={3} minWidth={0}>
-      {showTitle && (
-        <Box
-          display="flex"
-          alignItems="start"
-          justifyContent="space-between"
-          gap={3}
-        >
-          <Box>
-            <Heading as="h2" sx={{ fontSize: 3, mb: 1 }}>
-              Authorized clients
-            </Heading>
-            <Text as="p" sx={{ color: 'fg.muted', fontSize: 1, m: 0 }}>
-              Every MCP client you have authorized, what it may do, and when it
-              last did it.
-            </Text>
-          </Box>
-          {!readOnly && rows.length > 0 && (
-            <Button
-              variant="danger"
-              onClick={() => setDisconnectingEvery(true)}
-              disabled={disconnectEvery.isPending}
-            >
-              Disconnect all
-            </Button>
-          )}
-        </Box>
-      )}
-
       {agents.isPending && !agents.data ? (
         <Box display="flex" justifyContent="center" py={5}>
           <Spinner />
@@ -304,12 +317,25 @@ export const ConnectedAgents = ({
       ) : rows.length > 0 ? (
         <Table.Container>
           <Table.Title as="h3" id="authorized-clients">
-            Clients
+            Authorized clients
           </Table.Title>
           <Table.Subtitle as="p" id="authorized-clients-subtitle">
-            A client acts with exactly the access of the person who authorized
-            it, and no more.
+            Every MCP client you have authorized, what it may do and when it
+            last did it. Each acts with exactly your access, no more. Open one
+            to see who it is.
           </Table.Subtitle>
+          {!readOnly && (
+            <Table.Actions>
+              <Button
+                variant="danger"
+                size="small"
+                onClick={() => setDisconnectingEvery(true)}
+                disabled={disconnectEvery.isPending}
+              >
+                Disconnect all
+              </Button>
+            </Table.Actions>
+          )}
           <DataTable
             aria-labelledby="authorized-clients"
             aria-describedby="authorized-clients-subtitle"
@@ -335,39 +361,12 @@ export const ConnectedAgents = ({
         </Blankslate>
       )}
 
-      {/* Narrowing a grant — re-consent with fewer scopes — is the other half
-          of this table and arrives with the organization policy. */}
-      <Text sx={{ fontSize: 0, color: 'fg.subtle' }}>
-        Narrowing a grant to fewer scopes without disconnecting arrives with the
-        organization policy.
-      </Text>
-
       {disconnecting && (
-        <Dialog
-          title="Disconnect this client?"
-          onClose={() => setDisconnecting(null)}
+        <DisconnectClientDialog
+          client={disconnecting}
           returnFocusRef={returnFocusRef}
-          footerButtons={[
-            {
-              buttonType: 'default',
-              content: 'Keep it',
-              onClick: () => setDisconnecting(null),
-            },
-            {
-              buttonType: 'danger',
-              content: 'Disconnect',
-              onClick: confirmDisconnect,
-              disabled: disconnect.isPending,
-            },
-          ]}
-        >
-          <Text sx={{ fontSize: 1 }}>
-            {disconnecting.clientName || disconnecting.clientId} loses its grant
-            at once and its next call is refused. An access token it still holds
-            dies with its own short expiry. The other clients are untouched, and
-            nothing this one already did is undone.
-          </Text>
-        </Dialog>
+          onDone={() => setDisconnecting(null)}
+        />
       )}
 
       {disconnectingEvery && (

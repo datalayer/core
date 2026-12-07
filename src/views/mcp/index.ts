@@ -25,6 +25,7 @@ export * from './format';
 export * from './McpDashboard';
 export * from './McpHome';
 export * from './ConnectedAgents';
+export * from './ConnectedAgentDetail';
 export * from './RunDetail';
 export * from './NotebookRuns';
 export * from './AlertDestinations';

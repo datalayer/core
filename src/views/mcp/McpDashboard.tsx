@@ -569,7 +569,8 @@ export const McpDashboard = ({
       renderCell: row => <Text sx={{ fontSize: 0 }}>{row.tool || '—'}</Text>,
     },
     {
-      header: 'Running',
+      // Where the run executes: a notebook and its cell, or a sandbox.
+      header: 'In',
       id: 'context',
       width: 'growCollapse',
       renderCell: row => (
@@ -920,11 +921,12 @@ export const McpDashboard = ({
           {tasks.length > 0 ? (
             <Table.Container>
               <Table.Title as="h3" id="mcp-runs">
-                Running now
+                Runs
               </Table.Title>
               <Table.Subtitle as="p" id="mcp-runs-subtitle">
-                A tool call that outlives its request. Open one to watch its
-                output, cancel it, or answer it when it is waiting on you.
+                Tool calls that outlived their request: those waiting on you
+                first, then those running, then those just finished. Open one to
+                watch its output, cancel it, or answer it.
               </Table.Subtitle>
               <DataTable
                 aria-labelledby="mcp-runs"
@@ -936,7 +938,7 @@ export const McpDashboard = ({
           ) : (
             <PanelEmpty
               icon={PlayIcon}
-              heading="Nothing is running"
+              heading="No run yet"
               description="A tool call that outlives its request becomes a task you can watch, cancel and answer. Ask a client for one — an agent that runs a long cell — and it appears here while it runs."
             />
           )}
