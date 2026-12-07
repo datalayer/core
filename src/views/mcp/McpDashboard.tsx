@@ -965,7 +965,7 @@ export const McpDashboard = ({
         ) : (
           <PanelEmpty
             icon={PackageIcon}
-            heading="No Code Sandbox bound"
+            heading="No Sandbox bound"
             description="An agent that launches a sandbox keeps it for the session; it appears here with its provider, its capabilities and what it is doing."
           />
         ))}
@@ -1043,7 +1043,7 @@ export const McpDashboard = ({
           <PanelEmpty
             icon={ChecklistIcon}
             heading="No call yet"
-            description="Ask your agent to list your notebooks. The call, its decision and its outcome land here and in the audit log."
+            description="Ask your agent to use one of Datalayer's tools — list your notebooks, run a cell, read a document. The call, its decision and its outcome land here and in the audit log."
             action={{
               label: 'Open the audit log',
               onClick: () => navigate(routes.audit),
