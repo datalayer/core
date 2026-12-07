@@ -37,7 +37,7 @@ import {
   Text,
 } from '@primer/react';
 import { PolicySkeleton } from './PolicySkeleton';
-import { Blankslate, Table } from '@primer/react/experimental';
+import { Blankslate } from '@primer/react/experimental';
 import { Box, Card } from '@datalayer/primer-addons';
 import {
   OrganizationIcon,
@@ -67,6 +67,12 @@ export interface PoliciesProps {
   personalHref?: string;
   /** Where the reader sets the rules of the organizations they belong to. */
   organizationsHref?: string;
+  /**
+   * Whose policy is read, held by the page: given, the view draws no picker
+   * of its own and the page shows `PolicyPreviewPicker` where it likes (the
+   * tabs' row, on /mcp/policies).
+   */
+  previewAs?: PolicyPreviewAgent;
 }
 
 /**
@@ -169,6 +175,11 @@ const ROW_ORDER: { name: string; label: string; description: string }[] = [
   { name: 'credits_per_day', label: 'Spend: credits a day', description: '' },
   { name: 'calls_per_minute', label: 'Rate: calls a minute', description: '' },
   { name: 'session_max_hours', label: 'Session at most', description: '' },
+  {
+    name: 'scopes',
+    label: 'Scopes',
+    description: 'What your token carries: the ceiling over every other rule.',
+  },
 ];
 
 /** A rule's value in the words of the page, whatever shape it arrived in. */
@@ -190,6 +201,50 @@ export const ruleValueLabel = (value: unknown): string => {
   return String(value);
 };
 
+export interface PolicyPreviewPickerProps {
+  value: PolicyPreviewAgent;
+  onChange: (next: PolicyPreviewAgent) => void;
+}
+
+/**
+ * *Preview as*: the reader's own token or one of their connected agents.
+ * Nothing with a single agent or none: one answer needs no question.
+ */
+export const PolicyPreviewPicker = ({
+  value,
+  onChange,
+}: PolicyPreviewPickerProps): JSX.Element | null => {
+  const agents = useConnectedAgents();
+  if ((agents.data?.length ?? 0) < 2) {
+    return null;
+  }
+  return (
+    <Box
+      display="flex"
+      alignItems="center"
+      gap={2}
+      flexWrap="wrap"
+      data-policy-preview-as=""
+    >
+      <Text sx={{ fontSize: 1, color: 'fg.muted' }}>Preview as</Text>
+      <Box minWidth="18rem">
+        <Select
+          value={value}
+          onChange={event => onChange(event.target.value)}
+          aria-label="Preview the policy as"
+        >
+          <Select.Option value="">You — your own token</Select.Option>
+          {(agents.data ?? []).map(agent => (
+            <Select.Option key={agent.uid} value={agent.clientId}>
+              {agent.clientName || agent.clientId}
+            </Select.Option>
+          ))}
+        </Select>
+      </Box>
+    </Box>
+  );
+};
+
 export const Policies = ({
   errorState,
   routes,
@@ -197,6 +252,7 @@ export const Policies = ({
   showTitle = true,
   personalHref,
   organizationsHref,
+  previewAs: heldPreviewAs,
 }: PoliciesProps): JSX.Element => {
   const navigate = useNavigate();
   // Whose policy is being read. Empty is the reader's own.
@@ -207,8 +263,9 @@ export const Policies = ({
   // agent. Without this the page answered for the reader's own token and
   // said nothing about which, which is the answer to a question nobody
   // asked.
-  const [previewAs, setPreviewAs] = useState<PolicyPreviewAgent>('');
-  const agents = useConnectedAgents();
+  const [ownPreviewAs, setPreviewAs] = useState<PolicyPreviewAgent>('');
+  const held = heldPreviewAs !== undefined;
+  const previewAs = held ? heldPreviewAs : ownPreviewAs;
   const policy = useEffectivePolicy(policyFiltersOf(previewAs).agent);
 
   const rows = useMemo(() => {
@@ -266,30 +323,14 @@ export const Policies = ({
           connected agent the reader's own token and that agent see the same
           layers, and a picker offering one option is a control that asks a
           question it already knows the answer to. */}
-      {(agents.data?.length ?? 0) > 1 && (
-        <Box display="flex" alignItems="center" gap={2} flexWrap="wrap">
-          <Text sx={{ fontSize: 1, color: 'fg.muted' }}>Preview as</Text>
-          <Box minWidth="18rem">
-            <Select
-              value={previewAs}
-              onChange={event => setPreviewAs(event.target.value)}
-              aria-label="Preview the policy as"
-            >
-              <Select.Option value="">You — your own token</Select.Option>
-              {(agents.data ?? []).map(agent => (
-                <Select.Option key={agent.uid} value={agent.clientId}>
-                  {agent.clientName || agent.clientId}
-                </Select.Option>
-              ))}
-            </Select>
-          </Box>
-          {previewAs && (
-            <Text sx={{ fontSize: 0, color: 'fg.muted' }}>
-              A grant carries its own scopes and its own admitted clients, so
-              this can differ from what applies to you.
-            </Text>
-          )}
-        </Box>
+      {!held && (
+        <PolicyPreviewPicker value={previewAs} onChange={setPreviewAs} />
+      )}
+      {previewAs && (
+        <Text as="p" sx={{ m: 0, fontSize: 0, color: 'fg.muted' }}>
+          A grant carries its own scopes and its own admitted clients, so this
+          can differ from what applies to you.
+        </Text>
       )}
 
       {policy.isPending && !policy.data ? (
@@ -317,123 +358,135 @@ export const Policies = ({
         </Blankslate>
       ) : (
         <>
-          <Table.Container>
-            <Table.Title as="h3" id="effective-policy">
-              What applies to your agents
-            </Table.Title>
-            <Table.Subtitle as="p" id="effective-policy-subtitle">
-              Each layer only narrows the one above it, so the strictest rule
-              applies. Read for the{' '}
-              {policy.data?.scope === 'organization'
-                ? 'organization'
-                : 'personal'}{' '}
-              scope
-              {policy.data?.evaluatedAt ? (
-                <>
-                  , <RelativeTime datetime={policy.data.evaluatedAt} />
-                </>
-              ) : null}
-              .
-            </Table.Subtitle>
+          {/* What applies: one card per rule, the value first and who
+              decided it beneath (the user, 7 December 2026: a three-column
+              table beside its title read as a wall). */}
+          <Box
+            as="section"
+            aria-labelledby="effective-policy"
+            display="grid"
+            gap={3}
+            data-policies-rules=""
+          >
+            <Box>
+              <Heading as="h3" id="effective-policy" sx={{ fontSize: 2, m: 0 }}>
+                What applies to your agents
+              </Heading>
+              <Text
+                as="p"
+                id="effective-policy-subtitle"
+                sx={{ m: 0, mt: 1, fontSize: 1, color: 'fg.muted' }}
+              >
+                Each layer only narrows the one above it, so the strictest rule
+                wins. Read for the{' '}
+                {policy.data?.scope === 'organization'
+                  ? 'organization'
+                  : 'personal'}{' '}
+                scope
+                {policy.data?.evaluatedAt ? (
+                  <>
+                    , <RelativeTime datetime={policy.data.evaluatedAt} />
+                  </>
+                ) : null}
+                .
+              </Text>
+            </Box>
             <Box
-              as="table"
-              aria-labelledby="effective-policy"
+              as="ul"
               aria-describedby="effective-policy-subtitle"
-              width="100%"
-              borderCollapse="collapse"
+              m={0}
+              p={0}
+              display="grid"
+              gridTemplateColumns="repeat(auto-fill, minmax(280px, 1fr))"
+              gap={3}
+              sx={{ listStyle: 'none' }}
             >
-              <Box as="thead">
-                <Box as="tr">
-                  {['Rule', 'What applies', 'Decided by'].map(header => (
-                    <Box
-                      as="th"
-                      key={header}
-                      textAlign="left"
-                      fontSize={0}
-                      color="fg.muted"
-                      fontWeight="semibold"
-                      py={2}
-                      px={2}
-                      borderBottom="1px solid"
-                      borderColor="border.default"
-                    >
-                      {header}
-                    </Box>
-                  ))}
-                </Box>
-              </Box>
-              <Box as="tbody">
-                {rows.map(row => (
-                  <Box as="tr" key={row.name}>
-                    <Box
-                      as="td"
-                      py={2}
-                      px={2}
-                      borderBottom="1px solid"
-                      borderColor="border.muted"
-                      verticalAlign="top"
-                    >
-                      <Text sx={{ fontSize: 1, display: 'block' }}>
+              {rows.map(row => (
+                <Box
+                  as="li"
+                  key={row.name}
+                  display="flex"
+                  data-policy-rule={row.name}
+                >
+                  <Card
+                    border
+                    shadow="none"
+                    p={3}
+                    display="flex"
+                    flexDirection="column"
+                    gap={2}
+                    width="100%"
+                  >
+                    <Box>
+                      <Text
+                        as="p"
+                        sx={{
+                          m: 0,
+                          fontSize: 0,
+                          fontWeight: 'semibold',
+                          color: 'fg.muted',
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.04em',
+                        }}
+                      >
                         {row.label}
                       </Text>
                       {row.description && (
-                        <Text sx={{ fontSize: 0, color: 'fg.muted' }}>
+                        <Text
+                          as="p"
+                          sx={{ m: 0, mt: 1, fontSize: 0, color: 'fg.muted' }}
+                        >
                           {row.description}
                         </Text>
                       )}
                     </Box>
-                    <Box
-                      as="td"
-                      py={2}
-                      px={2}
-                      borderBottom="1px solid"
-                      borderColor="border.muted"
-                      verticalAlign="top"
-                    >
-                      <Text sx={{ fontSize: 1 }}>
-                        {ruleValueLabel(row.rule.value)}
-                      </Text>
+                    <Box flex="1 1 auto">
+                      {Array.isArray(row.rule.value) &&
+                      row.rule.value.length > 0 ? (
+                        <ScopeList
+                          scopes={(row.rule.value as unknown[]).map(String)}
+                          max={(row.rule.value as unknown[]).length}
+                        />
+                      ) : (
+                        <Text sx={{ fontSize: 2, fontWeight: 'semibold' }}>
+                          {ruleValueLabel(row.rule.value)}
+                        </Text>
+                      )}
                     </Box>
                     <Box
-                      as="td"
-                      py={2}
-                      px={2}
-                      borderBottom="1px solid"
-                      borderColor="border.muted"
-                      verticalAlign="top"
-                      whiteSpace="nowrap"
+                      pt={2}
+                      borderTopWidth={1}
+                      borderTopStyle="solid"
+                      borderTopColor="border.muted"
+                      display="grid"
+                      gap={1}
                     >
-                      <Label
-                        size="small"
-                        variant={LAYER_VARIANT[row.rule.decidedBy]}
+                      <Box
+                        display="flex"
+                        alignItems="center"
+                        gap={2}
+                        flexWrap="wrap"
                       >
-                        {layerLabel(row.rule.decidedBy, organizationName)}
-                      </Label>
-                      {row.rule.reason && (
-                        <Text
-                          sx={{
-                            fontSize: 0,
-                            color: 'fg.muted',
-                            display: 'block',
-                            mt: 1,
-                          }}
+                        <Text sx={{ fontSize: 0, color: 'fg.muted' }}>
+                          Decided by
+                        </Text>
+                        <Label
+                          size="small"
+                          variant={LAYER_VARIANT[row.rule.decidedBy]}
                         >
+                          {layerLabel(row.rule.decidedBy, organizationName)}
+                        </Label>
+                      </Box>
+                      {row.rule.reason && (
+                        <Text sx={{ fontSize: 0, color: 'fg.muted' }}>
                           {row.rule.reason}
                         </Text>
                       )}
                     </Box>
-                  </Box>
-                ))}
-              </Box>
+                  </Card>
+                </Box>
+              ))}
             </Box>
-          </Table.Container>
-
-          <Box display="grid" gap={1}>
-            <Text sx={{ fontSize: 0, color: 'fg.muted' }}>
-              The ceiling over every rule: the {policy.data?.scopes.length ?? 0}{' '}
-              scopes your token carries.
-            </Text>
-            <ScopeList scopes={policy.data?.scopes ?? []} max={8} />
           </Box>
 
           <ToolRules
