@@ -559,7 +559,7 @@ const SPACES_SHELL_ROUTES = [
   // Search, right after Spaces in the Spaces sidebar: the Spaces shell's, so
   // the Spaces button comes back to it.
   '/search',
-  '/items',
+  '/artifacts',
   // The Library, public and private.
   '/library',
   '/shared',

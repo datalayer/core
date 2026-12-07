@@ -275,7 +275,7 @@ describe('where each shell was left', () => {
       // Search, after Spaces in the Spaces sidebar.
       '/search',
       '/search?q=notebook',
-      '/items',
+      '/artifacts',
       '/library',
       '/library/private',
       '/shared',
@@ -309,7 +309,7 @@ describe('where each shell was left', () => {
       '/notebooks',
     );
     // Sessions does not return to a page of the Spaces shell.
-    navigationStore.setState({ lastRouteByView: { home: '/items' } });
+    navigationStore.setState({ lastRouteByView: { home: '/artifacts' } });
     expect(navigationStore.getState().routeForView('home')).toBe('/sessions');
   });
 
@@ -341,7 +341,7 @@ describe('where each shell was left', () => {
 
   it('never sends a shell to a page that is not its own', () => {
     navigationStore.setState({
-      lastRouteByView: { agentify: '/items', home: '/agentify/tutor' },
+      lastRouteByView: { agentify: '/artifacts', home: '/agentify/tutor' },
     });
     const { routeForView } = navigationStore.getState();
     expect(routeForView('agentify')).toBe('/agentify');
@@ -440,7 +440,7 @@ describe('what the last visit left', () => {
         lastRouteByView: {
           home: '/',
           agentify: '/agentify/tutor',
-          admin: '/items',
+          admin: '/artifacts',
           elsewhere: '/settings',
         },
         tabsByView: { library: 'featured' },
