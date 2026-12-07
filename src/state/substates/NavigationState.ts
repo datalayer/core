@@ -291,6 +291,7 @@ export const AGENT_SHELL_PAGES: readonly string[] = [
   'evalsets',
   'runs',
   'reports',
+  'policies',
   'rules',
   'deployments',
   'plays',
