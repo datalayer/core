@@ -228,7 +228,9 @@ export const PolicyPreviewPicker = ({
     >
       <Text sx={{ fontSize: 1, color: 'fg.muted' }}>Preview as</Text>
       <Box minWidth="18rem">
+        {/* The whole box's width: no gap at the right of the tabs' line. */}
         <Select
+          block
           value={value}
           onChange={event => onChange(event.target.value)}
           aria-label="Preview the policy as"
