@@ -56,6 +56,8 @@ const BOTTOM_PANE_VIEWS = ['timeline', 'tree'] as const;
 type BottomPane = (typeof BOTTOM_PANE_VIEWS)[number];
 
 const HISTOGRAM_BUCKETS = 60;
+/** The least time between two refetches of a list a live message asks for. */
+export const LIVE_REFETCH_MIN_GAP_MS = 5_000;
 
 /** Extract timestamp from any signal record. */
 function signalTs(
@@ -145,6 +147,7 @@ export const OtelLive: React.FC<OtelLiveProps> = ({
     traces,
     loading: tracesLoading,
     refetch: refetchTraces,
+    refetchSoon: refetchTracesSoon,
   } = useOtelTraces({
     baseUrl,
     token,
@@ -157,6 +160,7 @@ export const OtelLive: React.FC<OtelLiveProps> = ({
     logs,
     loading: logsLoading,
     refetch: refetchLogs,
+    refetchSoon: refetchLogsSoon,
   } = useOtelLogs({
     baseUrl,
     token,
@@ -169,6 +173,7 @@ export const OtelLive: React.FC<OtelLiveProps> = ({
     metrics,
     loading: metricsLoading,
     refetch: refetchMetrics,
+    refetchSoon: refetchMetricsSoon,
   } = useOtelMetrics({
     baseUrl,
     token,
@@ -204,15 +209,17 @@ export const OtelLive: React.FC<OtelLiveProps> = ({
   }, [services, traces, logs, metrics, signal]);
 
   // ── WebSocket live updates ──
-  // When a WS message arrives for a signal, refetch the corresponding hook
-  // so the data stays fresh without polling.
+  // A WS message for a signal refetches its list, throttled and coalesced:
+  // never while that list's request is in flight (once more after it), and
+  // at most every LIVE_REFETCH_MIN_GAP_MS. Messages arrive every second or
+  // so; one request each filled the OTEL service's scan queue.
   const wsCallbacks = useMemo<OtelWsCallbacks>(
     () => ({
-      onTraces: () => void refetchTraces(),
-      onLogs: () => void refetchLogs(),
-      onMetrics: () => void refetchMetrics(),
+      onTraces: () => refetchTracesSoon(LIVE_REFETCH_MIN_GAP_MS),
+      onLogs: () => refetchLogsSoon(LIVE_REFETCH_MIN_GAP_MS),
+      onMetrics: () => refetchMetricsSoon(LIVE_REFETCH_MIN_GAP_MS),
     }),
-    [refetchTraces, refetchLogs, refetchMetrics],
+    [refetchTracesSoon, refetchLogsSoon, refetchMetricsSoon],
   );
 
   const { connected: wsConnected } = useOtelWebSocket({

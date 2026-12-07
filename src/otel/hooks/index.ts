@@ -13,6 +13,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { OtelSpan, OtelLog, OtelMetric, OtelQueryRow } from '../types';
 import { getOtelConsumeUrl } from '../../state/substates/CoreState';
 import { buildOtelWebSocketUrl, resolveOtelAuth } from '../auth';
+import { createCoalescedRefetch, type CoalescedRefetch } from './coalesce';
+
+export { createCoalescedRefetch, type CoalescedRefetch } from './coalesce';
 
 // ── Global 401 handler ──────────────────────────────────────────────
 
@@ -225,6 +228,46 @@ function normalizeMetric(raw: Record<string, unknown>): OtelMetric {
   };
 }
 
+// ── Coalesced refetches ─────────────────────────────────────────────
+
+/**
+ * A list's fetch behind one coalescer: `refetch` (now, or once more after the
+ * request in flight) and `refetchSoon(minGapMs)` (throttled, for live
+ * messages). The first fetch and `autoRefreshMs` go through it too.
+ */
+function useCoalescedList(
+  fetchList: () => Promise<void>,
+  autoRefreshMs: number | undefined,
+): { refetch: () => Promise<void>; refetchSoon: (minGapMs: number) => void } {
+  const fetchRef = useRef(fetchList);
+  fetchRef.current = fetchList;
+  const coalescerRef = useRef<CoalescedRefetch | null>(null);
+  if (!coalescerRef.current) {
+    coalescerRef.current = createCoalescedRefetch(() => fetchRef.current());
+  }
+  const coalescer = coalescerRef.current;
+
+  useEffect(() => {
+    // A changed filter is a new list: fetched now, or right after the one in flight.
+    void coalescer.now();
+    if (autoRefreshMs && autoRefreshMs > 0) {
+      const id = setInterval(() => void coalescer.now(), autoRefreshMs);
+      return () => {
+        clearInterval(id);
+        coalescer.cancel();
+      };
+    }
+    return () => coalescer.cancel();
+  }, [fetchList, autoRefreshMs, coalescer]);
+
+  const refetch = useCallback(() => coalescer.now(), [coalescer]);
+  const refetchSoon = useCallback(
+    (minGapMs: number) => coalescer.soon(minGapMs),
+    [coalescer],
+  );
+  return { refetch, refetchSoon };
+}
+
 // ── useOtelTraces ───────────────────────────────────────────────────
 
 /** Fetch a list of traces / spans from the OTEL service. */
@@ -233,6 +276,8 @@ export function useOtelTraces(options: {
   baseUrl?: string;
   serviceName?: string;
   limit?: number;
+  /** How many days back the list reads (the service's default: 1). */
+  days?: number;
   autoRefreshMs?: number;
 }) {
   const {
@@ -240,6 +285,7 @@ export function useOtelTraces(options: {
     baseUrl = getOtelConsumeUrl(),
     serviceName,
     limit = 50,
+    days,
     autoRefreshMs,
   } = options;
   const [traces, setTraces] = useState<OtelSpan[]>([]);
@@ -250,6 +296,7 @@ export function useOtelTraces(options: {
     try {
       const params = new URLSearchParams({ limit: String(limit) });
       if (serviceName) params.set('service_name', serviceName);
+      if (days) params.set('days', String(days));
       const data = await otelFetch(
         `${baseUrl}/api/otel/v1/traces/?${params}`,
         token,
@@ -262,17 +309,11 @@ export function useOtelTraces(options: {
     } finally {
       setLoading(false);
     }
-  }, [token, baseUrl, serviceName, limit]);
+  }, [token, baseUrl, serviceName, limit, days]);
 
-  useEffect(() => {
-    fetchTraces();
-    if (autoRefreshMs && autoRefreshMs > 0) {
-      const id = setInterval(fetchTraces, autoRefreshMs);
-      return () => clearInterval(id);
-    }
-  }, [fetchTraces, autoRefreshMs]);
+  const { refetch, refetchSoon } = useCoalescedList(fetchTraces, autoRefreshMs);
 
-  return { traces, loading, error, refetch: fetchTraces };
+  return { traces, loading, error, refetch, refetchSoon };
 }
 
 // ── useOtelTrace ────────────────────────────────────────────────────
@@ -317,6 +358,8 @@ export function useOtelLogs(options: {
   severity?: string;
   traceId?: string;
   limit?: number;
+  /** How many days back the list reads (the service's default: 1). */
+  days?: number;
   autoRefreshMs?: number;
 }) {
   const {
@@ -326,6 +369,7 @@ export function useOtelLogs(options: {
     severity,
     traceId,
     limit = 100,
+    days,
     autoRefreshMs,
   } = options;
   const [logs, setLogs] = useState<OtelLog[]>([]);
@@ -338,6 +382,7 @@ export function useOtelLogs(options: {
       if (serviceName) params.set('service_name', serviceName);
       if (severity) params.set('severity', severity);
       if (traceId) params.set('trace_id', traceId);
+      if (days) params.set('days', String(days));
       const data = await otelFetch(
         `${baseUrl}/api/otel/v1/logs/?${params}`,
         token,
@@ -350,17 +395,11 @@ export function useOtelLogs(options: {
     } finally {
       setLoading(false);
     }
-  }, [token, baseUrl, serviceName, severity, traceId, limit]);
+  }, [token, baseUrl, serviceName, severity, traceId, limit, days]);
 
-  useEffect(() => {
-    fetchLogs();
-    if (autoRefreshMs && autoRefreshMs > 0) {
-      const id = setInterval(fetchLogs, autoRefreshMs);
-      return () => clearInterval(id);
-    }
-  }, [fetchLogs, autoRefreshMs]);
+  const { refetch, refetchSoon } = useCoalescedList(fetchLogs, autoRefreshMs);
 
-  return { logs, loading, error, refetch: fetchLogs };
+  return { logs, loading, error, refetch, refetchSoon };
 }
 
 // ── useOtelMetrics ──────────────────────────────────────────────────
@@ -372,6 +411,8 @@ export function useOtelMetrics(options: {
   serviceName?: string;
   metricName?: string;
   limit?: number;
+  /** How many days back the list reads (the service's default: 1). */
+  days?: number;
   autoRefreshMs?: number;
 }) {
   const {
@@ -380,6 +421,7 @@ export function useOtelMetrics(options: {
     serviceName,
     metricName,
     limit = 50,
+    days,
     autoRefreshMs,
   } = options;
   const [metrics, setMetrics] = useState<OtelMetric[]>([]);
@@ -391,6 +433,7 @@ export function useOtelMetrics(options: {
       const params = new URLSearchParams({ limit: String(limit) });
       if (serviceName) params.set('service_name', serviceName);
       if (metricName) params.set('metric_name', metricName);
+      if (days) params.set('days', String(days));
       const data = await otelFetch(
         `${baseUrl}/api/otel/v1/metrics/?${params}`,
         token,
@@ -403,17 +446,14 @@ export function useOtelMetrics(options: {
     } finally {
       setLoading(false);
     }
-  }, [token, baseUrl, serviceName, metricName, limit]);
+  }, [token, baseUrl, serviceName, metricName, limit, days]);
 
-  useEffect(() => {
-    fetchMetrics();
-    if (autoRefreshMs && autoRefreshMs > 0) {
-      const id = setInterval(fetchMetrics, autoRefreshMs);
-      return () => clearInterval(id);
-    }
-  }, [fetchMetrics, autoRefreshMs]);
+  const { refetch, refetchSoon } = useCoalescedList(
+    fetchMetrics,
+    autoRefreshMs,
+  );
 
-  return { metrics, loading, error, refetch: fetchMetrics };
+  return { metrics, loading, error, refetch, refetchSoon };
 }
 
 // ── useOtelServices ─────────────────────────────────────────────────
