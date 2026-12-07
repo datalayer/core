@@ -17,30 +17,41 @@
  * with, per rule, the layer that decided it, which is what turns "why was
  * my agent refused" from a support question into a line on this page.
  *
- * Read-only, always: this table is the answer, not the form. The personal
- * rules a person may narrow for themselves, and the forms for the
- * organizations they own, are the two sections beneath it and arrive with
- * the policy layers in milestone 3 — until then the gateway answers the
- * platform defaults and the token's scopes, and every row says so.
+ * Read-only, always: this table is the answer, not the form. Beneath it,
+ * when the application says where they are, two cards lead to the forms
+ * the reader can write: their own policy and their organizations'. The
+ * tools are drawn by `ToolRules`: counts, a search, folded groups.
  *
  * @module views/mcp/Policies
  */
 
-import type { JSX } from 'react';
+import type { JSX, MouseEvent } from 'react';
 import { useMemo, useState } from 'react';
-import { Heading, Label, Link, Select, Text } from '@primer/react';
+import {
+  Button,
+  Heading,
+  Label,
+  Link,
+  RelativeTime,
+  Select,
+  Text,
+} from '@primer/react';
 import { PolicySkeleton } from './PolicySkeleton';
 import { Blankslate, Table } from '@primer/react/experimental';
 import { Box, Card } from '@datalayer/primer-addons';
-import { ShieldCheckIcon } from '@primer/octicons-react';
-import { McpErrorBlankslate } from '../../components/mcp';
+import {
+  OrganizationIcon,
+  PersonIcon,
+  ShieldCheckIcon,
+} from '@primer/octicons-react';
+import { McpErrorBlankslate, ScopeList } from '../../components/mcp';
+import { ToolRules } from './ToolRules';
 import { useConnectedAgents, useEffectivePolicy } from '../../hooks/useMcp';
 import { useNavigate } from '../../hooks';
 import type {
   McpEffectivePolicy,
   McpPolicyLayer,
   McpPolicyRule,
-  McpToolRule,
 } from '../../models/McpPolicy';
 import { type McpErrorStateFn, type McpRoutes } from './types';
 
@@ -52,6 +63,10 @@ export interface PoliciesProps {
   /** The organization whose name a row can carry, when the token has one. */
   organizationName?: string;
   showTitle?: boolean;
+  /** Where the reader narrows the rules for their own agents. */
+  personalHref?: string;
+  /** Where the reader sets the rules of the organizations they belong to. */
+  organizationsHref?: string;
 }
 
 /**
@@ -175,60 +190,13 @@ export const ruleValueLabel = (value: unknown): string => {
   return String(value);
 };
 
-/** The tools of one access kind, and what happens before they run. */
-const ToolGroup = ({
-  title,
-  description,
-  tools,
-  organizationName,
-}: {
-  title: string;
-  description: string;
-  tools: McpToolRule[];
-  organizationName?: string;
-}): JSX.Element => (
-  <Box display="grid" gap={2}>
-    <Box>
-      <Text sx={{ fontSize: 1, fontWeight: 'semibold', display: 'block' }}>
-        {title}
-      </Text>
-      <Text sx={{ fontSize: 0, color: 'fg.muted' }}>{description}</Text>
-    </Box>
-    {tools.length === 0 ? (
-      <Text sx={{ fontSize: 0, color: 'fg.subtle' }}>
-        No tool of this kind is available to your agents.
-      </Text>
-    ) : (
-      <Box display="flex" gap={1} flexWrap="wrap">
-        {tools.map(tool => (
-          <Label
-            key={tool.tool}
-            size="small"
-            variant={
-              !tool.allowed
-                ? 'danger'
-                : tool.approval === 'explicit'
-                  ? 'attention'
-                  : 'secondary'
-            }
-            title={`${tool.scope} · ${tool.approval ?? 'no approval rule'} · ${layerLabel(
-              tool.decidedBy,
-              organizationName,
-            )}`}
-          >
-            {tool.tool}
-          </Label>
-        ))}
-      </Box>
-    )}
-  </Box>
-);
-
 export const Policies = ({
   errorState,
   routes,
   organizationName,
   showTitle = true,
+  personalHref,
+  organizationsHref,
 }: PoliciesProps): JSX.Element => {
   const navigate = useNavigate();
   // Whose policy is being read. Empty is the reader's own.
@@ -267,11 +235,6 @@ export const Policies = ({
   }, [policy.data]);
 
   const tools = policy.data?.tools ?? [];
-  const readOnlyTools = tools.filter(tool => tool.access === 'read');
-  const writeTools = tools.filter(tool => tool.access === 'write');
-  const executeTools = tools.filter(
-    tool => tool.access === 'execute' || !tool.access,
-  );
 
   if (policy.isError) {
     return (
@@ -354,25 +317,23 @@ export const Policies = ({
         </Blankslate>
       ) : (
         <>
-          <Box display="grid" gap={2}>
-            <Heading as="h3" sx={{ fontSize: 2 }}>
-              What applies to your agents
-            </Heading>
-            <Text sx={{ fontSize: 0, color: 'fg.muted' }}>
-              Scope of this reading: {policy.data?.scope ?? 'personal'}
-              {policy.data?.evaluatedAt
-                ? ` · evaluated ${policy.data.evaluatedAt}`
-                : ''}
-            </Text>
-          </Box>
-
           <Table.Container>
-            <Table.Title as="h4" id="effective-policy">
-              Effective policy
+            <Table.Title as="h3" id="effective-policy">
+              What applies to your agents
             </Table.Title>
             <Table.Subtitle as="p" id="effective-policy-subtitle">
-              Each layer only narrows the one above it, so the strictest rule is
-              what applies.
+              Each layer only narrows the one above it, so the strictest rule
+              applies. Read for the{' '}
+              {policy.data?.scope === 'organization'
+                ? 'organization'
+                : 'personal'}{' '}
+              scope
+              {policy.data?.evaluatedAt ? (
+                <>
+                  , <RelativeTime datetime={policy.data.evaluatedAt} />
+                </>
+              ) : null}
+              .
             </Table.Subtitle>
             <Box
               as="table"
@@ -467,53 +428,84 @@ export const Policies = ({
             </Box>
           </Table.Container>
 
-          <Box display="grid" gap={3}>
-            <ToolGroup
-              title="Read-only tools"
-              description="Tools that only look: listing, reading a cell, reading a source."
-              tools={readOnlyTools}
-              organizationName={organizationName}
-            />
-            <ToolGroup
-              title="Tools that change things"
-              description="Tools that write to a notebook, a document or a source."
-              tools={writeTools}
-              organizationName={organizationName}
-            />
-            <ToolGroup
-              title="Tools that launch or spend"
-              description="Tools that execute code, launch a sandbox or reserve compute."
-              tools={executeTools}
-              organizationName={organizationName}
-            />
+          <Box display="grid" gap={1}>
+            <Text sx={{ fontSize: 0, color: 'fg.muted' }}>
+              The ceiling over every rule: the {policy.data?.scopes.length ?? 0}{' '}
+              scopes your token carries.
+            </Text>
+            <ScopeList scopes={policy.data?.scopes ?? []} max={8} />
           </Box>
 
-          <Text sx={{ fontSize: 0, color: 'fg.muted' }}>
-            Your token carries {policy.data?.scopes.length ?? 0} scopes, which
-            is the ceiling over every rule above:{' '}
-            {(policy.data?.scopes ?? []).join(', ') || 'none'}.
-          </Text>
+          <ToolRules
+            tools={tools}
+            layerLabel={layer => layerLabel(layer, organizationName)}
+          />
         </>
       )}
 
-      {/* What this page becomes, said plainly rather than left as a gap. */}
-      <Card border shadow="none" variant="subtle" p={3} display="grid" gap={1}>
-        <Text sx={{ fontSize: 1, fontWeight: 'semibold' }}>Your own rules</Text>
-        <Text sx={{ fontSize: 0, color: 'fg.muted' }}>
-          Narrowing the defaults for your own agents — approval by tool, a daily
-          credits cap, a denylist, the environments they may use — is edited
-          here once the policy layers ship. When your agents act inside an
-          organization, that organization's policy applies instead of yours.
-        </Text>
-        <Text sx={{ fontSize: 1, fontWeight: 'semibold', mt: 2 }}>
-          Organizations you own
-        </Text>
-        <Text sx={{ fontSize: 0, color: 'fg.muted' }}>
-          The policy form for each organization you own, with its history and a
-          preview of what one agent would get, is the same form the
-          organization's MCP tab carries. It joins this page with the layers.
-        </Text>
-      </Card>
+      {/* Where to change what this page reads: the two layers the reader
+          can write, each a card with its one action. */}
+      {(personalHref || organizationsHref) && (
+        <Box
+          display="grid"
+          gridTemplateColumns={['1fr', '1fr 1fr']}
+          gap={3}
+          data-policies-actions=""
+        >
+          {personalHref && (
+            <Card border shadow="none" p={3} display="grid" gap={2}>
+              <Box display="flex" alignItems="center" gap={2}>
+                <PersonIcon />
+                <Text sx={{ fontSize: 1, fontWeight: 'semibold' }}>
+                  Your policy
+                </Text>
+              </Box>
+              <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
+                Narrow what your own agents may do: which tools ask you first, a
+                daily credits cap, a denylist, the environments they use.
+              </Text>
+              <Box>
+                <Button
+                  as="a"
+                  href={personalHref}
+                  onClick={(event: MouseEvent) => {
+                    event.preventDefault();
+                    navigate(personalHref);
+                  }}
+                >
+                  Edit your policy
+                </Button>
+              </Box>
+            </Card>
+          )}
+          {organizationsHref && (
+            <Card border shadow="none" p={3} display="grid" gap={2}>
+              <Box display="flex" alignItems="center" gap={2}>
+                <OrganizationIcon />
+                <Text sx={{ fontSize: 1, fontWeight: 'semibold' }}>
+                  Your organizations
+                </Text>
+              </Box>
+              <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
+                The rules members&rsquo; agents follow inside your
+                organizations. There, they apply instead of yours.
+              </Text>
+              <Box>
+                <Button
+                  as="a"
+                  href={organizationsHref}
+                  onClick={(event: MouseEvent) => {
+                    event.preventDefault();
+                    navigate(organizationsHref);
+                  }}
+                >
+                  Open organization policies
+                </Button>
+              </Box>
+            </Card>
+          )}
+        </Box>
+      )}
     </Box>
   );
 };

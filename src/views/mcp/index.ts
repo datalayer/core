@@ -39,6 +39,7 @@ export * from './ServiceAgents';
 export * from './AuditLog';
 export * from './McpObservability';
 export * from './Policies';
+export * from './ToolRules';
 export * from './PolicySkeleton';
 export * from './OrganizationUsage';
 export * from './EnterpriseConsole';
