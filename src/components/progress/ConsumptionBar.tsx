@@ -113,13 +113,20 @@ export function ConsumptionBar(props: IConsumptionBarProps): JSX.Element {
       setProgress(getConsumptionProgress(startedAt, expiredAt));
     }
   }, refreshInterval);
+  // The amount is known once the start and the rate are: then a bar with no
+  // end stands still in a quiet colour; it moves, grey, only while the amount
+  // is being read or is unknown (the user, 8 December 2026).
+  const known =
+    Number.isFinite(startedAt) && startedAt > 0 && Number.isFinite(burningRate);
   const bg = expiredAt
     ? progress! > CRITICAL_LEVEL
       ? 'danger.emphasis'
       : progress! > WARNING_LEVEL
         ? 'severe.emphasis'
         : 'success.emphasis'
-    : 'neutral.emphasis';
+    : known
+      ? 'neutral.muted'
+      : 'neutral.emphasis';
   const burntCredits = duration * burningRate;
   const secondsRemaining = (1 - progress / 100) * duration;
   // A start not known yet (a runtime still read) is not a date: never formatted.
@@ -161,7 +168,7 @@ export function ConsumptionBar(props: IConsumptionBarProps): JSX.Element {
           <Box width="70px">
             <ProgressBar
               style={style}
-              animated={expiredAt ? false : true}
+              animated={!expiredAt && !known}
               bg={bg}
               progress={progress}
             />
