@@ -68,16 +68,32 @@ export interface FetchTokenUsageOptions {
   accountUid?: string;
 }
 
+/** One model's tokens in a service, and their list price (`null` when the catalogue names no price). */
+export interface OtelTokenUsageModel {
+  model: string;
+  prompt: number;
+  completion: number;
+  total: number;
+  cost_usd: number | null;
+}
+
 /** What `GET /api/otel/v1/metrics/tokens` answers. */
 export interface OtelTokenUsage {
   total: number;
   prompt: number;
   completion: number;
+  /** The tokens' list price in dollars, those of priced models only. */
+  cost_usd: number;
+  /** Tokens of models with no price (or no model named): not in `cost_usd`. */
+  unpriced_tokens: number;
   by_service: Array<{
     service_name: string;
     total: number;
     prompt: number;
     completion: number;
+    cost_usd: number;
+    unpriced_tokens: number;
+    models: OtelTokenUsageModel[];
   }>;
   window?: { start: number; end: number; hours: number };
   /**
