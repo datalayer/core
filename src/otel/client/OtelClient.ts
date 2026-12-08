@@ -361,6 +361,8 @@ export class OtelClient {
       total: Number(resp.total ?? 0),
       prompt: Number(resp.prompt ?? 0),
       completion: Number(resp.completion ?? 0),
+      cost_usd: Number(resp.cost_usd ?? 0),
+      unpriced_tokens: Number(resp.unpriced_tokens ?? 0),
       by_service: Array.isArray(resp.by_service) ? resp.by_service : [],
       window: resp.window,
       last_received: resp.last_received,
