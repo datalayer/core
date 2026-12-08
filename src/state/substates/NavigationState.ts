@@ -286,6 +286,8 @@ export const AGENT_SHELL_PAGES: readonly string[] = [
   'models',
   'contents',
   'context',
+  // Agent Flows (`/agents/flows`, `/agents/flows/<flow>`): a DAG of agents, after Agent Teams.
+  'flows',
   'readiness',
   'conformance',
   'evalsets',
@@ -307,9 +309,14 @@ export const AGENT_SHELL_PAGES: readonly string[] = [
 /**
  * The Agent shell's pages outside `/agents`: Agent Teams (`/agent-teams`, a
  * team's page, a new team), listed in the Agent sidebar right after My Agents,
- * so the Sessions button never comes back to a team.
+ * and Schedules (`/schedules`, its runs), in Ship before Plays: what runs the
+ * notebooks and the Agent Flows on a calendar. The Sessions button never comes
+ * back to either.
  */
-export const AGENT_SHELL_OUTSIDE_ROUTES: readonly string[] = ['/agent-teams'];
+export const AGENT_SHELL_OUTSIDE_ROUTES: readonly string[] = [
+  '/agent-teams',
+  '/schedules',
+];
 
 /** The Home shell's categories, each with its agents beneath: `/agents/personal/shopper`. */
 export const AGENTS_SHELL_CATEGORIES = [
@@ -335,7 +342,6 @@ export const AGENTS_RESERVED_SLUGS: readonly string[] = [
   'approvals',
   'durables',
   'events',
-  'flows',
   'guardrails',
   'launching',
   'memories',

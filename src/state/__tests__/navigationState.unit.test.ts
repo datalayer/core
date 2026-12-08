@@ -249,6 +249,12 @@ describe('where each shell was left', () => {
       '/agent-teams',
       '/agent-teams/new',
       '/agent-teams/mocks%2Fsync-crm-contacts',
+      // Agent Flows, and Schedules outside `/agents`: in Ship, before Plays.
+      '/agents/flows',
+      '/agents/flows/01FLOW',
+      '/schedules',
+      '/schedules/runs',
+      '/schedules/01S/runs/01R',
     ]) {
       expect([route, viewForRoute(route)]).toEqual([route, 'apps']);
       expect(isAgentShellPath(route.split('?')[0])).toBe(true);
