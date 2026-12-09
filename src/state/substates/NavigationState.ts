@@ -297,6 +297,8 @@ export const AGENT_SHELL_PAGES: readonly string[] = [
   'policies',
   'rules',
   'deployments',
+  // The Permissions page (`/agents/permissions`): tools, skills and guards by level.
+  'permissions',
   'plays',
   // Interactions, after Plays in Ship: the Agent shell's, so Sessions never returns to it.
   'interactions',
