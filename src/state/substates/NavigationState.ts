@@ -278,7 +278,8 @@ export const AGENT_SHELL_PAGES: readonly string[] = [
   // My Agents (`/agents/my`) and New Agent (`/agents/new`).
   'my',
   'new',
-  'examples',
+  // Catalogs (`/agents/catalogs`): the agents to start from (was `/agents/examples`).
+  'catalogs',
   'shared',
   'ui-components',
   'connections',
