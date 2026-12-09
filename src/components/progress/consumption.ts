@@ -43,3 +43,34 @@ export function getConsumptionProgress(
   const progress = ((nowSeconds - startedAt) / duration) * 100;
   return Math.min(Math.max(0, progress), 100);
 }
+
+/**
+ * What the bar's tooltip says: the runtime's state first (always on, its
+ * phase), then its time and credits. A paused runtime consumes nothing; one
+ * with no end says what it consumed so far, never a time left.
+ */
+export function consumptionTitle(facts: {
+  phase?: string;
+  alwaysOn?: boolean;
+  paused: boolean;
+  ends: boolean;
+  known: boolean;
+  left: string;
+  spent: number;
+  total: number;
+}): string {
+  const state = [
+    facts.alwaysOn ? 'Always on' : '',
+    facts.phase
+      ? facts.phase.charAt(0).toUpperCase() + facts.phase.slice(1)
+      : '',
+  ].filter(Boolean);
+  const usage = facts.paused
+    ? 'no credits consumed while paused'
+    : facts.ends
+      ? `${facts.left} left, ${facts.spent.toFixed(2)} / ${facts.total.toFixed(2)} credits`
+      : facts.known
+        ? `never expires, ${facts.total.toFixed(2)} credits consumed so far`
+        : 'reading its credits';
+  return [...state, usage].join(' · ');
+}

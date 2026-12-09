@@ -8,7 +8,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { useInterval } from 'usehooks-ts';
 import { ProgressBar, Tooltip, Button } from '@primer/react';
 import { Box } from '@datalayer/primer-addons';
-import { getConsumptionDuration, getConsumptionProgress } from './consumption';
+import {
+  consumptionTitle,
+  getConsumptionDuration,
+  getConsumptionProgress,
+} from './consumption';
 
 const CRITICAL_LEVEL = 90;
 
@@ -48,6 +52,16 @@ export interface IConsumptionBarProps {
    */
   expiredAt?: number;
   /**
+   * Where the runtime is in its life, as the runtimes service says it
+   * (`running`, `paused`…): said in the tooltip. A paused one consumes
+   * nothing: its bar stands still, in the theme's muted accent.
+   */
+  phase?: string;
+  /**
+   * Whether the runtime is always on: said in the tooltip.
+   */
+  alwaysOn?: boolean;
+  /**
    * Progress bar refresh interval in milliseconds
    */
   refreshInterval?: number;
@@ -85,6 +99,8 @@ export function ConsumptionBar(props: IConsumptionBarProps): JSX.Element {
     expiredAt,
     startedAt,
     burningRate,
+    phase,
+    alwaysOn,
     onClick,
     onUpdate,
     refreshInterval = 2000,
@@ -113,32 +129,36 @@ export function ConsumptionBar(props: IConsumptionBarProps): JSX.Element {
       setProgress(getConsumptionProgress(startedAt, expiredAt));
     }
   }, refreshInterval);
-  // The amount is known once the start and the rate are: then a bar with no
-  // end stands still in a quiet colour; it moves, grey, only while the amount
-  // is being read or is unknown (the user, 8 December 2026).
+  // A bar with an end fills as its time passes. Without one it stands still
+  // in the theme's accent, running, and in the muted accent, paused; it moves,
+  // grey, only while a running one's amount is not known yet.
+  const paused = phase === 'paused' || phase === 'pausing';
   const known =
     Number.isFinite(startedAt) && startedAt > 0 && Number.isFinite(burningRate);
-  const bg = expiredAt
-    ? progress! > CRITICAL_LEVEL
-      ? 'danger.emphasis'
-      : progress! > WARNING_LEVEL
-        ? 'severe.emphasis'
-        : 'success.emphasis'
-    : known
-      ? 'neutral.muted'
-      : 'neutral.emphasis';
+  const still = paused || known;
+  const bg = paused
+    ? 'accent.muted'
+    : expiredAt
+      ? progress! > CRITICAL_LEVEL
+        ? 'danger.emphasis'
+        : progress! > WARNING_LEVEL
+          ? 'severe.emphasis'
+          : 'success.emphasis'
+      : known
+        ? 'accent.emphasis'
+        : 'neutral.emphasis';
   const burntCredits = duration * burningRate;
   const secondsRemaining = (1 - progress / 100) * duration;
-  // A start not known yet (a runtime still read) is not a date: never formatted.
-  const started =
-    Number.isFinite(startedAt) && startedAt > 0
-      ? new Date(startedAt * 1000).toISOString()
-      : '';
-  const title = duration
-    ? `${formatTimeRemaining(secondsRemaining)} left - ${((progress / 100) * burntCredits).toFixed(2)} / ${burntCredits.toFixed(2)} credits`
-    : started
-      ? `Started at ${started} - ${burntCredits.toFixed(2)} credits consumed`
-      : `${burntCredits.toFixed(2)} credits consumed`;
+  const title = consumptionTitle({
+    phase,
+    alwaysOn,
+    paused,
+    ends: Boolean(expiredAt),
+    known,
+    left: formatTimeRemaining(secondsRemaining),
+    spent: (progress / 100) * burntCredits,
+    total: burntCredits,
+  });
   return (
     <>
       <Tooltip text={title}>
@@ -168,7 +188,7 @@ export function ConsumptionBar(props: IConsumptionBarProps): JSX.Element {
           <Box width="70px">
             <ProgressBar
               style={style}
-              animated={!expiredAt && !known}
+              animated={!expiredAt && !still}
               bg={bg}
               progress={progress}
             />
