@@ -60,19 +60,21 @@ describe('where each shell was left', () => {
     expect(viewForRoute('/studios')).toBe('home');
     expect(viewForRoute('/settings/profile')).toBe('studio');
     expect(viewForRoute('/settingsx')).toBe('home');
-    // A space's decks and teaching pages are drawn beside the Agentify
-    // sidebar, so they are Agentify's — never remembered for the Platform.
+    // The work a space holds is drawn beside the Spaces sidebar: notebooks,
+    // documents, cells, spreadsheets and decks alike.
     expect(viewForRoute('/eric/main/decks/01M5KFQ1JTCNM0X0DCHKBP6W2A')).toBe(
-      'agentify',
+      'spaces',
     );
-    expect(viewForRoute('/eric/main/decks')).toBe('agentify');
-    // Cells' spreadsheets, as Decker's decks.
-    expect(viewForRoute('/eric/main/spreadsheets/s1')).toBe('agentify');
-    expect(viewForRoute('/eric/main/spreadsheets')).toBe('agentify');
+    expect(viewForRoute('/eric/main/decks')).toBe('spaces');
+    expect(viewForRoute('/eric/main/spreadsheets/s1')).toBe('spaces');
+    expect(viewForRoute('/eric/main/spreadsheets')).toBe('spaces');
+    expect(viewForRoute('/eric/main/documents/d1')).toBe('spaces');
+    expect(viewForRoute('/eric/main/cells/c1')).toBe('spaces');
+    // A space's teaching pages stay beside the Agentify sidebar.
     expect(viewForRoute('/eric/main/course/c1/lessons/l1')).toBe('agentify');
     expect(viewForRoute('/eric/main/exercises/e1/take')).toBe('agentify');
     expect(viewForRoute('/eric/courses')).toBe('agentify');
-    expect(viewForRoute('/eric/main/notebooks/n1')).toBe('home');
+    expect(viewForRoute('/eric/main/notebooks/n1')).toBe('spaces');
     expect(viewForRoute('/eric/main')).toBe('home');
     expect(viewForRoute('/eric/main/deckster')).toBe('home');
     expect(viewForRoute('/docs/agentify/decks')).toBe('home');

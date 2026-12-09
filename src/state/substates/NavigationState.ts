@@ -556,7 +556,12 @@ export function viewForRoute(
   ) {
     return 'admin';
   }
-  // A space's decks and teaching pages are drawn beside the Agentify sidebar.
+  // The work a space holds, opened at its own address: beside the Spaces
+  // sidebar, as the tables that list it.
+  if (SPACES_SPACE_PAGE.test(path)) {
+    return 'spaces';
+  }
+  // A space's teaching pages are drawn beside the Agentify sidebar.
   if (AGENTIFY_SPACE_PAGE.test(path) || AGENTIFY_ACCOUNT_PAGE.test(path)) {
     return 'agentify';
   }
@@ -589,13 +594,19 @@ const SPACES_SHELL_ROUTES = [
 const SPACES_SHELL_EXACT_ROUTES = ['/decks'];
 
 /**
- * `/<account>/<space>/<kind>[/…]` for the kinds a space shows beside the
- * Agentify sidebar — decks, spreadsheets (Cells), courses and what a course
- * is made of. The
+ * `/<account>/<space>/<kind>[/…]` for the work a space holds: notebooks,
+ * documents, cells, spreadsheets and decks, beside the Spaces sidebar. The
  * documentation (`/docs/…`) is never an account.
  */
+const SPACES_SPACE_PAGE =
+  /^\/(?!docs\/)[^/]+\/[^/]+\/(?:notebooks|documents|cells|spreadsheets|decks)(?:\/|$)/;
+
+/**
+ * `/<account>/<space>/<kind>[/…]` for the kinds a space shows beside the
+ * Agentify sidebar: courses and what a course is made of.
+ */
 const AGENTIFY_SPACE_PAGE =
-  /^\/(?!docs\/)[^/]+\/[^/]+\/(?:decks|spreadsheets|courses|course|lessons|exercises|assignments)(?:\/|$)/;
+  /^\/(?!docs\/)[^/]+\/[^/]+\/(?:courses|course|lessons|exercises|assignments)(?:\/|$)/;
 
 /** `/<account>/courses`: an account's courses, beside the Agentify sidebar. */
 const AGENTIFY_ACCOUNT_PAGE = /^\/(?!docs\/)[^/]+\/courses$/;
