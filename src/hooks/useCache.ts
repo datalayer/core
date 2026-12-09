@@ -7530,21 +7530,30 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
   /**
    * Confirm password change with the token the reset email carried. The
    * handle and token travel in the body, never in the URL: paths are written
-   * to access logs.
+   * to access logs. `password` and `passwordConfirm`: only for a link that
+   * asks to choose the password (`choose=1`), which a reset IAM started at
+   * sign-in mails.
    */
   const useConfirmPasswordWithToken = () => {
     return useMutation({
       mutationFn: async ({
         userHandle,
         token,
+        password,
+        passwordConfirm,
       }: {
         userHandle: string;
         token: string;
+        password?: string;
+        passwordConfirm?: string;
       }) => {
         return requestDatalayer({
           url: `${configuration.iamUrl}/api/iam/v1/password-reset/confirm`,
           method: 'POST',
-          body: { handle: userHandle, token },
+          body:
+            password === undefined
+              ? { handle: userHandle, token }
+              : { handle: userHandle, token, password, passwordConfirm },
         });
       },
     });
