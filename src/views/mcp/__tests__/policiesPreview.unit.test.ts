@@ -21,7 +21,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { policyFiltersOf } from '../Policies';
+import { policyFiltersOf, policyTitlesOf } from '../Policies';
 
 describe('previewing the policy as an agent', () => {
   it('asks about nobody in particular when nobody is chosen', () => {
@@ -42,5 +42,33 @@ describe('previewing the policy as an agent', () => {
     // id is the empty string, which matches nothing — a table that renders
     // empty and looks like a policy that grants nothing.
     expect(policyFiltersOf('   ')).toEqual({ agent: undefined });
+  });
+});
+
+describe('the titles name whom the policy is read for', () => {
+  const agents = [
+    { clientId: 'https://claude.ai/client.json', clientName: 'Claude' },
+    { clientId: 'cli-1' },
+  ];
+
+  it('speaks of your agents when nobody is chosen', () => {
+    expect(policyTitlesOf('', agents)).toEqual({
+      applies: 'What applies to your agents',
+      tools: 'Tools your agents can call',
+    });
+  });
+
+  it('names the chosen agent in both titles', () => {
+    expect(policyTitlesOf('https://claude.ai/client.json', agents)).toEqual({
+      applies: 'What applies to Claude',
+      tools: 'Tools Claude can call',
+    });
+  });
+
+  it('falls back on the client id for an agent without a name', () => {
+    expect(policyTitlesOf('cli-1', agents).tools).toBe('Tools cli-1 can call');
+    expect(policyTitlesOf('unknown', []).applies).toBe(
+      'What applies to unknown',
+    );
   });
 });

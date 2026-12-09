@@ -323,12 +323,15 @@ const KindGroup = ({
 };
 
 export interface ToolRulesProps {
+  /** The block's title: it names whom the tools are read for. */
+  title?: string;
   tools: McpToolRule[];
   /** How a layer is named, in the page's words. */
   layerLabel: (layer: McpPolicyLayer) => string;
 }
 
 export const ToolRules = ({
+  title = 'Tools your agents can call',
   tools,
   layerLabel,
 }: ToolRulesProps): JSX.Element => {
@@ -354,7 +357,7 @@ export const ToolRules = ({
     <Box display="grid" gap={3} data-tool-rules="">
       <Box>
         <Text as="h3" sx={{ fontSize: 2, fontWeight: 'semibold', m: 0 }}>
-          Tools your agents can call
+          {title}
         </Text>
         <Text as="p" sx={{ fontSize: 1, color: 'fg.muted', m: 0 }}>
           {tools.length} tools: {asks === 0 ? 'none asks' : `${asks} ask`} you

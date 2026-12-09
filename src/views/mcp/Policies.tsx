@@ -201,6 +201,30 @@ export const ruleValueLabel = (value: unknown): string => {
   return String(value);
 };
 
+/**
+ * The titles of the two blocks, naming whom the policy is read for: the
+ * reader's agents by default, the chosen agent once *Preview as* names one,
+ * so the table never answers for somebody the title does not name.
+ */
+export const policyTitlesOf = (
+  previewAs: PolicyPreviewAgent,
+  agents: { clientId: string; clientName?: string | null }[] = [],
+): { applies: string; tools: string } => {
+  const chosen = previewAs.trim();
+  if (!chosen) {
+    return {
+      applies: 'What applies to your agents',
+      tools: 'Tools your agents can call',
+    };
+  }
+  const name =
+    agents.find(agent => agent.clientId === chosen)?.clientName || chosen;
+  return {
+    applies: `What applies to ${name}`,
+    tools: `Tools ${name} can call`,
+  };
+};
+
 export interface PolicyPreviewPickerProps {
   value: PolicyPreviewAgent;
   onChange: (next: PolicyPreviewAgent) => void;
@@ -269,6 +293,8 @@ export const Policies = ({
   const held = heldPreviewAs !== undefined;
   const previewAs = held ? heldPreviewAs : ownPreviewAs;
   const policy = useEffectivePolicy(policyFiltersOf(previewAs).agent);
+  const connectedAgents = useConnectedAgents();
+  const titles = policyTitlesOf(previewAs, connectedAgents.data ?? []);
 
   const rows = useMemo(() => {
     const effective: McpEffectivePolicy | undefined = policy.data;
@@ -372,7 +398,7 @@ export const Policies = ({
           >
             <Box>
               <Heading as="h3" id="effective-policy" sx={{ fontSize: 2, m: 0 }}>
-                What applies to your agents
+                {titles.applies}
               </Heading>
               <Text
                 as="p"
@@ -492,6 +518,7 @@ export const Policies = ({
           </Box>
 
           <ToolRules
+            title={titles.tools}
             tools={tools}
             layerLabel={layer => layerLabel(layer, organizationName)}
           />
