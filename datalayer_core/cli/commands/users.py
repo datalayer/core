@@ -311,8 +311,8 @@ def _credits(
         raise typer.Exit(1)
 
 
-@app.command(name="dump-user")
-def dump_user(
+@app.command(name="dump")
+def users_dump(
     uid: str = typer.Argument(..., help="User UID to query"),
     api_key: Optional[str] = typer.Option(
         None,
