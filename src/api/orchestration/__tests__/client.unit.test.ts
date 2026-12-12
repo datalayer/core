@@ -88,6 +88,36 @@ describe('the orchestration client', () => {
         }),
     ],
     [
+      'executions.from_session',
+      () =>
+        client.delegateExecutionFromSession(options, {
+          idempotencyKey: 'k',
+          team: 'coding-agents',
+          objective: { goal: 'g' },
+          sessions: { coder: 'sess-1' },
+        }),
+    ],
+    [
+      'executions.with_agentcore_seats',
+      () =>
+        client.delegateExecutionWithAgentCoreSeats(options, {
+          idempotencyKey: 'k',
+          team: 'coding-agents',
+          objective: { goal: 'g' },
+          seats: { coder: 'dep-1' },
+        }),
+    ],
+    [
+      'executions.swap_seat',
+      () =>
+        client.swapExecutionSeat(options, {
+          idempotencyKey: 'k',
+          executionId: 'e',
+          seat: 'coder',
+          agent: 'a',
+        }),
+    ],
+    [
       'executions.steer',
       () =>
         client.steerExecution(options, {

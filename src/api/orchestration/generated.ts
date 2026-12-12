@@ -241,7 +241,7 @@ export interface CancelAnswer {
 /** The artifacts registered against an execution, and its children's. */
 export interface CollectAnswer {
   artifacts: Array<Artifact>;
-  /** Every attempt of the execution and of the children collected with it, each execution's in order: what a tree draws each node's spend and elapsed time from (O2-10). */
+  /** Every attempt of the execution and of the children collected with it, each execution's in order: what a tree draws each node's spend and elapsed time from. */
   attempts?: Array<Attempt>;
   children?: Array<Execution>;
   execution: Execution;
@@ -546,6 +546,18 @@ export interface ExecutionsDelegate {
   trace?: Trace;
 }
 
+/** `executions.from-session`: a team's run opened from a team session — a clone's or an import's seat sessions — as a new root execution carrying `{seat: session uid}`, which each seat goes on from at its first task. Not a canonical command: the canonical records are unchanged, the uids ride on the root as its metadata. */
+export interface ExecutionsFromSession {
+  context?: ContextManifest;
+  idempotencyKey: string;
+  objective: Objective;
+  policy?: Policy;
+  /** Each seat's session uid, from the team session resumed. */
+  sessions: Record<string, string>;
+  /** The catalogued team the run is of. */
+  team: string;
+}
+
 /** Request a recoverable pause. */
 export interface ExecutionsPause {
   command?: 'executions.pause';
@@ -598,6 +610,16 @@ export interface ExecutionsSubscribe {
   events?: Array<LifecycleEvent>;
 }
 
+/** `executions.swap-seat`: a team run's seat bound to another agentspec between its tasks, the supervisor told. */
+export interface ExecutionsSwapSeat {
+  /** The agentspec the seat's session goes on with. */
+  agent: string;
+  /** The team run: its root execution. */
+  executionId: string;
+  idempotencyKey: string;
+  seat: string;
+}
+
 /** Release the worker or session, where that is permitted. */
 export interface ExecutionsTerminate {
   command?: 'executions.terminate';
@@ -609,6 +631,18 @@ export interface ExecutionsTerminate {
   executionId: string;
   releaseWorker?: boolean;
   reason?: string | null;
+}
+
+/** A team's run with some of its seats placed on AWS AgentCore: `{seat: deployment uid}`, each the caller's agent launched on AgentCore as a team seat. Not a canonical command: the uids ride on the root as its metadata, and the durable service binds those seats to their relay. */
+export interface ExecutionsWithAgentCoreSeats {
+  context?: ContextManifest;
+  idempotencyKey: string;
+  objective: Objective;
+  policy?: Policy;
+  /** Each placed seat's deployment uid, an agent on AWS AgentCore as a seat. */
+  seats: Record<string, string>;
+  /** The catalogued team the run is of. */
+  team: string;
 }
 
 /** How long the worker is expected to take, in milliseconds. */
@@ -735,7 +769,7 @@ export interface ReferenceResolution {
 /** What a resolver found when it looked one reference up (O0-09). */
 export type ReferenceStatus = 'resolved' | 'denied' | 'missing' | 'unavailable';
 
-/** An execution's live report (O1-15): the artifact naming its document. */
+/** An execution's live report: the artifact naming its document. */
 export interface ReportAnswer {
   artifact: Artifact;
   execution: Execution;
@@ -760,6 +794,26 @@ export interface RuntimeRequirements {
   environment?: string | null;
 }
 
+/** What `executions.swap-seat` did: the seat's session bound to another agentspec between its tasks — on its runtime (`how: runtime`) or in the record (`how: record`) — the sentence the new agent is told, and whether the supervisor was steered with it. */
+export interface SeatSwapAnswer {
+  atTurn?: number;
+  /** Whether the supervisor, not asked yet (it waits on its members), is told in its brief when it is. */
+  briefed?: boolean;
+  detail?: string | null;
+  executionId: string;
+  fromAgent: string;
+  /** `runtime` when a runtime held the session and swapped it in place; `record` when it was paused in the record. */
+  how: string;
+  /** The sentence the new agent is told, as the record's `swapped` entry keeps it. */
+  said: string;
+  seat: string;
+  sessionUid: string;
+  /** Whether the run's supervisor was told, through `executions.steer`. */
+  steered: boolean;
+  success?: boolean;
+  toAgent: string;
+}
+
 /** The W3C context that makes one tree one trace (O0-11). */
 export interface Trace {
   traceparent?: string | null;
@@ -772,7 +826,7 @@ export interface TreeAnswer {
   tree: TreeSummary;
 }
 
-/** A tree of executions at a glance, as the user channel carries it (O1-09). */
+/** A tree of executions at a glance, as the user channel carries it. */
 export interface TreeSummary {
   /** Executions by status. */
   counts: Record<string, number>;
@@ -1311,6 +1365,15 @@ export const ORCHESTRATION_FIELDS: Record<string, OrchestrationModelFields> = {
       trace: 'Trace',
     },
   },
+  ExecutionsFromSession: {
+    required: ['idempotencyKey', 'objective', 'sessions', 'team'],
+    optional: ['context', 'policy'],
+    refs: {
+      context: 'ContextManifest',
+      objective: 'Objective',
+      policy: 'Policy',
+    },
+  },
   ExecutionsPause: {
     required: ['executionId', 'idempotencyKey'],
     optional: ['command', 'issuedAt', 'reason', 'traceparent'],
@@ -1338,10 +1401,24 @@ export const ORCHESTRATION_FIELDS: Record<string, OrchestrationModelFields> = {
     ],
     refs: {},
   },
+  ExecutionsSwapSeat: {
+    required: ['agent', 'executionId', 'idempotencyKey', 'seat'],
+    optional: [],
+    refs: {},
+  },
   ExecutionsTerminate: {
     required: ['executionId', 'idempotencyKey'],
     optional: ['command', 'issuedAt', 'reason', 'releaseWorker', 'traceparent'],
     refs: {},
+  },
+  ExecutionsWithAgentCoreSeats: {
+    required: ['idempotencyKey', 'objective', 'seats', 'team'],
+    optional: ['context', 'policy'],
+    refs: {
+      context: 'ContextManifest',
+      objective: 'Objective',
+      policy: 'Policy',
+    },
   },
   LatencyHint: {
     required: [],
@@ -1437,6 +1514,20 @@ export const ORCHESTRATION_FIELDS: Record<string, OrchestrationModelFields> = {
     optional: ['cpu', 'environment', 'gpu', 'memoryMb', 'region'],
     refs: {},
   },
+  SeatSwapAnswer: {
+    required: [
+      'executionId',
+      'fromAgent',
+      'how',
+      'said',
+      'seat',
+      'sessionUid',
+      'steered',
+      'toAgent',
+    ],
+    optional: ['atTurn', 'briefed', 'detail', 'success'],
+    refs: {},
+  },
   Trace: { required: [], optional: ['traceparent', 'tracestate'], refs: {} },
   TreeAnswer: {
     required: ['tree'],
@@ -1514,6 +1605,11 @@ export const ORCHESTRATION_API: readonly OrchestrationOperation[] = [
     path: '/api/ai-agents/v1/orchestration/executions/delegate',
   },
   {
+    operation: 'executions.from_session',
+    method: 'POST',
+    path: '/api/ai-agents/v1/orchestration/executions/from-session',
+  },
+  {
     operation: 'executions.pause',
     method: 'POST',
     path: '/api/ai-agents/v1/orchestration/executions/pause',
@@ -1529,9 +1625,19 @@ export const ORCHESTRATION_API: readonly OrchestrationOperation[] = [
     path: '/api/ai-agents/v1/orchestration/executions/steer',
   },
   {
+    operation: 'executions.swap_seat',
+    method: 'POST',
+    path: '/api/ai-agents/v1/orchestration/executions/swap-seat',
+  },
+  {
     operation: 'executions.terminate',
     method: 'POST',
     path: '/api/ai-agents/v1/orchestration/executions/terminate',
+  },
+  {
+    operation: 'executions.with_agentcore_seats',
+    method: 'POST',
+    path: '/api/ai-agents/v1/orchestration/executions/with-agentcore-seats',
   },
   {
     operation: 'executions.get',
