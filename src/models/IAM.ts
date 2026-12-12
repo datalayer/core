@@ -203,8 +203,12 @@ export interface PrincipalSearchResponseData {
   total: number;
 }
 
-export interface PrincipalSearchResponse {
+/**
+ * What IAM answers a principals search with: its envelope and, beside it at
+ * the top level, what was found. IAM's `DataResponse` spreads its payload
+ * there: there is no `data` field.
+ */
+export interface PrincipalSearchResponse extends PrincipalSearchResponseData {
   success: boolean;
   message: string;
-  data: PrincipalSearchResponseData;
 }

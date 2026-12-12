@@ -38,7 +38,12 @@ describe('IAM Profile', () => {
   it('searches the people a caller may name', async () => {
     vi.mocked(requestDatalayerAPI).mockResolvedValue({
       success: true,
-      data: { users: [] },
+      message: 'Principals are found.',
+      users: [],
+      teams: [],
+      organizations: [],
+      principalTypes: ['user'],
+      total: 0,
     });
 
     await profile.searchPrincipals(
