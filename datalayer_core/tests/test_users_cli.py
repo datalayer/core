@@ -134,11 +134,11 @@ def test_create_asks_for_the_password_when_not_given(
     assert "01USER" in answer.stdout and "secret-word-1" not in answer.stdout
 
 
-def test_credits_add_reads_the_balance_and_sets_it_plus_the_amount(
+def test_credits_add_reads_the_balance_and_sends_the_amount(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """
-    --add reads the balance by handle, then sets balance plus amount.
+    add reads the balance by handle, then sends the amount: IAM adds what it is sent.
     """
     calls: list[tuple[str, str, Any]] = []
 
@@ -153,7 +153,7 @@ def test_credits_add_reads_the_balance_and_sets_it_plus_the_amount(
 
     def put(url: str, **kwargs: Any) -> _Response:
         """
-        The balance written.
+        The change sent.
         """
         calls.append(("PUT", url, kwargs["json"]))
         return _Response(200, {"success": True})
@@ -169,7 +169,7 @@ def test_credits_add_reads_the_balance_and_sets_it_plus_the_amount(
     assert calls == [
         ("GET", "https://iam.test/api/iam/v1/users/public/datalayer-demo", None),
         ("GET", credits_url, None),
-        ("PUT", credits_url, {"credits": pytest.approx(4189.14)}),
+        ("PUT", credits_url, {"credits": pytest.approx(500.0)}),
     ]
     assert "now 4,189.14" in answer.stdout
 
@@ -201,6 +201,8 @@ def test_credits_shows_the_balance_by_uid_without_writing(
     [
         ["add", "01M4BDHQWKVGT55RS5AQPC430T", "0"],
         ["add", "01M4BDHQWKVGT55RS5AQPC430T", "--", "-1"],
+        ["remove", "01M4BDHQWKVGT55RS5AQPC430T", "0"],
+        ["remove", "01M4BDHQWKVGT55RS5AQPC430T", "--", "-1"],
         ["set", "01M4BDHQWKVGT55RS5AQPC430T", "--", "-3"],
     ],
 )
@@ -208,7 +210,7 @@ def test_credits_refuses_unclear_amounts(
     monkeypatch: pytest.MonkeyPatch, args: list[str]
 ) -> None:
     """
-    A zero or negative amount to add, or a negative balance, is refused before any call.
+    A zero or negative amount to add or remove, or a negative balance, is refused before any call.
     """
     monkeypatch.setattr(users, "DatalayerClient", _Client)
     monkeypatch.setattr(
@@ -218,9 +220,82 @@ def test_credits_refuses_unclear_amounts(
     assert answer.exit_code == 1
 
 
-def test_credits_set_writes_the_balance(monkeypatch: pytest.MonkeyPatch) -> None:
+def _credits_written(
+    monkeypatch: pytest.MonkeyPatch, args: list[str], balance: float = 12.5
+) -> tuple[Any, list[Any]]:
     """
-    set reads the balance, then writes the one given.
+    The command run against an account of `balance` credits: its answer, and what it sent.
+    """
+    written: list[Any] = []
+    monkeypatch.setattr(users, "DatalayerClient", _Client)
+    monkeypatch.setattr(
+        users.requests,
+        "get",
+        lambda url, **kwargs: _Response(200, {"credits": {"credits": balance}}),
+    )
+
+    def put(url: str, **kwargs: Any) -> _Response:
+        written.append(kwargs["json"])
+        return _Response(200, {})
+
+    monkeypatch.setattr(users.requests, "put", put)
+    answer = CliRunner().invoke(
+        users.app, ["credits", *args[:1], "01M4BDHQWKVGT55RS5AQPC430T", *args[1:]]
+    )
+    return answer, written
+
+
+def test_credits_remove_sends_the_amount_as_a_negative_change(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    remove sends the amount below zero, and says the balance it leaves.
+    """
+    answer, written = _credits_written(monkeypatch, ["remove", "2.5"])
+    assert answer.exit_code == 0, answer.stdout
+    assert written == [{"credits": -2.5}]
+    assert "now 10.00" in " ".join(answer.stdout.split())
+
+
+def test_credits_remove_refuses_more_than_the_balance(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    An account is not left with less than zero: nothing is sent.
+    """
+    answer, written = _credits_written(monkeypatch, ["remove", "13"])
+    assert answer.exit_code == 1
+    assert written == []
+    assert "cannot be removed" in " ".join(answer.stdout.split())
+
+
+def test_credits_set_lower_sends_a_negative_change(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    set to less than the balance removes what separates them.
+    """
+    answer, written = _credits_written(monkeypatch, ["set", "2.5"])
+    assert answer.exit_code == 0, answer.stdout
+    assert written == [{"credits": -10.0}]
+
+
+def test_credits_set_to_the_balance_sends_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    set to the balance it has changes nothing.
+    """
+    answer, written = _credits_written(monkeypatch, ["set", "12.5"])
+    assert answer.exit_code == 0, answer.stdout
+    assert written == []
+
+
+def test_credits_set_sends_what_separates_the_balance_from_the_one_given(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    set reads the balance, then sends the change that reaches the one given.
     """
     written: list[Any] = []
     monkeypatch.setattr(users, "DatalayerClient", _Client)
@@ -239,7 +314,7 @@ def test_credits_set_writes_the_balance(monkeypatch: pytest.MonkeyPatch) -> None
         users.app, ["credits", "set", "01M4BDHQWKVGT55RS5AQPC430T", "1000"]
     )
     assert answer.exit_code == 0, answer.stdout
-    assert written == [{"credits": 1000.0}]
+    assert written == [{"credits": 987.5}]
     assert "now 1,000.00" in " ".join(answer.stdout.split())
 
 

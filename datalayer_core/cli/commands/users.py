@@ -215,10 +215,10 @@ def users_ls(
 
 
 # An account's credits, each its own verb
-# (`show`, `add`, `set`), so that no account's handle reads as one (3 November 2026).
+# (`show`, `add`, `remove`, `set`), so that no account's handle reads as one (3 November 2026).
 credits_app = typer.Typer(
     name="credits",
-    help="Show, add to or set an account's credits.",
+    help="Show, add to, remove from or set an account's credits.",
     no_args_is_help=True,
 )
 app.add_typer(credits_app, name="credits")
@@ -246,13 +246,28 @@ def credits_add(
 ) -> None:
     """
     Add credits to an account's balance.
-
-    The balance is read and set to the balance plus the amount.
     """
     if amount <= 0:
         console.print("[red]add takes a positive amount of credits.[/red]")
         raise typer.Exit(1)
     _credits(account, amount, None, api_key)
+
+
+@credits_app.command(name="remove")
+def credits_remove(
+    account: str = ACCOUNT_ARGUMENT,
+    amount: float = typer.Argument(..., help="Credits to remove from the balance."),
+    api_key: Optional[str] = API_KEY_OPTION,
+) -> None:
+    """
+    Remove credits from an account's balance.
+
+    No more than the balance: an account is not left with less than zero.
+    """
+    if amount <= 0:
+        console.print("[red]remove takes a positive amount of credits.[/red]")
+        raise typer.Exit(1)
+    _credits(account, -amount, None, api_key)
 
 
 @credits_app.command(name="set")
@@ -263,6 +278,9 @@ def credits_set(
 ) -> None:
     """
     Set an account's balance.
+
+    The balance is read, and what separates it from the balance to set is
+    added or removed.
     """
     if balance < 0:
         console.print("[red]set takes a balance of zero or more.[/red]")
@@ -277,7 +295,11 @@ def _credits(
     api_key: Optional[str],
 ) -> None:
     """
-    Read an account's balance and, with an amount, write it.
+    Read an account's balance and, with an amount, change it.
+
+    IAM's route adds the credits it is sent to the balance (fewer than zero
+    removes them): what is sent is the change, never the balance to reach.
+    `add` is that change (negative to remove), `set_to` the balance to reach.
 
     IAM refuses a caller who is not a platform administrator, in a sentence
     printed as it is.
@@ -295,9 +317,19 @@ def _credits(
         if add is None and set_to is None:
             console.print(f"{account} ({uid}) has {balance:,.2f} credits.")
             return
-        target = balance + add if add is not None else float(set_to)  # type: ignore[arg-type]
+        change = add if add is not None else float(set_to) - balance  # type: ignore[arg-type]
+        target = balance + change
+        if target < 0:
+            console.print(
+                f"[red]{account} ({uid}) has {balance:,.2f} credits: "
+                f"{-change:,.2f} cannot be removed.[/red]"
+            )
+            raise typer.Exit(1)
+        if change == 0:
+            console.print(f"{account} ({uid}) has {balance:,.2f} credits already.")
+            return
         written = requests.put(
-            url, headers=_iam_headers(client), json={"credits": target}, timeout=30
+            url, headers=_iam_headers(client), json={"credits": change}, timeout=30
         )
         if not written.ok:
             _say_refusal(written)
