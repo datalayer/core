@@ -4,7 +4,7 @@
 """User commands for Datalayer CLI."""
 
 import json
-from typing import Optional
+from typing import Any, Optional
 
 import requests
 import typer
@@ -230,12 +230,16 @@ API_KEY_OPTION = typer.Option(None, "--api-key", help="Datalayer API key.")
 @credits_app.command(name="show")
 def credits_show(
     account: str = ACCOUNT_ARGUMENT,
+    reservations: bool = typer.Option(
+        False, "--reservations", help="List each open reservation."
+    ),
     api_key: Optional[str] = API_KEY_OPTION,
 ) -> None:
     """
-    Print an account's credits.
+    Print an account's credits: its balance, what its open reservations hold
+    and what is free, by cluster and state.
     """
-    _credits(account, None, None, api_key)
+    _credits(account, None, None, api_key, verbose=reservations)
 
 
 @credits_app.command(name="add")
@@ -288,11 +292,60 @@ def credits_set(
     _credits(account, None, balance, api_key)
 
 
+def _say_reservations(answered: dict[str, Any], verbose: bool) -> None:
+    """
+    What the account's open reservations hold out of its balance, as IAM says it.
+
+    The balance is not what an account can reserve with: its open reservations
+    hold part of it. Said by cluster and state, so reservations held for
+    runtimes that are gone can be seen; each of them with `verbose`.
+    """
+    reservations = answered.get("reservations")
+    if not isinstance(reservations, list) or "held" not in answered:
+        return
+    held = float(answered.get("held") or 0.0)
+    available = float(answered.get("available") or 0.0)
+    console.print(
+        f"{held:,.2f} held by {len(reservations)} open reservations, "
+        f"{available:,.2f} free."
+    )
+    groups: dict[tuple[str, str], list[float]] = {}
+    for reservation in reservations:
+        key = (
+            str(reservation.get("cluster") or "no cluster"),
+            str(reservation.get("state") or "unknown"),
+        )
+        groups.setdefault(key, []).append(float(reservation.get("credits") or 0.0))
+    for (cluster, state), credits in sorted(groups.items()):
+        console.print(
+            f"  {cluster}, {state}: {len(credits)} reservations, "
+            f"{sum(credits):,.2f} credits"
+        )
+    if not verbose:
+        return
+    table = Table(title="Open reservations")
+    for column in ("Reservation", "Type", "Cluster", "State", "Credits", "Started"):
+        table.add_column(column)
+    for reservation in sorted(
+        reservations, key=lambda r: str(r.get("start_date") or "")
+    ):
+        table.add_row(
+            str(reservation.get("id") or ""),
+            str(reservation.get("resource_type") or ""),
+            str(reservation.get("cluster") or "-"),
+            str(reservation.get("state") or ""),
+            f"{float(reservation.get('credits') or 0.0):,.2f}",
+            str(reservation.get("start_date") or "-"),
+        )
+    console.print(table)
+
+
 def _credits(
     account: str,
     add: Optional[float],
     set_to: Optional[float],
     api_key: Optional[str],
+    verbose: bool = False,
 ) -> None:
     """
     Read an account's balance and, with an amount, change it.
@@ -311,11 +364,11 @@ def _credits(
         read = requests.get(url, headers=_iam_headers(client), timeout=30)
         if not read.ok:
             _say_refusal(read)
-        balance = float(
-            ((read.json() or {}).get("credits") or {}).get("credits") or 0.0
-        )
+        answered = read.json() or {}
+        balance = float((answered.get("credits") or {}).get("credits") or 0.0)
         if add is None and set_to is None:
             console.print(f"{account} ({uid}) has {balance:,.2f} credits.")
+            _say_reservations(answered, verbose)
             return
         change = add if add is not None else float(set_to) - balance  # type: ignore[arg-type]
         target = balance + change

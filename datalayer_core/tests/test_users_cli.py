@@ -452,3 +452,40 @@ def test_ls_says_when_nobody_matches(monkeypatch: pytest.MonkeyPatch) -> None:
 
     assert answer.exit_code == 0
     assert "No users." in answer.stdout
+
+
+def test_credits_show_says_what_reservations_hold_by_cluster_and_state(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    The balance, what is held and free, and the open reservations by cluster and state.
+    """
+    answered = {
+        "credits": {"credits": 100.0},
+        "held": 55.0,
+        "available": 45.0,
+        "reservations": [
+            {"id": "01A", "credits": 30.0, "cluster": "run1", "state": "running"},
+            {"id": "01B", "credits": 20.0, "cluster": "r1", "state": "running"},
+            {"id": "01C", "credits": 5.0, "cluster": "r1", "state": "running"},
+        ],
+    }
+    monkeypatch.setattr(users, "DatalayerClient", _Client)
+    monkeypatch.setattr(
+        users.requests, "get", lambda url, **kwargs: _Response(200, answered)
+    )
+    answer = CliRunner().invoke(
+        users.app, ["credits", "show", "01M4BDHQWKVGT55RS5AQPC430T"]
+    )
+    said = " ".join(answer.stdout.split())
+    assert answer.exit_code == 0, answer.stdout
+    assert "100.00 credits" in said
+    assert "55.00 held by 3 open reservations, 45.00 free." in said
+    assert "r1, running: 2 reservations, 25.00 credits" in said
+    assert "run1, running: 1 reservations, 30.00 credits" in said
+    assert "01B" not in said
+    listed = CliRunner().invoke(
+        users.app,
+        ["credits", "show", "01M4BDHQWKVGT55RS5AQPC430T", "--reservations"],
+    )
+    assert "01B" in listed.stdout
