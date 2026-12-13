@@ -48,12 +48,12 @@ describe('a published application', () => {
     expect(
       libraryAppFieldsOf({
         app_kind_s: 'chat',
-        catalogue_example_s: 'web-research',
+        catalogue_example_s: 'web-investigator',
       }),
     ).toEqual({
       appKind: 'chat',
       runsLive: false,
-      catalogueExample: 'web-research',
+      catalogueExample: 'web-investigator',
     });
     expect(libraryAppFieldsOf({})).not.toHaveProperty('catalogueExample');
     expect(() => libraryAppFieldsOf({ catalogue_example_s: '' })).toThrow(
