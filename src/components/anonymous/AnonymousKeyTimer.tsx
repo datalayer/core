@@ -33,7 +33,7 @@ import type { JSX } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Text } from '@primer/react';
 import { Box } from '@datalayer/primer-addons';
-import { KeyIcon } from '@primer/octicons-react';
+import { KeyAsteriskIcon, KeyIcon } from '@primer/octicons-react';
 
 export type AnonymousKeyTimerProps = {
   /** Epoch milliseconds at which the trial ends. */
@@ -283,6 +283,70 @@ export function AnonymousKeyTimer({
       <Text sx={{ fontSize: 0, color: tone, fontWeight: 'semibold' }}>
         {format(left)}
       </Text>
+    </Box>
+  );
+}
+
+/** How long one breath of the glow takes while a key is asked for. */
+const GLOW_MS = 1400;
+
+export type AnonymousKeyPendingProps = {
+  /** What is going on, said in the tooltip and to a screen reader. */
+  label?: string;
+};
+
+/**
+ * The same pill before there is a key to count: the key is being asked for.
+ *
+ * It stands where the clock will stand, so nothing in the header moves when
+ * the key lands: no sentence that takes a line and then leaves. Another icon
+ * than the clock's, glowing, says the key is on its way; the tooltip says it
+ * in words. The glow is a shadow and an opacity, so the pill keeps its size.
+ */
+export function AnonymousKeyPending({
+  label = 'Getting a temporary key…',
+}: AnonymousKeyPendingProps = {}): JSX.Element {
+  return (
+    <Box
+      role="status"
+      aria-label={label}
+      aria-busy="true"
+      title={`${label} This workspace talks to the agent on a temporary key issued to nobody in particular: it is being asked for, and the chat opens as soon as it is here.`}
+      data-anonymous-key-pending=""
+      display="inline-flex"
+      alignItems="center"
+      px={2}
+      py="2px"
+      borderRadius="999px"
+      border="1px solid"
+      borderColor="accent.muted"
+      bg="canvas.subtle"
+      color="accent.fg"
+      sx={{
+        '@keyframes dla-key-glow': {
+          '0%, 100%': {
+            boxShadow: '0 0 0 0 transparent',
+          },
+          '50%': {
+            boxShadow:
+              '0 0 0 3px color-mix(in srgb, var(--fgColor-accent, #0969da) 28%, transparent), 0 0 10px 1px color-mix(in srgb, var(--fgColor-accent, #0969da) 45%, transparent)',
+          },
+        },
+        '@keyframes dla-key-glow-icon': {
+          '0%, 100%': { opacity: 0.55 },
+          '50%': { opacity: 1 },
+        },
+        animation: `dla-key-glow ${GLOW_MS}ms ease-in-out infinite`,
+        '& svg': {
+          animation: `dla-key-glow-icon ${GLOW_MS}ms ease-in-out infinite`,
+        },
+        '@media (prefers-reduced-motion: reduce)': {
+          animation: 'none',
+          '& svg': { animation: 'none' },
+        },
+      }}
+    >
+      <KeyAsteriskIcon size={14} />
     </Box>
   );
 }
