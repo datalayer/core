@@ -53,6 +53,7 @@ import {
   IContact,
   IIAMProviderName,
   IIAMToken,
+  IMFAStatus,
   IOrganization,
   IOrganizationMember,
   ISchool,
@@ -62,6 +63,7 @@ import {
   IUser,
   IUserOnboarding,
   IUserSettings,
+  IUserSignIn,
   asContact,
   asInvite,
   asOrganization,
@@ -1953,14 +1955,20 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
       mutationFn: async ({
         handle,
         password,
+        mfaCode,
       }: {
+        /** The account's handle, or its email. */
         handle: string;
         password: string;
+        /** The authenticator app's code, once IAM answered `mfa_required`. */
+        mfaCode?: string;
       }) => {
         return requestDatalayer({
           url: `${configuration.iamUrl}/api/iam/v1/login`,
           method: 'POST',
-          body: { handle, password },
+          body: mfaCode
+            ? { handle, password, mfa_code: mfaCode }
+            : { handle, password },
         });
       },
       onSuccess: async resp => {
@@ -6849,59 +6857,144 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
   // ============================================================================
 
   /**
-   * Enable MFA for current user
+   * The signed-in person's second factor (an authenticator app): whether it
+   * is on and since when. IAM never answers the secret here.
    */
-  const useEnableUserMFA = () => {
-    const queryClient = useQueryClient();
-
-    return useMutation({
-      mutationFn: async () => {
-        return requestDatalayer({
+  const useMFA = () => {
+    return useQuery({
+      queryKey: ['me', 'mfa'],
+      queryFn: async () => {
+        const resp = await requestDatalayer({
           url: `${configuration.iamUrl}/api/iam/v1/mfa`,
-          method: 'PUT',
+          method: 'GET',
         });
-      },
-      onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: ['me'] });
+        return (resp?.mfa ?? null) as IMFAStatus | null;
       },
     });
   };
 
   /**
-   * Disable MFA for current user
+   * Start the enrolment: IAM makes the secret and answers it this once, to
+   * add to the authenticator app. An account already enrolled sends its
+   * current `code` to replace its authenticator.
    */
-  const useDisableUserMFA = () => {
-    const queryClient = useQueryClient();
-
+  const useStartMFAEnrolment = () => {
     return useMutation({
-      mutationFn: async () => {
+      mutationFn: async ({ code }: { code?: string } = {}) => {
         return requestDatalayer({
-          url: `${configuration.iamUrl}/api/iam/v1/mfa`,
+          url: `${configuration.iamUrl}/api/iam/v1/mfa/enrolment`,
+          method: 'POST',
+          body: { code: code ?? '' },
+        });
+      },
+    });
+  };
+
+  /**
+   * Confirm the enrolment with a code the authenticator app made from the
+   * secret: only then does the secret count at sign-in.
+   */
+  const useConfirmMFAEnrolment = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+      mutationFn: async ({ code }: { code: string }) => {
+        return requestDatalayer({
+          url: `${configuration.iamUrl}/api/iam/v1/mfa/enrolment/confirm`,
+          method: 'POST',
+          body: { code },
+        });
+      },
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: ['me', 'mfa'] });
+      },
+    });
+  };
+
+  /**
+   * How an account signs in, for its page in the administration: its
+   * providers, whether it has a password of its own, its second factor.
+   * A platform administrator's.
+   */
+  const useUserSignIn = (userUid: string | undefined) => {
+    return useQuery({
+      queryKey: ['users', userUid, 'sign-in'],
+      enabled: Boolean(userUid),
+      queryFn: async () => {
+        const resp = await requestDatalayer({
+          url: `${configuration.iamUrl}/api/iam/v1/users/${userUid}/sign-in`,
+          method: 'GET',
+        });
+        return (resp?.signIn ?? null) as IUserSignIn | null;
+      },
+    });
+  };
+
+  /**
+   * The person turns their own second factor off, on a code of it: the
+   * password alone signs in again.
+   */
+  const useRemoveMFA = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+      mutationFn: async ({ code }: { code: string }) => {
+        return requestDatalayer({
+          url: `${configuration.iamUrl}/api/iam/v1/mfa/removal`,
+          method: 'POST',
+          body: { code },
+        });
+      },
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: ['me', 'mfa'] });
+      },
+    });
+  };
+
+  /**
+   * A platform administrator turns an account's second factor off (a lost
+   * phone): the password alone signs in, and the person turns it on again in
+   * Settings.
+   */
+  const useTurnOffUserMFA = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+      mutationFn: async ({ userUid }: { userUid: string }) => {
+        return requestDatalayer({
+          url: `${configuration.iamUrl}/api/iam/v1/users/${userUid}/mfa`,
           method: 'DELETE',
         });
       },
-      onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: ['me'] });
+      onSuccess: (_resp, { userUid }) => {
+        queryClient.invalidateQueries({
+          queryKey: ['users', userUid, 'sign-in'],
+        });
       },
     });
   };
 
   /**
-   * Validate MFA code for a user
+   * A platform administrator unlinks a provider from somebody's account, the
+   * one it was created with included. IAM refuses (409) when nothing would be
+   * left to sign in with, and mails the link to choose a password to an
+   * account left with none of its own.
    */
-  const useValidateUserMFACode = () => {
+  const useUnlinkUserProvider = () => {
+    const queryClient = useQueryClient();
     return useMutation({
       mutationFn: async ({
         userUid,
-        code,
+        provider,
       }: {
         userUid: string;
-        code: string;
+        provider: string;
       }) => {
         return requestDatalayer({
-          url: `${configuration.iamUrl}/api/iam/v1/mfa`,
-          method: 'POST',
-          body: { userUid, code },
+          url: `${configuration.iamUrl}/api/iam/v1/users/${userUid}/providers/${provider}`,
+          method: 'DELETE',
+        });
+      },
+      onSuccess: (_resp, { userUid }) => {
+        queryClient.invalidateQueries({
+          queryKey: ['users', userUid, 'sign-in'],
         });
       },
     });
@@ -11342,9 +11435,13 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
     useRefreshOutbound,
 
     // MFA
-    useEnableUserMFA,
-    useDisableUserMFA,
-    useValidateUserMFACode,
+    useMFA,
+    useStartMFAEnrolment,
+    useConfirmMFAEnrolment,
+    useUserSignIn,
+    useRemoveMFA,
+    useTurnOffUserMFA,
+    useUnlinkUserProvider,
 
     // Checkout & Credits
     useCreateTopUpPaymentIntent,

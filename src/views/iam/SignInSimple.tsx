@@ -339,9 +339,8 @@ export const SignInSimple: React.FC<SignInSimpleProps> = ({
   const [socialLoading, setSocialLoading] = useState(false);
   const [pendingSocialProvider, setPendingSocialProvider] =
     useState<OAuthProviderName | null>(null);
-  const [mfaUserUid, setMfaUserUid] = useState<string | null>(null);
+  const [mfaAsked, setMfaAsked] = useState(false);
   const [mfaCode, setMfaCode] = useState('');
-  const [mfaToken, setMfaToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { enqueueToast } = useToast();
 
@@ -469,102 +468,76 @@ export const SignInSimple: React.FC<SignInSimpleProps> = ({
     window.location.assign(forgotPasswordHref);
   }, [forgotPasswordHref]);
 
-  const submit = useCallback(async () => {
-    if (asDoc || !handle || !password || loading) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const resp = await fetch(loginUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ handle, password }),
-      });
-      if (!resp.ok) {
-        throw new Error(`HTTP ${resp.status}`);
-      }
-      const data = await resp.json();
-      if (data.success && data.token) {
-        const maybeUserUid = String(
-          data?.user?.id || data?.user?.uid || '',
-        ).trim();
-        const hasMfa = Boolean(data?.user?.mfaUrl);
-        if (hasMfa && maybeUserUid) {
-          setMfaUserUid(maybeUserUid);
-          setMfaToken(data.token);
-          setError(null);
-          return;
-        }
-        if (onSignIn) {
-          onSignIn(data.token, handle);
-        }
-      } else {
-        setError(data.message || 'Invalid username or password.');
-      }
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setLoading(false);
-    }
-  }, [asDoc, handle, password, loading, loginUrl, onSignIn]);
-
-  const submitMfa = useCallback(async () => {
-    if (asDoc || loading || !mfaUserUid || !mfaCode.trim() || !mfaToken) {
-      return;
-    }
-    setLoading(true);
-    setError(null);
-    try {
-      const loginUrlObject = new URL(loginUrl, window.location.origin);
-      const iamBaseUrl = loginUrlObject.pathname.endsWith('/api/iam/v1/login')
-        ? loginUrlObject.href.replace(/\/api\/iam\/v1\/login$/, '')
-        : `${loginUrlObject.origin}`;
-      const response = await fetch(
-        `${iamBaseUrl}/api/iam/v1/users/${mfaUserUid}/mfa/validate`,
-        {
+  /**
+   * The password sign-in, whole. IAM decides the second factor: an account
+   * enrolled with an authenticator app is answered `mfa_required` and no
+   * token, and the same request is sent again with the app's code.
+   */
+  const signIn = useCallback(
+    async (code?: string) => {
+      if (asDoc || !handle || !password || loading) return;
+      setLoading(true);
+      setError(null);
+      try {
+        const resp = await fetch(loginUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userUid: mfaUserUid, code: mfaCode.trim() }),
-        },
-      );
-      const payload = await response.json();
-      if (!response.ok || !payload?.success) {
-        throw new Error(
-          payload?.message || 'Failed to validate your MFA code.',
+          body: JSON.stringify(
+            code ? { handle, password, mfa_code: code } : { handle, password },
+          ),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (resp.ok && data.success && data.token) {
+          if (onSignIn) {
+            onSignIn(data.token, handle);
+          }
+          return;
+        }
+        const refusal = data?.detail?.code;
+        if (refusal === 'mfa_required') {
+          setMfaAsked(true);
+          return;
+        }
+        if (refusal === 'invalid_mfa_code' || refusal === 'mfa_locked') {
+          setMfaAsked(true);
+          setMfaCode('');
+          setError(data.detail.message);
+          return;
+        }
+        setError(
+          data?.detail?.message ||
+            data.message ||
+            'Invalid username or password.',
         );
+      } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : String(err));
+      } finally {
+        setLoading(false);
       }
-      if (onSignIn) {
-        onSignIn(mfaToken, handle);
-      }
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : String(err);
-      setError(message);
-      enqueueToast(message, { variant: 'error' });
-    } finally {
-      setLoading(false);
+    },
+    [asDoc, handle, password, loading, loginUrl, onSignIn],
+  );
+
+  const submit = useCallback(() => signIn(), [signIn]);
+
+  const submitMfa = useCallback(() => {
+    const code = mfaCode.replace(/\s+/g, '');
+    if (code) {
+      signIn(code);
     }
-  }, [
-    asDoc,
-    enqueueToast,
-    handle,
-    loading,
-    loginUrl,
-    mfaCode,
-    mfaToken,
-    mfaUserUid,
-    onSignIn,
-  ]);
+  }, [mfaCode, signIn]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       if (e.key === 'Enter') {
-        if (mfaUserUid) {
+        if (mfaAsked) {
           submitMfa();
         } else {
           submit();
         }
       }
     },
-    [mfaUserUid, submit, submitMfa],
+    [mfaAsked, submit, submitMfa],
   );
 
   const socialDisabled = socialLoading || loading || asDoc;
@@ -628,7 +601,7 @@ export const SignInSimple: React.FC<SignInSimpleProps> = ({
         )}
 
         {/* ---- OAuth buttons ---- */}
-        {!mfaUserUid && (github || google || linkedin) && (
+        {!mfaAsked && (github || google || linkedin) && (
           <>
             {github && (
               <Button
@@ -694,7 +667,7 @@ export const SignInSimple: React.FC<SignInSimpleProps> = ({
         )}
 
         {/* ---- Password toggle ---- */}
-        {!mfaUserUid && !showPasswordForm && (
+        {!mfaAsked && !showPasswordForm && (
           <Box mt={3} display="flex" justifyContent="center">
             <Button
               leadingVisual={KeyIcon}
@@ -710,7 +683,7 @@ export const SignInSimple: React.FC<SignInSimpleProps> = ({
         )}
 
         {/* ---- Password form ---- */}
-        {!mfaUserUid && showPasswordForm && (
+        {!mfaAsked && showPasswordForm && (
           <Box mt={4}>
             <FormControl required sx={{ mb: 3 }}>
               <FormControl.Label>Username</FormControl.Label>
@@ -787,14 +760,16 @@ export const SignInSimple: React.FC<SignInSimpleProps> = ({
         )}
 
         {/* ---- MFA form ---- */}
-        {mfaUserUid && (
+        {mfaAsked && (
           <>
             <FormControl required sx={{ mb: 3, mt: 2 }}>
-              <FormControl.Label>MFA Code</FormControl.Label>
+              <FormControl.Label>Authenticator code</FormControl.Label>
               <TextInput
                 autoFocus
                 block
-                placeholder="Your MFA code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                placeholder="The 6 digits your authenticator app shows"
                 value={mfaCode}
                 disabled={loading || asDoc}
                 onChange={e => setMfaCode(e.target.value)}
@@ -808,7 +783,7 @@ export const SignInSimple: React.FC<SignInSimpleProps> = ({
               onClick={submitMfa}
               sx={{ maxWidth: actionButtonMaxWidth, mx: 'auto' }}
             >
-              {loading ? 'Validating…' : 'Validate MFA Code'}
+              {loading ? 'Signing in…' : 'Sign in'}
             </Button>
           </>
         )}

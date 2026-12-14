@@ -55,10 +55,8 @@ export interface Profile {
   unsubscribed_from_outbounds_b?: boolean;
   /** Linked contact UID */
   linked_contact_uid?: string | null;
-  /** MFA URL */
-  mfa_url_s?: string | null;
-  /** MFA secret */
-  mfa_secret_s?: string | null;
+  /** When the authenticator app was enrolled. IAM answers no secret. */
+  mfa_enrolled_ts_dt?: string | null;
   /** Email verification token */
   email_token_s?: string | null;
   /** Pending email update */

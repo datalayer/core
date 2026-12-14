@@ -61,7 +61,8 @@ export class User implements IUser {
   iamProviders: Array<IIAMProviderLinked>;
   settings: IUserSettings;
   unsubscribedFromOutbounds: boolean;
-  mfaUrl?: string;
+  /** When the authenticator app was enrolled; absent when it is not. */
+  mfaEnrolledAt?: string;
   onboarding: IUserOnboarding;
   linkedContactId?: string;
   events: Array<IUserEvent>;
@@ -98,7 +99,7 @@ export class User implements IUser {
     ).map(asIAMProviderLinked);
     this.settings = new UserSettings(u.settings ?? {});
     this.unsubscribedFromOutbounds = u.unsubscribed_from_outbounds_b ?? false;
-    this.mfaUrl = u.mfa_url_s;
+    this.mfaEnrolledAt = u.mfa_enrolled_ts_dt ?? undefined;
     this.onboarding = userOnboardingOf(u.onboarding);
     this.linkedContactId = u.linked_contact_uid;
     this.subscription = u.subscription;
@@ -155,7 +156,8 @@ export type IUser = IBaseUser & {
   iamProviders: Array<IIAMProviderLinked>;
   settings: IUserSettings;
   unsubscribedFromOutbounds: boolean;
-  mfaUrl?: string;
+  /** When the authenticator app was enrolled; absent when it is not. */
+  mfaEnrolledAt?: string;
   onboarding: IUserOnboarding;
   linkedContactId?: string;
   events: Array<IUserEvent>;
@@ -183,3 +185,37 @@ export type IUserSubscription = {
 };
 
 export default IUser;
+
+/** An account's second factor, as IAM answers it: never a secret. */
+export type IMFAStatus = {
+  enrolled: boolean;
+  enrolled_at: string | null;
+  /** A secret was shown and still waits for its confirming code. */
+  pending: boolean;
+  /** Until when codes are refused, after too many wrong ones. */
+  locked_until: string | null;
+};
+
+/** What IAM answers once, when an enrolment starts. */
+export type IMFAEnrolment = {
+  secret: string;
+  otpauth_url: string;
+  expires_in: number;
+};
+
+/** How an account signs in, for its page in the administration. */
+export type IUserSignIn = {
+  origin_provider: string | null;
+  /** The provider origin an administrator unlinked the account from. */
+  origin_unlinked: string | null;
+  providers: Array<{
+    name: string;
+    label: string;
+    signs_in: boolean;
+    is_origin: boolean;
+    unlinkable: boolean;
+  }>;
+  has_password: boolean;
+  has_email: boolean;
+  mfa: IMFAStatus;
+};
