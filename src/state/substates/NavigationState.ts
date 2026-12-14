@@ -37,11 +37,17 @@ import { registerSessionState } from '../sessionEnd';
 /**
  * The shells of the signed-in application.
  *
- * `agents` is the person's own space, shown as *Home*, at `/home`: where a
- * reader lands after signing in, what the root opens, and the default for
- * somebody who has not chosen. Its pages are `/home` and what is under it
- * (`/home/integrations`), and the categories with their agents at the public
- * landing's addresses (`/agents/personal/shopper`).
+ * `overview` is *Home*, at `/home`: where a reader lands after signing in,
+ * what the root opens, and the default for somebody who has not chosen. It
+ * sums up the three products beside it: `ready` is *Agent Ready*, the audits
+ * of a website's readiness for agents, at `/agent-ready`; `studio` is *Agent
+ * Studio*; `server` is *Agent Server*, the business's agent and the ways it is
+ * reached, at `/agent-server`.
+ *
+ * `agents` is the seed agents, shown as *Seed Agents*, at `/seed-agents`: the
+ * agents put in front of a person. Its pages are `/seed-agents` and what is
+ * under it (`/seed-agents/integrations`), and the categories with their
+ * agents at the public landing's addresses (`/agents/personal/shopper`).
  *
  * `apps` is the Agent shell: the agents built by spec, by drag and drop or in
  * Python, under the Agent sidebar. It opens at `/agents`; its pages are the
@@ -60,6 +66,9 @@ import { registerSessionState } from '../sessionEnd';
  * platform's administration.
  */
 export type NavigationView =
+  | 'overview'
+  | 'ready'
+  | 'server'
   | 'agents'
   | 'studio'
   | 'home'
@@ -72,7 +81,10 @@ export type NavigationView =
 
 /** The shells, and where each one opens when it has not been visited. */
 export const NAVIGATION_VIEW_HOMES: Record<NavigationView, string> = {
-  agents: '/home',
+  overview: '/home',
+  ready: '/agent-ready',
+  server: '/agent-server',
+  agents: '/seed-agents',
   studio: '/studio',
   home: '/sessions',
   spaces: '/spaces',
@@ -144,6 +156,9 @@ type Persisted = {
 };
 
 const isView = (value: unknown): value is NavigationView =>
+  value === 'overview' ||
+  value === 'ready' ||
+  value === 'server' ||
   value === 'agents' ||
   value === 'studio' ||
   value === 'home' ||
@@ -321,7 +336,7 @@ export const AGENT_SHELL_OUTSIDE_ROUTES: readonly string[] = [
   '/schedules',
 ];
 
-/** The Home shell's categories, each with its agents beneath: `/agents/personal/shopper`. */
+/** The Seed Agents shell's categories, each with its agents beneath: `/agents/personal/shopper`. */
 export const AGENTS_SHELL_CATEGORIES = [
   'personal',
   'business',
@@ -331,7 +346,7 @@ export const AGENTS_SHELL_CATEGORIES = [
 /**
  * Every segment `/agents` holds for a page of its own, which a hosted agent's
  * `/agents/<slug>` can therefore never be: the Agent sidebar's pages, the
- * Home shell's categories, the platform's other `/agents/…` pages, and the
+ * Seed Agents shell's categories, the platform's other `/agents/…` pages, and the
  * site's pages read signed in under `/agents` (`/agents/about`…).
  * ai-agents reserves the same addresses (`datalayer_common.reserved.agent_addresses`).
  */
@@ -424,12 +439,27 @@ export function isShellNeutralRoute(route: string): boolean {
   );
 }
 
+/** Whether a path is the Home shell's: the root, `/home` and what is under it. */
+export function isOverviewShellPath(path: string): boolean {
+  return path === '/' || path === '/home' || path.startsWith('/home/');
+}
+
+/** Whether a path is the Agent Ready shell's: `/agent-ready` and what is under it. */
+export function isReadyShellPath(path: string): boolean {
+  return path === '/agent-ready' || path.startsWith('/agent-ready/');
+}
+
+/** Whether a path is the Agent Server shell's: `/agent-server` and what is under it. */
+export function isServerShellPath(path: string): boolean {
+  return path === '/agent-server' || path.startsWith('/agent-server/');
+}
+
 /**
- * Whether a path is the Home shell's: the root, `/home` and what is under it,
- * and each category with its agents (`/agents/<category>[/<agent>]`).
+ * Whether a path is the Seed Agents shell's: `/seed-agents` and what is under
+ * it, and each category with its agents (`/agents/<category>[/<agent>]`).
  */
 export function isAgentsShellPath(path: string): boolean {
-  if (path === '/' || path === '/home' || path.startsWith('/home/')) {
+  if (path === '/seed-agents' || path.startsWith('/seed-agents/')) {
     return true;
   }
   const rest = path.startsWith('/agents/') ? path.slice('/agents/'.length) : '';
@@ -511,6 +541,15 @@ export function viewForRoute(
   const path = pathOf(route);
   if (current && isShellNeutralRoute(route)) {
     return current;
+  }
+  if (isOverviewShellPath(path)) {
+    return 'overview';
+  }
+  if (isReadyShellPath(path)) {
+    return 'ready';
+  }
+  if (isServerShellPath(path)) {
+    return 'server';
   }
   if (isAgentsShellPath(path)) {
     return 'agents';
@@ -625,7 +664,7 @@ const initial = restore();
 export const navigationStore = createStore<NavigationState>((set, get) => ({
   // The Home shell, for a reader who never chose: a cookie that names
   // another shell is honoured.
-  view: initial.view ?? 'agents',
+  view: initial.view ?? 'overview',
   lastRouteByView: initial.lastRouteByView ?? {},
   tabsByView: initial.tabsByView ?? {},
   requestedRoute: undefined,

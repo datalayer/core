@@ -42,7 +42,10 @@ describe('where each shell was left', () => {
 
   it('opens a shell never visited on its home page', () => {
     const { routeForView } = navigationStore.getState();
-    expect(routeForView('agents')).toBe('/home');
+    expect(routeForView('overview')).toBe('/home');
+    expect(routeForView('ready')).toBe('/agent-ready');
+    expect(routeForView('server')).toBe('/agent-server');
+    expect(routeForView('agents')).toBe('/seed-agents');
     expect(routeForView('studio')).toBe('/studio');
     expect(routeForView('agentify')).toBe(NAVIGATION_VIEW_HOMES.agentify);
     expect(routeForView('admin')).toBe('/admin');
@@ -51,8 +54,8 @@ describe('where each shell was left', () => {
   });
 
   it('files the Studio under its own shell, and the root under the Home shell', () => {
-    expect(viewForRoute('/')).toBe('agents');
-    expect(viewForRoute('/?tab=recent')).toBe('agents');
+    expect(viewForRoute('/')).toBe('overview');
+    expect(viewForRoute('/?tab=recent')).toBe('overview');
     expect(viewForRoute('/studio')).toBe('studio');
     expect(viewForRoute('/studio/agents/new?from=template')).toBe('apps');
     expect(viewForRoute('/studio/agents')).toBe('studio');
@@ -95,7 +98,7 @@ describe('where each shell was left', () => {
     // And a shell's own page stays its shell's with one.
     expect(viewForRoute('/studio#apps')).toBe('studio');
     expect(viewForRoute('/admin#users', 'studio')).toBe('admin');
-    expect(viewForRoute('/#top')).toBe('agents');
+    expect(viewForRoute('/#top')).toBe('overview');
     expect(isRememberableRoute('/signin#next')).toBe(false);
     // The decks too: a host draws them beside the shell they were opened from.
     expect(isShellNeutralRoute('/decks/funding/seed')).toBe(true);
@@ -135,15 +138,36 @@ describe('where each shell was left', () => {
     expect(isRememberableRoute('/sessions')).toBe(true);
     // Opening the root is being in the Home shell, and coming back returns there.
     navigationStore.getState().rememberRoute('/');
-    expect(navigationStore.getState().view).toBe('agents');
-    expect(navigationStore.getState().routeForView('agents')).toBe('/');
+    expect(navigationStore.getState().view).toBe('overview');
+    expect(navigationStore.getState().routeForView('overview')).toBe('/');
     expect(navigationStore.getState().routeForView('studio')).toBe('/studio');
   });
 
-  it('files the Home shell and returns to the page it was left on', () => {
-    expect(NAVIGATION_VIEW_HOMES.agents).toBe('/home');
-    expect(viewForRoute('/home')).toBe('agents');
-    expect(viewForRoute('/home/integrations')).toBe('agents');
+  it('gives Home, Agent Ready and Agent Server a shell each', () => {
+    expect(NAVIGATION_VIEW_HOMES.overview).toBe('/home');
+    expect(viewForRoute('/home')).toBe('overview');
+    expect(viewForRoute('/homes')).toBe('home');
+    expect(NAVIGATION_VIEW_HOMES.ready).toBe('/agent-ready');
+    expect(viewForRoute('/agent-ready')).toBe('ready');
+    expect(viewForRoute('/agent-ready/audits/example.com?x=1')).toBe('ready');
+    expect(viewForRoute('/agent-readyx')).toBe('home');
+    expect(NAVIGATION_VIEW_HOMES.server).toBe('/agent-server');
+    expect(viewForRoute('/agent-server')).toBe('server');
+    expect(viewForRoute('/agent-server/permissions')).toBe('server');
+    expect(viewForRoute('/agent-servers')).toBe('home');
+    const state = navigationStore.getState();
+    state.rememberRoute('/agent-server/permissions');
+    expect(navigationStore.getState().view).toBe('server');
+    state.rememberRoute('/agent-ready');
+    expect(navigationStore.getState().routeForView('server')).toBe(
+      '/agent-server/permissions',
+    );
+  });
+
+  it('files the Seed Agents shell and returns to the page it was left on', () => {
+    expect(NAVIGATION_VIEW_HOMES.agents).toBe('/seed-agents');
+    expect(viewForRoute('/seed-agents')).toBe('agents');
+    expect(viewForRoute('/seed-agents/integrations')).toBe('agents');
     expect(viewForRoute('/agents')).toBe('apps');
     expect(viewForRoute('/agents/personal/shopper')).toBe('agents');
     expect(viewForRoute('/agents/technology/aws-steward?x=1')).toBe('agents');
@@ -415,7 +439,7 @@ describe('what the last visit left', () => {
 
   it('opens on the Home shell for a reader who never chose one', async () => {
     const state = await open();
-    expect(state.view).toBe('agents');
+    expect(state.view).toBe('overview');
     expect(state.routeForView(state.view)).toBe('/home');
     expect(state.lastRouteByView).toEqual({});
   });
@@ -434,10 +458,12 @@ describe('what the last visit left', () => {
     expect((await open()).view).toBe('research');
     document.cookie = `${SHELL_COOKIE}=agents; path=/`;
     expect((await open()).view).toBe('agents');
+    document.cookie = `${SHELL_COOKIE}=server; path=/`;
+    expect((await open()).view).toBe('server');
     document.cookie = `${SHELL_COOKIE}=personal; path=/`;
-    expect((await open()).view).toBe('agents');
+    expect((await open()).view).toBe('overview');
     document.cookie = `${SHELL_COOKIE}=power; path=/`;
-    expect((await open()).view).toBe('agents');
+    expect((await open()).view).toBe('overview');
   });
 
   it('drops a page written down under a shell it is not of', async () => {
@@ -494,7 +520,7 @@ describe('what the last visit left', () => {
     }
     forgetBrowser();
     localStorage.setItem(STORAGE_KEY, '{"lastRouteByView":"/studio"}');
-    expect((await open()).view).toBe('agents');
+    expect((await open()).view).toBe('overview');
   });
 });
 
