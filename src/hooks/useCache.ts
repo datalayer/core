@@ -6875,33 +6875,47 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
 
   /**
    * Start the enrolment: IAM makes the secret and answers it this once, to
-   * add to the authenticator app. An account already enrolled sends its
-   * current `code` to replace its authenticator.
+   * add to the authenticator app. Takes the account's `password`: a session
+   * alone changes nothing on the second factor. An account already enrolled
+   * sends its current `code` as well to replace its authenticator.
    */
   const useStartMFAEnrolment = () => {
     return useMutation({
-      mutationFn: async ({ code }: { code?: string } = {}) => {
+      mutationFn: async ({
+        password,
+        code,
+      }: {
+        password: string;
+        code?: string;
+      }) => {
         return requestDatalayer({
           url: `${configuration.iamUrl}/api/iam/v1/mfa/enrolment`,
           method: 'POST',
-          body: { code: code ?? '' },
+          body: { password, code: code ?? '' },
         });
       },
     });
   };
 
   /**
-   * Confirm the enrolment with a code the authenticator app made from the
-   * secret: only then does the secret count at sign-in.
+   * Confirm the enrolment with the account's `password` and a code the
+   * authenticator app made from the secret: only then does the secret count
+   * at sign-in.
    */
   const useConfirmMFAEnrolment = () => {
     const queryClient = useQueryClient();
     return useMutation({
-      mutationFn: async ({ code }: { code: string }) => {
+      mutationFn: async ({
+        password,
+        code,
+      }: {
+        password: string;
+        code: string;
+      }) => {
         return requestDatalayer({
           url: `${configuration.iamUrl}/api/iam/v1/mfa/enrolment/confirm`,
           method: 'POST',
-          body: { code },
+          body: { password, code },
         });
       },
       onSuccess: () => {
@@ -6930,17 +6944,23 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
   };
 
   /**
-   * The person turns their own second factor off, on a code of it: the
-   * password alone signs in again.
+   * The person turns their own second factor off, on the account's
+   * `password` and a code of it: the password alone signs in again.
    */
   const useRemoveMFA = () => {
     const queryClient = useQueryClient();
     return useMutation({
-      mutationFn: async ({ code }: { code: string }) => {
+      mutationFn: async ({
+        password,
+        code,
+      }: {
+        password: string;
+        code: string;
+      }) => {
         return requestDatalayer({
           url: `${configuration.iamUrl}/api/iam/v1/mfa/removal`,
           method: 'POST',
-          body: { code },
+          body: { password, code },
         });
       },
       onSuccess: () => {

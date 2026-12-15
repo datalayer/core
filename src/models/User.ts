@@ -194,6 +194,11 @@ export type IMFAStatus = {
   pending: boolean;
   /** Until when codes are refused, after too many wrong ones. */
   locked_until: string | null;
+  /**
+   * Whether the account has a password of its own, which every change to the
+   * second factor asks for. On the person's own read (`GET /mfa`) alone.
+   */
+  has_password?: boolean;
 };
 
 /** What IAM answers once, when an enrolment starts. */
