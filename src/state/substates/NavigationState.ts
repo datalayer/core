@@ -9,8 +9,8 @@
  * One store for navigation, in core, so every surface reads and writes the
  * same thing. It answers five questions:
  *
- * - **the shell** — Home, Agent, the Studio, Sessions, Spaces, Agentify,
- *   Research, Admin or Benchmarks;
+ * - **the shell** — Home, Agent Ready, Agent Studio, Agent Server, Seed
+ *   Agents, Agent, Spaces, Agentify, Research, Admin or Benchmarks;
  * - **the page each shell was left on**, so switching shells returns the
  *   reader to their work rather than to a landing page;
  *   {@link useNavigate} records it on every navigation;
@@ -42,7 +42,10 @@ import { registerSessionState } from '../sessionEnd';
  * sums up the three products beside it: `ready` is *Agent Ready*, the audits
  * of a website's readiness for agents, at `/agent-ready`; `studio` is *Agent
  * Studio*; `server` is *Agent Server*, the business's agent and the ways it is
- * reached, at `/agent-server`.
+ * reached, at `/agent-server`, and what runs behind it: every address no
+ * other shell claims is its own, the platform's pages at their own addresses
+ * among them (the compute at `/compute`, MCP at `/mcp`, the monitoring at
+ * `/agents/monitoring`, the telemetry at `/agents/telemetry`).
  *
  * `agents` is the seed agents, shown as *Seed Agents*, at `/seed-agents`: the
  * agents put in front of a person. Its pages are `/seed-agents` and what is
@@ -58,9 +61,7 @@ import { registerSessionState } from '../sessionEnd';
  * the evals, under a sidebar of their own, at `/benchmarks`.
  *
  * `studio` is where scenes, battles and stages are composed, at `/studio`.
- * `home` is the platform, shown as *Sessions*, at `/sessions`: every address
- * no other shell claims, the running agents at `/agents/runtimes/<runtime>`
- * among them. `spaces` is the spaces and what they hold; `agentify` is the
+ * `spaces` is the spaces and what they hold; `agentify` is the
  * business cases; `research` is the research areas, each one a space of the
  * `datalayer-research` organization, at `/research`; `admin` is the
  * platform's administration.
@@ -71,7 +72,6 @@ export type NavigationView =
   | 'server'
   | 'agents'
   | 'studio'
-  | 'home'
   | 'spaces'
   | 'agentify'
   | 'research'
@@ -86,7 +86,6 @@ export const NAVIGATION_VIEW_HOMES: Record<NavigationView, string> = {
   server: '/agent-server',
   agents: '/seed-agents',
   studio: '/studio',
-  home: '/sessions',
   spaces: '/spaces',
   agentify: '/agentify',
   research: '/research',
@@ -115,7 +114,7 @@ export type NavigationState = {
   view: NavigationView;
   /** State which shell is being shown. */
   setView: (view: NavigationView) => void;
-  /** Swap the platform and the business cases. */
+  /** Swap Agent Server and the business cases. */
   toggleView: () => void;
   /** The page each shell was last on. */
   lastRouteByView: Partial<Record<NavigationView, string>>;
@@ -161,7 +160,6 @@ const isView = (value: unknown): value is NavigationView =>
   value === 'server' ||
   value === 'agents' ||
   value === 'studio' ||
-  value === 'home' ||
   value === 'spaces' ||
   value === 'agentify' ||
   value === 'research' ||
@@ -184,7 +182,9 @@ function writeCookie(name: string, value: string): void {
     return;
   }
   const maxAge = COOKIE_MAX_AGE_DAYS * 24 * 60 * 60;
-  document.cookie = `${name}=${encodeURIComponent(value)}; path=/; max-age=${maxAge}; SameSite=Lax`;
+  document.cookie = `${name}=${encodeURIComponent(
+    value,
+  )}; path=/; max-age=${maxAge}; SameSite=Lax`;
 }
 
 function readLocal(name: string): string | null {
@@ -210,12 +210,20 @@ function restore(): Persisted {
   const shell = readCookie(SHELL_COOKIE);
   if (isView(shell)) {
     persisted.view = shell;
+  } else if (!isView(persisted.view)) {
+    // A shell that is not one: the reader has not chosen.
+    persisted.view = undefined;
   }
   persisted.lastRouteByView = restoredRoutes(persisted.lastRouteByView);
   return persisted;
 }
 
-/** The shells' pages as they were written down, each kept only while it is still its shell's. */
+/**
+ * The shells' pages as they were written down, each kept only while it is
+ * still its shell's. A page at the platform's own address (`/compute`,
+ * `/agents/monitoring`) is Agent Server's, so it is kept as the page Agent
+ * Server returns to.
+ */
 function restoredRoutes(
   stored: unknown,
 ): Partial<Record<NavigationView, string>> {
@@ -315,10 +323,10 @@ export const AGENT_SHELL_PAGES: readonly string[] = [
   // The Permissions page (`/agents/permissions`): tools, skills and guards by level.
   'permissions',
   'plays',
-  // Interactions, after Plays in Ship: the Agent shell's, so Sessions never returns to it.
+  // Interactions, after Plays in Ship: the Agent shell's, so Agent Server never returns to it.
   'interactions',
   // The running agents and each agent's page (`/agents/runtimes/<runtime>/<tab>`):
-  // the Agent shell's, so the Sessions button never comes back to an agent.
+  // the Agent shell's, so the Agent Server button never comes back to an agent.
   'runtimes',
   'shields',
   'usage',
@@ -328,8 +336,8 @@ export const AGENT_SHELL_PAGES: readonly string[] = [
  * The Agent shell's pages outside `/agents`: Agent Teams (`/agent-teams`, a
  * team's page, a new team), listed in the Agent sidebar right after My Agents,
  * and Schedules (`/schedules`, its runs), in Ship before Plays: what runs the
- * notebooks and the Agent Flows on a calendar. The Sessions button never comes
- * back to either.
+ * notebooks and the Agent Flows on a calendar. The Agent Server button never
+ * comes back to either.
  */
 export const AGENT_SHELL_OUTSIDE_ROUTES: readonly string[] = [
   '/agent-teams',
@@ -368,12 +376,14 @@ export const AGENTS_RESERVED_SLUGS: readonly string[] = [
   'orchestration-protocols',
   'outputs',
   'paused',
-  // Protocols (`/agents/protocols`), in the Home sidebar's Channels group.
+  // Protocols (`/agents/protocols`), in Agent Server's Channels group.
   'protocols',
   'runtimes',
   'scorecards',
   'specs',
   'storage',
+  // Telemetry (`/agents/telemetry`), in Agent Server's Observability group.
+  'telemetry',
   'tool-approvals',
   'about',
   'careers',
@@ -449,7 +459,11 @@ export function isReadyShellPath(path: string): boolean {
   return path === '/agent-ready' || path.startsWith('/agent-ready/');
 }
 
-/** Whether a path is the Agent Server shell's: `/agent-server` and what is under it. */
+/**
+ * Whether a path is under Agent Server's own address: `/agent-server` and
+ * what is under it. The shell also holds every address no other shell claims
+ * ({@link viewForRoute}).
+ */
 export function isServerShellPath(path: string): boolean {
   return path === '/agent-server' || path.startsWith('/agent-server/');
 }
@@ -604,7 +618,9 @@ export function viewForRoute(
   if (AGENTIFY_SPACE_PAGE.test(path) || AGENTIFY_ACCOUNT_PAGE.test(path)) {
     return 'agentify';
   }
-  return 'home';
+  // Every address no other shell claims is Agent Server's: what runs behind
+  // it, at the platform's own addresses.
+  return 'server';
 }
 
 /** The Spaces shell's pages: the spaces, then the work they hold. */
@@ -674,7 +690,7 @@ export const navigationStore = createStore<NavigationState>((set, get) => ({
     persist(get());
   },
   toggleView: () => {
-    set(state => ({ view: state.view === 'home' ? 'agentify' : 'home' }));
+    set(state => ({ view: state.view === 'server' ? 'agentify' : 'server' }));
     persist(get());
   },
   rememberRoute: (route, view) => {
