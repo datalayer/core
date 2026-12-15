@@ -11,7 +11,7 @@
 /**
  * What the connected MCP clients are doing right now.
  *
- * One data call — `GET /api/mcp/v1/activity` — answers the whole page, so
+ * One data call — `GET /api/ai-agents/v1/server/activity` — answers the whole page, so
  * the counts and the four panels can never disagree with each other, and
  * the home page's cards, which read the same query, can never disagree with
  * this. It is refetched every ten seconds as the fallback under the

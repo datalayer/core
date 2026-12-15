@@ -13,8 +13,9 @@
  *
  * Policy is layered and each layer only narrows: the platform's defaults,
  * then the organization's rules for an organization-scope token, then the
- * person's own. The gateway answers the **effective** policy for a token
- * with, per rule, the layer that decided it, which is what turns "why was
+ * person's own. Agent Server answers the **effective** policy for a token
+ * with, per rule, the layer that decided it (computed with the functions the
+ * gateway decides every call with), which is what turns "why was
  * my agent refused" from a support question into a line on this page.
  *
  * Read-only, always: this table is the answer, not the form. Beneath it,

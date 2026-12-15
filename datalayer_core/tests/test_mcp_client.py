@@ -81,6 +81,7 @@ class Client(McpMixin):
             iam_url="https://iam.test",
             otel_url="https://otel.test",
             datalayer_mcp_server_url="https://mcp.test/mcp",
+            ai_agents_url="https://agents.test",
         )
         self.calls: list[tuple[str, dict[str, Any]]] = []
         self.responses: list[Response] = []
@@ -160,13 +161,43 @@ def test_the_audit_log_pages_and_exports() -> None:
     assert page.items[0].refusal_reason == "tool_denylist"
     assert (
         client.calls[0][0]
-        == "https://mcp.test/api/mcp/v1/audit?org=01ORG&decision=refused&task_id=01T&limit=50"
+        == "https://agents.test/api/ai-agents/v1/server/audit?org=01ORG&decision=refused&task=01T&limit=50"
     )
     assert csv.startswith("uid,at")
     assert (
-        client.calls[1][0] == "https://mcp.test/api/mcp/v1/audit?org=01ORG&export=csv"
+        client.calls[1][0] == "https://agents.test/api/ai-agents/v1/server/audit?org=01ORG&export=csv"
     )
     assert client.calls[1][1]["headers"] == {"Accept": "text/csv"}
+
+
+def test_what_the_gateway_wrote_is_read_from_agent_server() -> None:
+    """Activity, alerts and the audit moved to ai-agents; their gateway paths answer 404."""
+    client = Client()
+    client.responses = [
+        Response({"at": "t", "clients": [], "sandboxes": [], "tasks": [], "calls": [], "today": {}}),
+        Response({"items": []}),
+        Response({"uid": "01AL", "rule_uid": "r", "acknowledged": True}),
+    ]
+    client.get_mcp_activity(org="01ORG")
+    client.list_mcp_alerts(org="01ORG", unacknowledged=True)
+    assert client.acknowledge_mcp_alert("01AL").acknowledged is True
+    assert client.calls[0][0] == "https://agents.test/api/ai-agents/v1/server/activity?org=01ORG"
+    assert client.calls[1][0] == "https://agents.test/api/ai-agents/v1/server/alerts?org=01ORG&unacknowledged=true"
+    assert client.calls[2] == (
+        "https://agents.test/api/ai-agents/v1/server/alerts/01AL/acknowledge",
+        {"method": "POST"},
+    )
+
+
+def test_the_policy_report_is_read_from_agent_server() -> None:
+    """The policy report moved to ai-agents; `/api/mcp/v1/policy` answers 404."""
+    client = Client()
+    client.responses = [Response({"scope": "organization", "scopes": [], "rules": [], "tools": []})]
+    client.get_mcp_effective_policy(agent="dla_agent", org="01ORG", team="01TEAM")
+    assert (
+        client.calls[0][0]
+        == "https://agents.test/api/ai-agents/v1/server/policy?agent=dla_agent&org=01ORG&team=01TEAM"
+    )
 
 
 def test_connected_agents_come_from_iam() -> None:

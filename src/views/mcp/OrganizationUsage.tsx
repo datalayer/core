@@ -21,7 +21,7 @@
  * off. The rows name the agents, biggest spender first, because that is the
  * order the question is asked in.
  *
- * **Unreadable is not zero.** A figure the gateway could not read is drawn
+ * **Unreadable is not zero.** A figure Agent Server could not read is drawn
  * as "not available" with the reason, never as a blank or a 0 — they look
  * the same in a dashboard and mean opposite things. For the same reason the
  * breakdown is hidden entirely when the total could not be read: the parts
@@ -77,7 +77,7 @@ const QUOTAS = [
   {
     key: 'callsPerMinute' as const,
     label: 'Calls per minute',
-    // The gateway reports this limit without a use, and says why: the
+    // Agent Server reports this limit without a use, and says why: the
     // windows are per subject, so an organization's "calls this minute" is
     // a sum over subjects that changes while it is being read.
     hint: 'The cap; refusals are where you meet it',
@@ -105,7 +105,7 @@ export const quotaTone = (
 /**
  * What the breakdown should show: the rows, nothing, or a refusal to guess.
  *
- * `unreadable` is not `empty`. The gateway sends no rows in both cases —
+ * `unreadable` is not `empty`. Agent Server sends no rows in both cases —
  * because nobody spent anything, or because it could not read the ledger —
  * and drawing them the same way tells a reader "your agents were quiet"
  * when the truth is "we cannot tell you". They act on that differently.

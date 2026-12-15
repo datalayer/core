@@ -65,6 +65,11 @@ class McpMixin:
         origin = mcp_gateway_origin(self.urls.datalayer_mcp_server_url)  # type: ignore[attr-defined]
         return f"{origin}/api/mcp/v1{path}{_query(parameters)}"
 
+    def _server_url(self, path: str = "", **parameters: Any) -> str:
+        """One of Agent Server's routes on ai-agents: what the gateway wrote is read there."""
+        origin = self.urls.ai_agents_url.rstrip("/")  # type: ignore[attr-defined]
+        return f"{origin}/api/ai-agents/v1/server{path}{_query(parameters)}"
+
     def _mcp_service_url(self, path: str) -> str:
         origin = mcp_gateway_origin(self.urls.datalayer_mcp_server_url)  # type: ignore[attr-defined]
         return f"{origin}/api/mcp{path}"
@@ -164,9 +169,9 @@ class McpMixin:
     def get_mcp_activity(
         self, *, org: str | None = None, team: str | None = None
     ) -> McpActivity:
-        """What is going on for the caller, or for an organization they own."""
+        """What is going on for the caller, or for an organization they own (Agent Server)."""
         response = self._fetch(  # type: ignore[attr-defined]
-            self._mcp_url("/activity", org=org, team=team), method="GET"
+            self._server_url("/activity", org=org, team=team), method="GET"
         )
         return McpActivity.model_validate(response.json())
 
@@ -189,7 +194,7 @@ class McpMixin:
         limit: int = 50,
     ) -> McpAuditEventList:
         response = self._fetch(  # type: ignore[attr-defined]
-            self._mcp_url(
+            self._server_url(
                 "/audit",
                 org=org,
                 team=team,
@@ -201,7 +206,7 @@ class McpMixin:
                 outcome=outcome,
                 since=since,
                 until=until,
-                task_id=task_id,
+                task=task_id,
                 trace_id=trace_id,
                 cursor=cursor,
                 limit=limit,
@@ -227,7 +232,7 @@ class McpMixin:
         """The rows the filters select, whole, as one JSONL or CSV document."""
         accept = "text/csv" if format == "csv" else "application/x-ndjson"
         response = self._fetch(  # type: ignore[attr-defined]
-            self._mcp_url(
+            self._server_url(
                 "/audit",
                 org=org,
                 team=team,
@@ -252,8 +257,9 @@ class McpMixin:
         org: str | None = None,
         team: str | None = None,
     ) -> McpEffectivePolicy:
+        """What this token may do, rule by rule: Agent Server's report (`/server/policy`)."""
         response = self._fetch(  # type: ignore[attr-defined]
-            self._mcp_url("/policy", agent=agent, org=org, team=team), method="GET"
+            self._server_url("/policy", agent=agent, org=org, team=team), method="GET"
         )
         return McpEffectivePolicy.model_validate(response.json())
 
@@ -266,7 +272,7 @@ class McpMixin:
     ) -> McpAlertList:
         """The alert rules that fired, for an organization's owners and auditors."""
         response = self._fetch(  # type: ignore[attr-defined]
-            self._mcp_url(
+            self._server_url(
                 "/alerts",
                 org=org,
                 scope=team,
@@ -279,7 +285,7 @@ class McpMixin:
     def acknowledge_mcp_alert(self, alert_uid: str) -> McpAlert:
         """Mark one alert as seen. Idempotent; the first acknowledgement stands."""
         response = self._fetch(  # type: ignore[attr-defined]
-            self._mcp_url(f"/alerts/{alert_uid}/acknowledge"), method="POST"
+            self._server_url(f"/alerts/{alert_uid}/acknowledge"), method="POST"
         )
         return McpAlert.model_validate(response.json())
 

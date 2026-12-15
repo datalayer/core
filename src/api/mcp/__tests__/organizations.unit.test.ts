@@ -19,9 +19,14 @@
  * to the sum.
  */
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as DatalayerApi from '../../DatalayerApi';
 import { fromWire } from '../gateway';
-import type { McpOrganizationOverview } from '../organizations';
+import {
+  getOrganizationMcpOverview,
+  getOrganizationMcpUsage,
+  type McpOrganizationOverview,
+} from '../organizations';
 
 const wire = {
   org_uid: 'org-a',
@@ -57,5 +62,49 @@ describe('the overview’s refusals', () => {
       by_reason: { rate_limit: 3 },
     });
     expect(asMap.byReason).toEqual({ rateLimit: 3 });
+  });
+});
+
+describe('where the organization pages are read', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('reads the overview from Agent Server', async () => {
+    const request = vi
+      .spyOn(DatalayerApi, 'requestDatalayerAPI')
+      .mockResolvedValue(wire);
+    await getOrganizationMcpOverview(
+      'token',
+      'org-a',
+      { team: 'team-1' },
+      'https://agents.test',
+    );
+    expect(request).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: 'https://agents.test/api/ai-agents/v1/server/organizations/org-a/overview?team=team-1',
+        method: 'GET',
+      }),
+    );
+  });
+
+  it('reads the usage from Agent Server', async () => {
+    const request = vi
+      .spyOn(DatalayerApi, 'requestDatalayerAPI')
+      .mockResolvedValue({
+        org_uid: 'org-a',
+        window: { seconds: 86400 },
+        quotas: {},
+      });
+    await getOrganizationMcpUsage(
+      'token',
+      'org-a',
+      { team: 'team-1' },
+      'https://agents.test',
+    );
+    expect(request).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: 'https://agents.test/api/ai-agents/v1/server/organizations/org-a/usage?team=team-1',
+        method: 'GET',
+      }),
+    );
   });
 });

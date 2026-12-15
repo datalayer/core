@@ -151,6 +151,10 @@ const useMcpServerUrl = () =>
 
 const useIamUrl = () => useCoreStore(state => state.configuration.iamUrl);
 
+/** ai-agents, where Agent Server reads what the gateway wrote (the audit). */
+const useAiAgentsUrl = () =>
+  useCoreStore(state => state.configuration.aiAgentsUrl);
+
 const useOtelUrl = () => useCoreStore(state => state.configuration.otelUrl);
 
 // -- Tasks -----------------------------------------------------------------
@@ -338,11 +342,11 @@ export const useMcpActivity = (
   options: { enabled?: boolean; pollIntervalMs?: number | false } = {},
 ) => {
   const token = useIAMStore(state => state.token);
-  const mcpUrl = useMcpServerUrl();
+  const aiAgentsUrl = useAiAgentsUrl();
   return useQuery<McpActivity>({
     queryKey: queryKeys.mcp.activity(filters),
-    queryFn: () => getMcpActivity(token ?? '', filters, mcpUrl),
-    enabled: Boolean(token && mcpUrl) && (options.enabled ?? true),
+    queryFn: () => getMcpActivity(token ?? '', filters, aiAgentsUrl),
+    enabled: Boolean(token && aiAgentsUrl) && (options.enabled ?? true),
     staleTime: 5_000,
     /*
      * A poll that cannot succeed stops polling.
@@ -399,11 +403,11 @@ export const useAuditEvents = (
   options: { enabled?: boolean } = {},
 ) => {
   const token = useIAMStore(state => state.token);
-  const mcpUrl = useMcpServerUrl();
+  const aiAgentsUrl = useAiAgentsUrl();
   return useQuery<McpAuditEventList>({
     queryKey: queryKeys.mcp.auditList(filters),
-    queryFn: () => listAuditEvents(token ?? '', filters, mcpUrl),
-    enabled: Boolean(token && mcpUrl) && (options.enabled ?? true),
+    queryFn: () => listAuditEvents(token ?? '', filters, aiAgentsUrl),
+    enabled: Boolean(token && aiAgentsUrl) && (options.enabled ?? true),
     staleTime: 30_000,
     placeholderData: previous => previous,
   });
@@ -412,7 +416,7 @@ export const useAuditEvents = (
 /** The whole selection as one JSONL or CSV document, on demand. */
 export const useAuditExport = () => {
   const token = useIAMStore(state => state.token);
-  const mcpUrl = useMcpServerUrl();
+  const aiAgentsUrl = useAiAgentsUrl();
   return useMutation<
     string,
     Error,
@@ -422,7 +426,7 @@ export const useAuditExport = () => {
     }
   >({
     mutationFn: ({ filters = {}, format = 'jsonl' }) =>
-      exportAuditEvents(token ?? '', filters, format, mcpUrl),
+      exportAuditEvents(token ?? '', filters, format, aiAgentsUrl),
   });
 };
 
@@ -435,12 +439,12 @@ export const useEffectivePolicy = (
   options: { enabled?: boolean } = {},
 ) => {
   const token = useIAMStore(state => state.token);
-  const mcpUrl = useMcpServerUrl();
+  const aiAgentsUrl = useAiAgentsUrl();
   const policyFilters = { agent, ...filters };
   return useQuery<McpEffectivePolicy>({
     queryKey: queryKeys.mcp.policy(policyFilters),
-    queryFn: () => getEffectivePolicy(token ?? '', policyFilters, mcpUrl),
-    enabled: Boolean(token && mcpUrl) && (options.enabled ?? true),
+    queryFn: () => getEffectivePolicy(token ?? '', policyFilters, aiAgentsUrl),
+    enabled: Boolean(token && aiAgentsUrl) && (options.enabled ?? true),
     staleTime: 60_000,
   });
 };
@@ -452,7 +456,7 @@ export const useEffectivePolicy = (
  *
  * Read on demand and kept for a minute: an administrator reads it, acts, and
  * comes back — it is not a live pane, and a page that re-asked every ten
- * seconds would cost the gateway three bounded queries for nothing.
+ * seconds would cost Agent Server bounded queries for nothing.
  */
 export const useOrgMcpOverview = (
   orgUid?: string,
@@ -460,12 +464,13 @@ export const useOrgMcpOverview = (
   options: { enabled?: boolean } = {},
 ) => {
   const token = useIAMStore(state => state.token);
-  const mcpUrl = useMcpServerUrl();
+  const aiAgentsUrl = useAiAgentsUrl();
   return useQuery<McpOrganizationOverview>({
     queryKey: queryKeys.mcp.orgOverview(orgUid ?? '', filters),
     queryFn: () =>
-      getOrganizationMcpOverview(token ?? '', orgUid!, filters, mcpUrl),
-    enabled: Boolean(token && mcpUrl && orgUid) && (options.enabled ?? true),
+      getOrganizationMcpOverview(token ?? '', orgUid!, filters, aiAgentsUrl),
+    enabled:
+      Boolean(token && aiAgentsUrl && orgUid) && (options.enabled ?? true),
     staleTime: 60_000,
   });
 };
@@ -484,12 +489,13 @@ export const useOrgMcpUsage = (
   options: { enabled?: boolean } = {},
 ) => {
   const token = useIAMStore(state => state.token);
-  const mcpUrl = useMcpServerUrl();
+  const aiAgentsUrl = useAiAgentsUrl();
   return useQuery<McpOrganizationUsage>({
     queryKey: queryKeys.mcp.orgUsage(orgUid ?? '', filters),
     queryFn: () =>
-      getOrganizationMcpUsage(token ?? '', orgUid!, filters, mcpUrl),
-    enabled: Boolean(token && mcpUrl && orgUid) && (options.enabled ?? true),
+      getOrganizationMcpUsage(token ?? '', orgUid!, filters, aiAgentsUrl),
+    enabled:
+      Boolean(token && aiAgentsUrl && orgUid) && (options.enabled ?? true),
     staleTime: 60_000,
   });
 };
