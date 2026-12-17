@@ -488,13 +488,24 @@ const STUDIO_SHELL_ENTRIES = [
   '/studio/stages',
 ];
 
+/**
+ * The pages under `/agents` in the Studio's sidebar, after its Agents: the
+ * agents to start from, and what an agent knows. `/studio/context` draws the
+ * second too.
+ */
+const STUDIO_SHELL_AGENT_PAGES: readonly string[] = [
+  '/agents/catalog',
+  '/agents/context',
+  '/studio/context',
+];
+
 /** Whether a path is one of the Studio shell's own pages; the other `/studio/…` are the Agent shell's. */
 export function isStudioShellPath(path: string): boolean {
   return (
     path === '/studio' ||
     path === '/studio/' ||
     path === '/studio/agents' ||
-    STUDIO_SHELL_ENTRIES.some(
+    [...STUDIO_SHELL_ENTRIES, ...STUDIO_SHELL_AGENT_PAGES].some(
       entry => path === entry || path.startsWith(`${entry}/`),
     )
   );
@@ -521,6 +532,9 @@ export function isBenchmarksShellPath(path: string): boolean {
  * that are not the Studio shell's own.
  */
 export function isAgentShellPath(path: string): boolean {
+  if (isStudioShellPath(path)) {
+    return false;
+  }
   if (path === '/agents' || path === '/agents/') {
     return true;
   }
@@ -538,7 +552,7 @@ export function isAgentShellPath(path: string): boolean {
   if (isHostedAgentRoute(path)) {
     return true;
   }
-  return path.startsWith('/studio/') && !isStudioShellPath(path);
+  return path.startsWith('/studio/');
 }
 
 /**
