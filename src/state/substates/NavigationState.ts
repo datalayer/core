@@ -10,7 +10,7 @@
  * same thing. It answers five questions:
  *
  * - **the shell** — Home, Agent Ready, Agent Studio, Agent Server, Seed
- *   Agents, Agent, Spaces, Agentify, Research, Admin or Benchmarks;
+ *   Agents, Spaces, Agentify, Research or Admin;
  * - **the page each shell was left on**, so switching shells returns the
  *   reader to their work rather than to a landing page;
  *   {@link useNavigate} records it on every navigation;
@@ -40,27 +40,24 @@ import { registerSessionState } from '../sessionEnd';
  * `overview` is *Home*, at `/home`: where a reader lands after signing in,
  * what the root opens, and the default for somebody who has not chosen. It
  * sums up the three products beside it: `ready` is *Agent Ready*, the audits
- * of a website's readiness for agents, at `/agent-ready`; `studio` is *Agent
+ * of a website's readiness for agents, at `/agent-ready`, and the benchmarks,
+ * their runs, reports and investigations, and the evals, which say how ready
+ * an agent is, at their own addresses (`/benchmarks`, `/evals`); `studio` is *Agent
  * Studio*; `server` is *Agent Server*, the business's agent and the ways it is
  * reached, at `/agent-server`, and what runs behind it: every address no
  * other shell claims is its own, the platform's pages at their own addresses
- * among them (the compute at `/compute`, MCP at `/mcp`, the monitoring at
- * `/agents/monitoring`, the telemetry at `/agents/telemetry`).
+ * among them (the compute at `/compute`, the protocols at `/agents/protocols`,
+ * the teams at `/agent-teams`, the policies at `/agents/policies`, the
+ * monitoring at `/agents/monitoring`).
  *
  * `agents` is the seed agents, shown as *Seed Agents*, at `/seed-agents`: the
  * agents put in front of a person. Its pages are `/seed-agents` and what is
  * under it (`/seed-agents/integrations`), and the categories with their
  * agents at the public landing's addresses (`/agents/personal/shopper`).
  *
- * `apps` is the Agent shell: the agents built by spec, by drag and drop or in
- * Python, under the Agent sidebar. It opens at `/agents`; its pages are the
- * sidebar's (`/agents/<page>`, {@link AGENT_SHELL_PAGES}), a hosted agent at
- * `/agents/<slug>`, and the app pages under `/studio/…` that are not the
- * Studio shell's own.
- * `benchmarks` is the benchmarks, their runs, reports and investigations, and
- * the evals, under a sidebar of their own, at `/benchmarks`.
- *
- * `studio` is where scenes, battles and stages are composed, at `/studio`.
+ * `studio` is where agents are built and scenes, battles and stages are
+ * composed, at `/studio`; the pages that build an agent are its own under
+ * `/agents` too (`/agents/my`, `/agents/new`, `/agents/catalog`).
  * `spaces` is the spaces and what they hold; `agentify` is the
  * business cases; `research` is the research areas, each one a space of the
  * `datalayer-research` organization, at `/research`; `admin` is the
@@ -75,9 +72,7 @@ export type NavigationView =
   | 'spaces'
   | 'agentify'
   | 'research'
-  | 'admin'
-  | 'apps'
-  | 'benchmarks';
+  | 'admin';
 
 /** The shells, and where each one opens when it has not been visited. */
 export const NAVIGATION_VIEW_HOMES: Record<NavigationView, string> = {
@@ -90,8 +85,6 @@ export const NAVIGATION_VIEW_HOMES: Record<NavigationView, string> = {
   agentify: '/agentify',
   research: '/research',
   admin: '/admin',
-  apps: '/agents',
-  benchmarks: '/benchmarks',
 };
 
 /** Well-known view identifiers for {@link NavigationState.tabsByView}. */
@@ -163,9 +156,7 @@ const isView = (value: unknown): value is NavigationView =>
   value === 'spaces' ||
   value === 'agentify' ||
   value === 'research' ||
-  value === 'admin' ||
-  value === 'apps' ||
-  value === 'benchmarks';
+  value === 'admin';
 
 function readCookie(name: string): string | undefined {
   if (typeof document === 'undefined') {
@@ -292,11 +283,11 @@ export function isRememberableRoute(route: string): boolean {
 }
 
 /**
- * The Agent sidebar's own pages under `/agents`, from `/agents/home` to
- * `/agents/usage`.
+ * The pages under `/agents` that are about the reader's own agents: the
+ * Studio's, where they are built, and Agent Server's, where they run
+ * ({@link viewForRoute}).
  */
 export const AGENT_SHELL_PAGES: readonly string[] = [
-  'home',
   'playground',
   // My Agents (`/agents/my`) and New Agent (`/agents/new`).
   'my',
@@ -323,25 +314,12 @@ export const AGENT_SHELL_PAGES: readonly string[] = [
   // The Permissions page (`/agents/permissions`): tools, skills and guards by level.
   'permissions',
   'plays',
-  // Interactions, after Plays in Ship: the Agent shell's, so Agent Server never returns to it.
   'interactions',
   // The running agents and each agent's page (`/agents/runtimes/<runtime>/<tab>`):
-  // the Agent shell's, so the Agent Server button never comes back to an agent.
+  // the Studio's, with My Agents, so the Agent Server button never comes back to an agent.
   'runtimes',
   'shields',
   'usage',
-];
-
-/**
- * The Agent shell's pages outside `/agents`: Agent Teams (`/agent-teams`, a
- * team's page, a new team), listed in the Agent sidebar right after My Agents,
- * and Schedules (`/schedules`, its runs), in Ship before Plays: what runs the
- * notebooks and the Agent Flows on a calendar. The Agent Server button never
- * comes back to either.
- */
-export const AGENT_SHELL_OUTSIDE_ROUTES: readonly string[] = [
-  '/agent-teams',
-  '/schedules',
 ];
 
 /** The Seed Agents shell's categories, each with its agents beneath: `/agents/personal/shopper`. */
@@ -353,7 +331,7 @@ export const AGENTS_SHELL_CATEGORIES = [
 
 /**
  * Every segment `/agents` holds for a page of its own, which a hosted agent's
- * `/agents/<slug>` can therefore never be: the Agent sidebar's pages, the
+ * `/agents/<slug>` can therefore never be: the agents' own pages, the
  * Seed Agents shell's categories, the platform's other `/agents/…` pages, and the
  * site's pages read signed in under `/agents` (`/agents/about`…).
  * ai-agents reserves the same addresses (`datalayer_common.reserved.agent_addresses`).
@@ -369,6 +347,8 @@ export const AGENTS_RESERVED_SLUGS: readonly string[] = [
   'durables',
   'events',
   'guardrails',
+  // The former home of the agents' shell: never a hosted agent's address.
+  'home',
   'launching',
   'memories',
   'monitoring',
@@ -408,7 +388,7 @@ const AGENT_SLUG = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 /**
  * Whether a page is a hosted agent, run at its address — `/agents/<slug>` or
  * `/agents/<slug>/preview/<version>` — rather than a page of `/agents`. It is
- * visited, not returned to: the Agent shell never reopens on one.
+ * visited, not returned to: no shell reopens on one.
  */
 export function isHostedAgentRoute(route: string): boolean {
   const match = /^\/agents\/([^/]+)(?:\/preview\/[^/]+)?\/?$/.exec(
@@ -454,9 +434,22 @@ export function isOverviewShellPath(path: string): boolean {
   return path === '/' || path === '/home' || path.startsWith('/home/');
 }
 
-/** Whether a path is the Agent Ready shell's: `/agent-ready` and what is under it. */
+/**
+ * Agent Ready's addresses: its own, and those of what says how ready an agent
+ * is (the benchmarks with their runs, reports and investigations, the evals).
+ */
+const READY_ROUTES = [
+  '/agent-ready',
+  '/benchmarks',
+  '/benchmark/runs',
+  '/evals',
+];
+
+/** Whether a path is the Agent Ready shell's: one of {@link READY_ROUTES}, or under it. */
 export function isReadyShellPath(path: string): boolean {
-  return path === '/agent-ready' || path.startsWith('/agent-ready/');
+  return READY_ROUTES.some(
+    route => path === route || path.startsWith(`${route}/`),
+  );
 }
 
 /**
@@ -481,78 +474,32 @@ export function isAgentsShellPath(path: string): boolean {
   return (AGENTS_SHELL_CATEGORIES as readonly string[]).includes(first);
 }
 
-/** The Studio shell's own pages: `/studio` (its Home), `/studio/agents`, and its entries. */
-const STUDIO_SHELL_ENTRIES = [
-  '/studio/scenes',
-  '/studio/battles',
-  '/studio/stages',
-];
-
 /**
- * The pages under `/agents` in the Studio's sidebar, after its Agents: the
- * agents to start from, and what an agent knows. `/studio/context` draws the
- * second too.
+ * The Studio's pages under `/agents`: the reader's agents, a new one, a
+ * running one, the agents to start from, what an agent knows, and what an
+ * agent is built from and tried with.
  */
 const STUDIO_SHELL_AGENT_PAGES: readonly string[] = [
-  '/agents/catalog',
-  '/agents/context',
-  '/studio/context',
+  'my',
+  'new',
+  'runtimes',
+  'catalog',
+  'context',
+  'shared',
+  'skills',
+  'contents',
+  'evalsets',
+  'runs',
+  'reports',
 ];
 
-/** Whether a path is one of the Studio shell's own pages; the other `/studio/…` are the Agent shell's. */
+/** Whether a path is the Studio shell's: `/studio` and what is under it, and the pages under `/agents` that build an agent. */
 export function isStudioShellPath(path: string): boolean {
-  return (
-    path === '/studio' ||
-    path === '/studio/' ||
-    path === '/studio/agents' ||
-    [...STUDIO_SHELL_ENTRIES, ...STUDIO_SHELL_AGENT_PAGES].some(
-      entry => path === entry || path.startsWith(`${entry}/`),
-    )
-  );
-}
-
-/** The benchmarks, their runs, reports and investigations, and the evals: the Benchmarks shell's. */
-const BENCHMARK_ROUTES = [
-  '/benchmarks',
-  '/evals',
-  '/benchmark/runs',
-  '/benchmarks/investigations',
-];
-
-/** Whether a path is the Benchmarks shell's: the benchmarks, their runs, reports and investigations, and the evals. */
-export function isBenchmarksShellPath(path: string): boolean {
-  return BENCHMARK_ROUTES.some(
-    route => path === route || path.startsWith(`${route}/`),
-  );
-}
-
-/**
- * Whether a path is the Agent shell's: `/agents`, the Agent sidebar's pages
- * (`/agents/<page>…`), a hosted agent, and the app pages under `/studio/…`
- * that are not the Studio shell's own.
- */
-export function isAgentShellPath(path: string): boolean {
-  if (isStudioShellPath(path)) {
-    return false;
-  }
-  if (path === '/agents' || path === '/agents/') {
+  if (path === '/studio' || path.startsWith('/studio/')) {
     return true;
   }
   const page = /^\/agents\/([^/]+)/.exec(path)?.[1];
-  if (page && AGENT_SHELL_PAGES.includes(page)) {
-    return true;
-  }
-  if (
-    AGENT_SHELL_OUTSIDE_ROUTES.some(
-      route => path === route || path.startsWith(`${route}/`),
-    )
-  ) {
-    return true;
-  }
-  if (isHostedAgentRoute(path)) {
-    return true;
-  }
-  return path.startsWith('/studio/');
+  return Boolean(page && STUDIO_SHELL_AGENT_PAGES.includes(page));
 }
 
 /**
@@ -581,12 +528,6 @@ export function viewForRoute(
   }
   if (isAgentsShellPath(path)) {
     return 'agents';
-  }
-  if (isBenchmarksShellPath(path)) {
-    return 'benchmarks';
-  }
-  if (isAgentShellPath(path)) {
-    return 'apps';
   }
   // The Studio. The settings and the agentspecs catalogue are read from it,
   // with its sidebar beside them, when no shell is current.
