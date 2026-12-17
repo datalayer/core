@@ -493,9 +493,14 @@ const STUDIO_SHELL_AGENT_PAGES: readonly string[] = [
   'reports',
 ];
 
-/** Whether a path is the Studio shell's: `/studio` and what is under it, and the pages under `/agents` that build an agent. */
+/** Whether a path is the Studio shell's: `/studio` and what is under it, the rankings of its battles, and the pages under `/agents` that build an agent. */
 export function isStudioShellPath(path: string): boolean {
-  if (path === '/studio' || path.startsWith('/studio/')) {
+  if (
+    path === '/studio' ||
+    path.startsWith('/studio/') ||
+    path === '/rankings' ||
+    path.startsWith('/rankings/')
+  ) {
     return true;
   }
   const page = /^\/agents\/([^/]+)/.exec(path)?.[1];
