@@ -144,13 +144,16 @@ def _listed(user: dict[str, object]) -> dict[str, object]:
     and no listing of this command line prints one.
     """
     roles = user.get("roles_ss") or user.get("roles") or []
-    return {
+    listed: dict[str, object] = {
         "handle": str(user.get("handle_s") or user.get("handle") or ""),
         "first_name": str(user.get("first_name_t") or user.get("first_name") or ""),
         "last_name": str(user.get("last_name_t") or user.get("last_name") or ""),
         "uid": str(user.get("uid") or ""),
         "roles": [str(role) for role in roles] if isinstance(roles, list) else [],
     }
+    if user.get("suspended_ts_dt"):
+        listed["suspended"] = str(user["suspended_ts_dt"])
+    return listed
 
 
 @app.command(name="ls")
@@ -196,8 +199,10 @@ def users_ls(
         table.add_column("UID")
         table.add_column("Roles")
         for user in users:
+            suspended = user.get("suspended")
             table.add_row(
-                str(user["handle"]),
+                str(user["handle"])
+                + (f" [red](suspended since {suspended})[/red]" if suspended else ""),
                 f"{user['first_name']} {user['last_name']}".strip(),
                 str(user["uid"]),
                 ", ".join(user["roles"]) or "-",  # type: ignore[arg-type]
@@ -388,6 +393,148 @@ def _credits(
             _say_refusal(written)
         console.print(
             f"[green]{account} ({uid}): {balance:,.2f} credits, now {target:,.2f}.[/green]"
+        )
+    except typer.Exit:
+        raise
+    except requests.exceptions.RequestException as e:
+        console.print(f"[red]Request error: {e}[/red]")
+        raise typer.Exit(1)
+
+
+def _suspension(response: requests.Response) -> dict[str, Any]:
+    """
+    What IAM answers a suspension or an unsuspension with.
+    """
+    body = response.json() or {}
+    return body.get("suspension") or body.get("data") or {}
+
+
+@app.command(name="suspend")
+def users_suspend(
+    account: str = ACCOUNT_ARGUMENT,
+    reason: str = typer.Option(
+        ..., "--reason", help="Why the account is suspended, kept on its record."
+    ),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Do not ask for confirmation."),
+    api_key: Optional[str] = API_KEY_OPTION,
+) -> None:
+    """
+    Suspend an account (platform administrators only).
+
+    The account, and the organizations it alone owns, can do nothing on any
+    service from now on. Its API keys, OAuth grants, service principals and
+    its organizations' service agents are revoked for good; nothing is
+    deleted. Running workloads are listed, not stopped: terminate them
+    separately. IAM refuses an administrator suspending their own account,
+    an unknown account and a caller who is not a platform administrator, in
+    a sentence printed as it is.
+    """
+    if not reason.strip():
+        console.print("[red]--reason says why the account is suspended.[/red]")
+        raise typer.Exit(1)
+    try:
+        client = DatalayerClient(api_key=api_key)
+        uid = _account_uid(client, account)
+        if not yes and not typer.confirm(
+            f"Suspend {account} ({uid}) and revoke its credentials for good?"
+        ):
+            raise typer.Exit(0)
+        response = requests.post(
+            f"{client.urls.iam_url}/api/iam/v1/users/{uid}/suspend",
+            headers=_iam_headers(client),
+            json={"reason": reason.strip()},
+            timeout=60,
+        )
+        if not response.ok:
+            _say_refusal(response)
+        done = _suspension(response)
+        if done.get("already_suspended"):
+            console.print(
+                f"[yellow]{account} ({uid}) was already suspended since "
+                f"{done.get('suspended_ts_dt')}: its credentials were revoked again.[/yellow]"
+            )
+        else:
+            console.print(
+                f"[green]{account} ({uid}) is suspended since {done.get('suspended_ts_dt')}.[/green]"
+            )
+        revoked = done.get("revoked") or {}
+        agents = revoked.get("service_agents") or []
+        console.print(
+            f"Revoked: {int(revoked.get('api_keys') or 0)} API keys, "
+            f"{int(revoked.get('oauth_grants') or 0)} OAuth grants, "
+            f"{len(agents) if isinstance(agents, list) else int(agents)} service agents."
+        )
+        suspended_orgs = done.get("organizations_suspended") or []
+        console.print(
+            "Organizations suspended: "
+            + (", ".join(str(o) for o in suspended_orgs) or "none")
+            + "."
+        )
+        for organization in done.get("organizations_not_suspended") or []:
+            console.print(
+                f"Organization not suspended: {organization.get('uid')}: {organization.get('why')}"
+            )
+        running = done.get("running") or []
+        if not running:
+            console.print("No running workloads.")
+            return
+        table = Table(title="Still running")
+        for column in ("Account", "Type", "UID", "Name", "Cluster"):
+            table.add_column(column)
+        for workload in running:
+            table.add_row(
+                str(workload.get("account_uid") or ""),
+                str(workload.get("resource_type") or ""),
+                str(workload.get("resource_uid") or ""),
+                str(workload.get("resource_given_name") or "-"),
+                str(workload.get("cluster") or "-"),
+            )
+        console.print(table)
+        console.print(
+            f"[yellow]{len(running)} workloads are still running: "
+            "a suspension does not stop them, terminate them separately.[/yellow]"
+        )
+    except typer.Exit:
+        raise
+    except requests.exceptions.RequestException as e:
+        console.print(f"[red]Request error: {e}[/red]")
+        raise typer.Exit(1)
+
+
+@app.command(name="unsuspend")
+def users_unsuspend(
+    account: str = ACCOUNT_ARGUMENT,
+    api_key: Optional[str] = API_KEY_OPTION,
+) -> None:
+    """
+    Unsuspend an account and the organizations suspended with it
+    (platform administrators only).
+
+    What the suspension revoked is not restored: the person signs in again
+    and makes new API keys. IAM refuses an account that is not suspended,
+    in a sentence printed as it is.
+    """
+    try:
+        client = DatalayerClient(api_key=api_key)
+        uid = _account_uid(client, account)
+        response = requests.post(
+            f"{client.urls.iam_url}/api/iam/v1/users/{uid}/unsuspend",
+            headers=_iam_headers(client),
+            timeout=60,
+        )
+        if not response.ok:
+            _say_refusal(response)
+        done = _suspension(response)
+        organizations = done.get("organizations_unsuspended") or []
+        console.print(f"[green]{account} ({uid}) is unsuspended.[/green]")
+        console.print(
+            "Organizations unsuspended: "
+            + (", ".join(str(o) for o in organizations) or "none")
+            + "."
+        )
+        console.print(
+            "Revoked credentials are not restored: the person signs in again "
+            "and makes new API keys."
         )
     except typer.Exit:
         raise

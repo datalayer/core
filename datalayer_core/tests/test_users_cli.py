@@ -489,3 +489,159 @@ def test_credits_show_says_what_reservations_hold_by_cluster_and_state(
         ["credits", "show", "01M4BDHQWKVGT55RS5AQPC430T", "--reservations"],
     )
     assert "01B" in listed.stdout
+
+
+_TARGET = "01M4BDHQWKVGT55RS5AQPC430T"
+
+
+def _posting(monkeypatch: pytest.MonkeyPatch, response: _Response) -> list[Any]:
+    """
+    Every POST the command sends, answered with `response`.
+    """
+    sent: list[Any] = []
+
+    def post(url: str, **kwargs: Any) -> _Response:
+        sent.append((url, kwargs.get("json")))
+        return response
+
+    monkeypatch.setattr(users, "DatalayerClient", _Client)
+    monkeypatch.setattr(users.requests, "post", post)
+    return sent
+
+
+_SUSPENDED = {
+    "success": True,
+    "message": "The account is suspended.",
+    "suspension": {
+        "uid": _TARGET,
+        "suspended_ts_dt": "2026-12-18T10:00:00Z",
+        "already_suspended": False,
+        "organizations_suspended": ["01ORGALONE"],
+        "organizations_not_suspended": [
+            {"uid": "01ORGSHARED", "why": "Another member owns it too."}
+        ],
+        "revoked": {"api_keys": 3, "oauth_grants": 2, "service_agents": ["01SA"]},
+        "running": [
+            {
+                "account_uid": _TARGET,
+                "resource_uid": "01RUNTIME",
+                "resource_type": "runtime",
+                "resource_given_name": "notebook",
+                "cluster": "run1",
+            }
+        ],
+    },
+}
+
+
+def test_suspend_posts_the_reason_and_says_what_was_done(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sent = _posting(monkeypatch, _Response(200, _SUSPENDED))
+    answer = CliRunner().invoke(
+        users.app,
+        ["suspend", _TARGET, "--reason", "abuse of the free tier", "--yes"],
+        env={"COLUMNS": "160"},
+    )
+    said = " ".join(answer.stdout.split())
+    assert answer.exit_code == 0, answer.stdout
+    assert sent == [
+        (
+            f"https://iam.test/api/iam/v1/users/{_TARGET}/suspend",
+            {"reason": "abuse of the free tier"},
+        )
+    ]
+    assert "is suspended since 2026-12-18T10:00:00Z" in said
+    assert "Revoked: 3 API keys, 2 OAuth grants, 1 service agents." in said
+    assert "Organizations suspended: 01ORGALONE." in said
+    assert "01ORGSHARED" in said and "01RUNTIME" in said
+    assert "terminate them separately" in said
+    assert "token-never-printed" not in said
+
+
+def test_suspend_asks_for_confirmation_and_sends_nothing_when_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sent = _posting(monkeypatch, _Response(200, _SUSPENDED))
+    answer = CliRunner().invoke(
+        users.app, ["suspend", _TARGET, "--reason", "abuse"], input="n\n"
+    )
+    assert answer.exit_code == 0
+    assert sent == []
+
+
+def test_suspend_needs_a_reason(monkeypatch: pytest.MonkeyPatch) -> None:
+    sent = _posting(monkeypatch, _Response(200, _SUSPENDED))
+    missing = CliRunner().invoke(users.app, ["suspend", _TARGET, "--yes"])
+    blank = CliRunner().invoke(
+        users.app, ["suspend", _TARGET, "--reason", "  ", "--yes"]
+    )
+    assert missing.exit_code != 0 and blank.exit_code == 1
+    assert sent == []
+
+
+def test_suspend_prints_iams_refusal_and_exits_1(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _posting(
+        monkeypatch,
+        _Response(
+            400, {"detail": "An administrator does not suspend their own account."}
+        ),
+    )
+    answer = CliRunner().invoke(
+        users.app, ["suspend", _TARGET, "--reason", "abuse", "--yes"]
+    )
+    assert answer.exit_code == 1
+    assert "does not suspend their own account" in answer.stdout
+
+
+def test_unsuspend_says_revoked_credentials_stay_revoked(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sent = _posting(
+        monkeypatch,
+        _Response(
+            200,
+            {
+                "success": True,
+                "suspension": {
+                    "uid": _TARGET,
+                    "organizations_unsuspended": ["01ORGALONE"],
+                },
+            },
+        ),
+    )
+    answer = CliRunner().invoke(users.app, ["unsuspend", _TARGET])
+    said = " ".join(answer.stdout.split())
+    assert answer.exit_code == 0, answer.stdout
+    assert sent == [(f"https://iam.test/api/iam/v1/users/{_TARGET}/unsuspend", None)]
+    assert "is unsuspended" in said and "01ORGALONE" in said
+    assert "Revoked credentials are not restored" in said
+
+
+def test_unsuspend_prints_iams_refusal_and_exits_1(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _posting(monkeypatch, _Response(400, {"detail": "This account is not suspended."}))
+    answer = CliRunner().invoke(users.app, ["unsuspend", _TARGET])
+    assert answer.exit_code == 1
+    assert "This account is not suspended." in answer.stdout
+
+
+def test_ls_shows_a_suspended_account(monkeypatch: pytest.MonkeyPatch) -> None:
+    found = {
+        "data": {
+            "users": [
+                {
+                    "uid": "01ADA",
+                    "handle_s": "ada",
+                    "suspended_ts_dt": "2026-12-18T10:00:00Z",
+                }
+            ]
+        }
+    }
+    _searching(monkeypatch, _Response(200, found))
+    answer = CliRunner().invoke(users.app, ["ls"], env={"COLUMNS": "200"})
+    assert answer.exit_code == 0, answer.stdout
+    assert "suspended since 2026-12-18T10:00:00Z" in " ".join(answer.stdout.split())
