@@ -36,7 +36,7 @@ import { API_BASE_PATHS, DEFAULT_SERVICE_URLS } from '../constants';
 export const ORGANIZATION_ROLES = [
   'organization_owner',
   'organization_security_auditor',
-  'organization_user_reviewer',
+  'organization_usage_reviewer',
   'organization_member',
 ] as const;
 

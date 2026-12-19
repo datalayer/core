@@ -28,10 +28,12 @@ import {
   getIdentityProvider,
   IdentityProviderInvalid,
   listIdentityProviders,
+  ORGANIZATION_ROLES,
   updateIdentityProvider,
   verifyDomain,
   type IdentityProviderDraft,
 } from '../identityProviders';
+import { OrganizationRoles } from '../../../models/RolesOrganization';
 
 const IAM = 'https://iam.test';
 const ORG = '01ORG';
@@ -310,5 +312,15 @@ describe('identity providers', () => {
 
     await getDomainVerification('token', ORG, '01P', 'a b.com', IAM);
     expect(request.mock.calls[0][0].url).toContain('a%20b.com');
+  });
+
+  it('maps onto the organization roles accounts carry, by the same ids', () => {
+    expect([...ORGANIZATION_ROLES].sort()).toEqual(
+      OrganizationRoles.ALL_ROLES.map(role => role.id).sort(),
+    );
+    expect(ORGANIZATION_ROLES).toContain('organization_usage_reviewer');
+    expect(ORGANIZATION_ROLES as readonly string[]).not.toContain(
+      'organization_user_reviewer',
+    );
   });
 });
