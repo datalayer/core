@@ -125,3 +125,41 @@ def test_the_wordmark_is_green_stripes_and_letters() -> None:
     coloured = sum(span.end - span.start for span in art.spans)
     drawn = sum(len(line.strip()) for line in about.WORDMARK.splitlines())
     assert coloured >= drawn
+
+
+def test_the_mark_stands_under_the_wordmark(monkeypatch: pytest.MonkeyPatch) -> None:
+    from datalayer_core.cli import animations
+
+    lines = _page(100, monkeypatch=monkeypatch).splitlines()
+    under = lines.index(about.WORDMARK.splitlines()[-1].rstrip())
+    assert lines[under + 1] == ""
+    assert lines[under + 2 : under + 6] == animations.logo().plain.splitlines()
+    # A narrow terminal gets the one-line mark alone.
+    assert animations.LAYER not in _page(50, monkeypatch=monkeypatch)
+
+
+def test_the_mark_walks_one_column_a_step_feet_first() -> None:
+    from datalayer_core.cli import animations
+
+    rest = animations.logo(3).plain.splitlines()
+    assert rest == ["   ▄▄▄▄▄▄", "   ▄▄▄▄▄▄", "   ▄▄▄▄▄▄", "   ▀    ▀"]
+    strides = [
+        animations.logo(3, moved=moved).plain.splitlines()
+        for moved in animations.STRIDE
+    ]
+    assert [row.startswith("    ") for row in strides[0]] == [False, False, False, True]
+    assert strides[-1] == animations.logo(4).plain.splitlines()
+    assert all(line == line.rstrip() for stride in strides for line in stride)
+
+
+def test_nothing_moves_into_a_pipe(monkeypatch: pytest.MonkeyPatch) -> None:
+    import asyncio
+    import io
+
+    from datalayer_core.cli import animations
+
+    out = io.StringIO()
+    console = Console(file=out, force_terminal=False, width=100)
+    assert animations.can_animate(console) is False
+    asyncio.run(animations.walking_logo(console))
+    assert out.getvalue() == ""

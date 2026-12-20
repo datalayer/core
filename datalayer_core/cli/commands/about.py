@@ -3,6 +3,7 @@
 
 """About command for Datalayer CLI."""
 
+import asyncio
 import os
 import textwrap
 from pathlib import Path
@@ -14,6 +15,7 @@ from rich.console import Console
 from rich.text import Text
 
 from datalayer_core.__version import __version__
+from datalayer_core.cli.animations import logo, walking_logo
 
 # Create a Typer app for the about command
 app = typer.Typer()
@@ -128,17 +130,21 @@ def _account() -> str:
     return f"Signed in as {handle} on {server}" if handle else f"Signed in on {server}"
 
 
-def render(console: Console) -> None:
+def render(console: Console, animate: bool = False) -> None:
     """
-    Print the page: the wordmark, what Datalayer is, and where to find it.
+    Print the page: the wordmark, the mark under it, what Datalayer is, and where to find it.
 
     Parameters
     ----------
     console : Console
         Where the page goes. Its width chooses the wordmark or the mark, and
         it drops the colours itself when NO_COLOR is set or it is no terminal.
+    animate : bool
+        Play the mark under the wordmark before it comes to rest: only on a
+        terminal wide enough for the wordmark, and never into a pipe.
     """
     width = min(console.width, WIDTH)
+    wide = console.width >= NARROW
     facts = (
         ("Version", __version__),
         ("Site", SITE_URL),
@@ -147,19 +153,35 @@ def render(console: Console) -> None:
         ("Account", _account()),
     )
     label = max(len(name) for name, _ in facts)
+    head = Text()
+    head.append("\n")
+    head.append_text(_wordmark() if wide else _mark())
     page = Text()
+    if wide:
+        # The mark under the wordmark, where the animation leaves it.
+        page.append("\n")
+        page.append_text(logo())
+        page.append("\n")
     page.append("\n")
-    page.append_text(_wordmark() if console.width >= NARROW else _mark())
-    page.append("\n\n")
     page.append("\n".join(textwrap.wrap(_tagline(), width=width)))
     page.append("\n\n")
     for name, value in facts:
         page.append(f"  {name:<{label}}  ", style="dim")
         page.append(f"{value}\n")
-    console.print(page, highlight=False, soft_wrap=True)
+    if animate and wide:
+        console.print(head, highlight=False, soft_wrap=True)
+        try:
+            asyncio.run(
+                walking_logo(console, lambda mark: Text("\n").append_text(mark))
+            )
+        except KeyboardInterrupt:
+            pass
+        console.print(page, highlight=False, soft_wrap=True)
+        return
+    console.print(head.append("\n").append_text(page), highlight=False, soft_wrap=True)
 
 
 @app.command()
 def about() -> None:
     """Show what Datalayer is and which version is installed."""
-    render(Console())
+    render(Console(), animate=True)
