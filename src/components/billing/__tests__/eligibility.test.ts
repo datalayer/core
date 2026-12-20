@@ -9,7 +9,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { isBillingEntityEligible } from '../eligibility';
+import { isBillingEntityEligible, payerOf } from '../eligibility';
 
 const base = {
   accountType: 'organization',
@@ -92,5 +92,43 @@ describe('isBillingEntityEligible', () => {
         hasPositiveWallet: true,
       }),
     ).toBe(true);
+  });
+});
+
+describe('a team with no credits of its own, billed to its organization', () => {
+  const team = {
+    accountType: 'team',
+    isAwsBilled: false,
+    hasPositiveWallet: false,
+    listedEligible: true,
+  };
+
+  it('is offered, whatever IAM says of its own wallet', () => {
+    expect(
+      isBillingEntityEligible({ ...team, billedToOrganization: true }),
+    ).toBe(true);
+    expect(
+      isBillingEntityEligible({
+        ...team,
+        iamEligible: false,
+        billedToOrganization: true,
+      }),
+    ).toBe(true);
+    expect(isBillingEntityEligible(team)).toBe(false);
+  });
+
+  it('names its payer from the listing, none when it pays for itself', () => {
+    expect(
+      payerOf({
+        account_uid: 't1',
+        billed_to_account_uid: 'o1',
+        billed_to_account_type: 'organization',
+      }),
+    ).toEqual({ type: 'organization', uid: 'o1' });
+    expect(
+      payerOf({ account_uid: 't1', billed_to_account_uid: 't1' }),
+    ).toBeNull();
+    expect(payerOf({ account_uid: 't1' })).toBeNull();
+    expect(payerOf(null)).toBeNull();
   });
 });
