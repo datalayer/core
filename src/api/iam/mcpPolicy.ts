@@ -41,7 +41,12 @@ import { API_BASE_PATHS, DEFAULT_SERVICE_URLS } from '../constants';
  * mis-scoping — it is every read and every write of that layer failing.
  * Held against IAM's own `POLICY_SCOPES` by a test in the gateway's suite.
  */
-export const MCP_POLICY_SCOPES = ['organization', 'team', 'personal'] as const;
+export const MCP_POLICY_SCOPES = [
+  'organization',
+  'team',
+  'personal',
+  'agent',
+] as const;
 
 export type McpPolicyScope = (typeof MCP_POLICY_SCOPES)[number];
 

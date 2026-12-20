@@ -207,6 +207,7 @@ describe('the MCP policy layer', () => {
       'organization',
       'team',
       'personal',
+      'agent',
     ]);
   });
 
