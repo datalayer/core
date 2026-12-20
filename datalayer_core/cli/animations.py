@@ -39,7 +39,7 @@ PULSE = (
 WALKING = "bright_green"
 
 #: Columns before the mark where it starts, and how many it walks.
-INDENT = 3
+INDENT = 0
 STEPS = 22
 
 #: One step, as how far each row (three layers, then the feet) has moved: the
