@@ -73,3 +73,15 @@ describe('the tools your agents can call', () => {
     ]);
   });
 });
+
+describe('the groups are themed surfaces', () => {
+  it('draws each group as a primer-addons Card, never a hand-made border', async () => {
+    const { readFileSync } = await import('fs');
+    const { join } = await import('path');
+    const source = readFileSync(join(__dirname, '..', 'ToolRules.tsx'), 'utf8');
+    expect(source).toMatch(
+      /<Card\s+border\s+shadow="none"\s+p=\{0\}\s+overflow="hidden"\s+data-tool-kind=\{group\.kind\}\s*>/,
+    );
+    expect(source).not.toMatch(/borderWidth=\{1\}/);
+  });
+});

@@ -20,7 +20,7 @@
 import type { JSX } from 'react';
 import { useId, useMemo, useState } from 'react';
 import { SegmentedControl, Text, TextInput } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import {
   CheckCircleIcon,
   ChevronRightIcon,
@@ -169,11 +169,12 @@ const KindGroup = ({
 }): JSX.Element => {
   const bodyId = useId();
   return (
-    <Box
-      borderWidth={1}
-      borderStyle="solid"
-      borderColor="border.default"
-      borderRadius={2}
+    // A themed surface, its corner and hairline the theme's, as every card
+    // on the page; the header button inside it folds the group.
+    <Card
+      border
+      shadow="none"
+      p={0}
       overflow="hidden"
       data-tool-kind={group.kind}
     >
@@ -318,7 +319,7 @@ const KindGroup = ({
           ))}
         </Box>
       )}
-    </Box>
+    </Card>
   );
 };
 
