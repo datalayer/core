@@ -443,6 +443,8 @@ const READY_ROUTES = [
   '/benchmarks',
   '/benchmark/runs',
   '/evals',
+  // Who wins the Battles: how ready an agent is against another.
+  '/rankings',
 ];
 
 /** Whether a path is the Agent Ready shell's: one of {@link READY_ROUTES}, or under it. */

@@ -56,8 +56,8 @@ describe('where each shell was left', () => {
     expect(viewForRoute('/studio')).toBe('studio');
     expect(viewForRoute('/studio/agents/new?from=template')).toBe('studio');
     expect(viewForRoute('/studio/agents')).toBe('studio');
-    // The rankings of the battles are Agent Server's, with its Stages and Battles.
-    expect(viewForRoute('/rankings')).toBe('server');
+    // The rankings of the battles are Agent Ready's: how ready an agent is against another.
+    expect(viewForRoute('/rankings')).toBe('ready');
     expect(viewForRoute('/agent-server/stages/s1')).toBe('server');
     expect(viewForRoute('/studio/scenes/s1/edit')).toBe('studio');
     expect(viewForRoute('/studios')).toBe('server');
