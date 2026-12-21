@@ -2894,13 +2894,15 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
 
         return resp;
       },
-      onSuccess: (resp, _variables) => {
+      onSuccess: async (resp, _variables) => {
         if (resp.space) {
           const space = toSpace(resp.space);
           // Set detail cache
           queryClient.setQueryData(queryKeys.spaces.detail(space.id), space);
-          // Invalidate all space queries
-          queryClient.invalidateQueries({
+          // Refetch every space list, and wait for it: the caller selects the
+          // new space and opens it, and a space picker reading a list without
+          // it would put the space selected before back (the user, 21 December 2026).
+          await queryClient.invalidateQueries({
             queryKey: queryKeys.spaces.all(),
           });
         }
