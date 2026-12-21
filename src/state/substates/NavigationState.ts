@@ -55,8 +55,8 @@ import { registerSessionState } from '../sessionEnd';
  * under it (`/seed-agents/integrations`), and the categories with their
  * agents at the public landing's addresses (`/agents/personal/shopper`).
  *
- * `studio` is where agents are built and scenes, battles and stages are
- * composed, at `/studio`; the pages that build an agent are its own under
+ * `studio` is where agents are built and scenes are composed, at `/studio`
+ * (the stages, the battles and their rankings run in `server`); the pages that build an agent are its own under
  * `/agents` too (`/agents/my`, `/agents/new`, `/agents/catalog`).
  * `spaces` is the spaces and what they hold; `agentify` is the
  * business cases; `research` is the research areas, each one a space of the
@@ -493,14 +493,9 @@ const STUDIO_SHELL_AGENT_PAGES: readonly string[] = [
   'reports',
 ];
 
-/** Whether a path is the Studio shell's: `/studio` and what is under it, the rankings of its battles, and the pages under `/agents` that build an agent. */
+/** Whether a path is the Studio shell's: `/studio` and what is under it, and the pages under `/agents` that build an agent. */
 export function isStudioShellPath(path: string): boolean {
-  if (
-    path === '/studio' ||
-    path.startsWith('/studio/') ||
-    path === '/rankings' ||
-    path.startsWith('/rankings/')
-  ) {
+  if (path === '/studio' || path.startsWith('/studio/')) {
     return true;
   }
   const page = /^\/agents\/([^/]+)/.exec(path)?.[1];
