@@ -259,7 +259,7 @@ describe('where each shell was left', () => {
     expect(Object.keys(NAVIGATION_VIEW_HOMES)).not.toContain('apps');
     for (const route of [
       '/agents/my',
-      '/agents/my/abc?tab=ship',
+      '/agents/my/abc?tab=deploy',
       '/agents/new?way=spec',
       '/agents/runtimes/rt-1/notebook',
       '/agents/catalog/trip',
