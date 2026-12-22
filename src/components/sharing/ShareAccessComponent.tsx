@@ -1967,38 +1967,29 @@ export function ShareAccessComponent({
             ? KeyIcon
             : PeopleIcon;
     return (
-      <Box
+      // A themed card, clicked to add: the theme's corners and hairline
+      // (rounder on Metal), never a border of its own.
+      <Card
         key={principalKey(principal.kind, principal.uid)}
         as="button"
         type="button"
         onClick={() => {
-          if (!alreadyAdded) {
+          if (!alreadyAdded && !isSaving && !isReadOnly) {
             addPrincipal(principal.kind, principal.uid);
           }
         }}
+        border
+        shadow="none"
+        interactive={!(alreadyAdded || isSaving || isReadOnly)}
         disabled={alreadyAdded || isSaving || isReadOnly}
+        aria-disabled={alreadyAdded || isSaving || isReadOnly || undefined}
         display="flex"
         alignItems="center"
         justifyContent="space-between"
         gap={2}
         px={2}
         py={2}
-        cursor={
-          alreadyAdded || isSaving || isReadOnly ? 'not-allowed' : 'pointer'
-        }
-        opacity={alreadyAdded ? 0.55 : 1}
-        borderRadius={2}
-        borderWidth={1}
-        borderStyle="solid"
-        borderColor="border.default"
-        bg="canvas.default"
-        hover={{
-          bg:
-            alreadyAdded || isSaving || isReadOnly
-              ? 'canvas.default'
-              : 'canvas.subtle',
-        }}
-        all="unset"
+        width="100%"
       >
         <Box display="inline-flex" alignItems="center" gap={2} minWidth={0}>
           {principal.kind === 'agent' ? (
@@ -2047,7 +2038,7 @@ export function ShareAccessComponent({
             <Text sx={{ fontSize: 0, color: 'fg.muted' }}>Add</Text>
           )}
         </Box>
-      </Box>
+      </Card>
     );
   };
 
