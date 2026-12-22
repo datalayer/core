@@ -36,6 +36,8 @@ export type SpacerQuery = Record<
 export interface SpacerRequestInit {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   body?: unknown;
+  /** Headers of the request's own, e.g. a YAML body's `Content-Type`. */
+  headers?: Record<string, string>;
   query?: SpacerQuery;
   signal?: AbortSignal;
 }
@@ -77,6 +79,7 @@ export const spacerRequest = <T>(
     url: spacerUrl(options, path, init.query),
     method: init.method ?? 'GET',
     body: init.body,
+    headers: init.headers,
     token: options.token,
     signal: init.signal,
   });

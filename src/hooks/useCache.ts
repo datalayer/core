@@ -90,7 +90,11 @@ type INotebook = any;
 type ISpaceItem = any;
 type IStudentItem = any;
 import { asSpace } from './cacheConverters';
-import { parseDeckSpec } from './deckSpec';
+import {
+  DECK_SPEC_CONTENT_TYPE,
+  parseDeckSpec,
+  stringifyDeckSpec,
+} from './deckSpec';
 import { libraryAppFieldsOf } from './libraryApp';
 import { unlinkIAMProvider } from './unlinkIAMProvider';
 import { useCoreStore, useIAMStore, profileStore } from '../state';
@@ -3283,7 +3287,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
   };
 
   /**
-   * Replace a deck's specification, whole.
+   * Replace a deck's specification, whole, sent as YAML.
    */
   const useUpdateDeckModel = () => {
     return useMutation({
@@ -3297,7 +3301,9 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
         return requestDatalayer({
           url: `${configuration.spacerUrl}/api/spacer/v1/decks/${deckId}/model`,
           method: 'PUT',
-          body: { spec },
+          // YAML, as Spacer keeps it: it refuses any other type.
+          body: stringifyDeckSpec(spec),
+          headers: { 'Content-Type': DECK_SPEC_CONTENT_TYPE },
         });
       },
       onSuccess: (_, variables) => {
