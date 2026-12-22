@@ -1026,6 +1026,7 @@ function SharingSection({
           px={3}
           py={2}
           display="flex"
+          flexDirection="row"
           alignItems="flex-start"
           gap={2}
           data-sharing-refusal={id}
@@ -2670,6 +2671,8 @@ export function ShareAccessComponent({
         disabled={alreadyAdded || isSaving || isReadOnly}
         aria-disabled={alreadyAdded || isSaving || isReadOnly || undefined}
         display="flex"
+        flexDirection="row"
+        textAlign="left"
         alignItems="center"
         justifyContent="space-between"
         gap={2}
@@ -3084,6 +3087,7 @@ export function ShareAccessComponent({
           shadow="none"
           variant="subtle"
           display="flex"
+          flexDirection="row"
           alignItems="center"
           justifyContent="space-between"
           gap={2}
