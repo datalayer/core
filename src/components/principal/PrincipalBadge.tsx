@@ -4,7 +4,7 @@
  */
 
 import { useMemo } from 'react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import { Label, Text } from '@primer/react';
 import { useCache } from '../../hooks';
 import { useIAMStore } from '../../state/substates';
@@ -274,16 +274,16 @@ export const PrincipalBadge = ({
   ]);
 
   return (
-    <Box
+    <Card
       display="inline-flex"
+      flexDirection="row"
       alignItems="center"
       gap={2}
       px={2}
       py={1}
-      border="1px solid"
-      borderColor="border.default"
-      borderRadius={2}
-      bg="canvas.subtle"
+      border
+      shadow="none"
+      variant="subtle"
       sx={sx}
     >
       {showPrincipalLabel && (
@@ -300,7 +300,7 @@ export const PrincipalBadge = ({
           {principal.origin}
         </Label>
       )}
-    </Box>
+    </Card>
   );
 };
 

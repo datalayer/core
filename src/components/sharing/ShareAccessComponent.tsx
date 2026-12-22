@@ -15,7 +15,7 @@ import {
   OrganizationIcon,
   PeopleIcon,
 } from '@primer/octicons-react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import {
   ActionList,
   ActionMenu,
@@ -2058,31 +2058,27 @@ export function ShareAccessComponent({
   const content = (
     <Box p={3} display="flex" flexDirection="column" gap={3}>
       {sharingAccessMessage && (
-        <Box
+        <Card
           px={3}
           py={3}
-          borderRadius={2}
-          borderWidth={1}
-          borderStyle="solid"
-          borderColor="attention.muted"
-          bg="attention.subtle"
+          border
+          shadow="none"
+          variant="attention"
           display="grid"
           gap={1}
         >
           <Text sx={{ fontWeight: 600 }}>Sharing access is restricted</Text>
           <Text sx={{ color: 'fg.muted' }}>{sharingAccessMessage}</Text>
-        </Box>
+        </Card>
       )}
       {sharingLoadError && (
-        <Box
+        <Card
           role="alert"
           px={3}
           py={3}
-          borderRadius={2}
-          borderWidth={1}
-          borderStyle="solid"
-          borderColor="danger.muted"
-          bg="danger.subtle"
+          border
+          shadow="none"
+          variant="danger"
           display="grid"
           gap={1}
         >
@@ -2090,7 +2086,7 @@ export function ShareAccessComponent({
             The sharing settings could not be loaded
           </Text>
           <Text sx={{ color: 'fg.muted' }}>{sharingLoadError}</Text>
-        </Box>
+        </Card>
       )}
 
       <Box
@@ -2102,15 +2098,13 @@ export function ShareAccessComponent({
         aria-disabled={isReadOnly}
       >
         {/* Header: resource info + level selector */}
-        <Box
+        <Card
           px={3}
           py={2}
-          borderRadius={2}
-          borderWidth={1}
-          borderStyle="solid"
-          borderColor="border.default"
-          bg="canvas.subtle"
-          display="flex"
+          border
+          shadow="none"
+          variant="subtle"
+          flexDirection="row"
           alignItems="flex-start"
           justifyContent="space-between"
           gap={2}
@@ -2163,18 +2157,16 @@ export function ShareAccessComponent({
               </ActionList>
             </ActionMenu.Overlay>
           </ActionMenu>
-        </Box>
+        </Card>
 
         {allowPublic && (
-          <Box
+          <Card
+            display="block"
             px={3}
             py={2}
-            borderRadius={2}
-            borderWidth={1}
-            borderStyle="solid"
-            borderColor="border.default"
-            bg="canvas.default"
             data-sharing-general-access={isPublic ? 'public' : 'restricted'}
+            border
+            shadow="none"
           >
             <RadioGroup
               name="sharing-general-access"
@@ -2219,21 +2211,11 @@ export function ShareAccessComponent({
                 </FormControl.Caption>
               </FormControl>
             </RadioGroup>
-          </Box>
+          </Card>
         )}
 
         {!isExpanded && (
-          <Box
-            px={3}
-            py={2}
-            borderRadius={2}
-            borderWidth={1}
-            borderStyle="solid"
-            borderColor="border.default"
-            bg="canvas.default"
-            display="grid"
-            gap={1}
-          >
+          <Card px={3} py={2} display="grid" gap={1} border shadow="none">
             <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
               Sharing details are collapsed.
             </Text>
@@ -2241,23 +2223,13 @@ export function ShareAccessComponent({
               {aclEntries.length} principal{aclEntries.length === 1 ? '' : 's'}{' '}
               currently granted access.
             </Text>
-          </Box>
+          </Card>
         )}
 
         {isExpanded && (
           <>
             {/* Owner */}
-            <Box
-              px={3}
-              py={2}
-              borderRadius={2}
-              borderWidth={1}
-              borderStyle="solid"
-              borderColor="border.default"
-              bg="canvas.default"
-              display="grid"
-              gap={1}
-            >
+            <Card px={3} py={2} display="grid" gap={1} border shadow="none">
               <Text sx={{ fontSize: 1, color: 'fg.muted' }}>Owner</Text>
               {ownerPrincipals.length > 0 ? (
                 <Box display="grid">
@@ -2289,20 +2261,10 @@ export function ShareAccessComponent({
                   Owner information is not available.
                 </Text>
               )}
-            </Box>
+            </Card>
 
             {/* Share with… (shareable principals picker — PROMINENT) */}
-            <Box
-              px={3}
-              py={2}
-              borderRadius={2}
-              borderWidth={1}
-              borderStyle="solid"
-              borderColor="border.default"
-              bg="canvas.default"
-              display="grid"
-              gap={2}
-            >
+            <Card px={3} py={2} display="grid" gap={2} border shadow="none">
               <Box
                 display="flex"
                 alignItems="center"
@@ -2343,19 +2305,18 @@ export function ShareAccessComponent({
                   {renderShareableGroup('Agents', groupedShareable.agents)}
                 </Box>
               )}
-            </Box>
+            </Card>
 
             {/* Secondary advanced search */}
-            <Box
+            <Card
               px={3}
               py={2}
-              borderRadius={2}
-              borderWidth={1}
-              borderStyle="solid"
-              borderColor="border.subtle"
-              bg="canvas.subtle"
               display="grid"
               gap={1}
+              border
+              shadow="none"
+              variant="subtle"
+              borderColor="border.subtle"
             >
               <Text sx={{ fontSize: 0, color: 'fg.muted' }}>
                 Or search for any user, team, or organization
@@ -2386,20 +2347,18 @@ export function ShareAccessComponent({
                   disabled={isSaving}
                 />
                 {canShowSearchResults && (
-                  <Box
+                  <Card
+                    display="block"
                     position="absolute"
                     top="calc(100% + 8px)"
                     left={0}
                     right={0}
                     zIndex={100}
-                    borderWidth={1}
-                    borderStyle="solid"
-                    borderColor="border.default"
-                    borderRadius={2}
                     maxHeight="220px"
                     overflowY="auto"
-                    bg="canvas.overlay"
-                    boxShadow="shadow.medium"
+                    border
+                    shadow="medium"
+                    rounded="overlay"
                   >
                     {isSearching ? (
                       <Box
@@ -2463,34 +2422,23 @@ export function ShareAccessComponent({
                         ))}
                       </ActionList>
                     )}
-                  </Box>
+                  </Card>
                 )}
               </Box>
-            </Box>
+            </Card>
 
             {/* ACL list */}
-            <Box
-              px={3}
-              py={2}
-              borderRadius={2}
-              borderWidth={1}
-              borderStyle="solid"
-              borderColor="border.default"
-              bg="canvas.default"
-              display="grid"
-              gap={1}
-            >
+            <Card px={3} py={2} display="grid" gap={1} border shadow="none">
               <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
                 Access Control List (ACL)
               </Text>
-              <Box
-                borderWidth={1}
-                borderStyle="solid"
-                borderColor="border.default"
-                borderRadius={2}
+              <Card
+                display="block"
                 maxHeight="220px"
                 overflowY="auto"
-                bg="canvas.subtle"
+                border
+                shadow="none"
+                variant="subtle"
               >
                 {aclEntries.length === 0 ? (
                   <Box px={3} py={2}>
@@ -2549,8 +2497,8 @@ export function ShareAccessComponent({
                     ))}
                   </Box>
                 )}
-              </Box>
-            </Box>
+              </Card>
+            </Card>
           </>
         )}
       </Box>
@@ -2579,15 +2527,9 @@ export function ShareAccessComponent({
 
   if (displayMode === 'inline') {
     return (
-      <Box
-        borderWidth={1}
-        borderStyle="solid"
-        borderColor="border.default"
-        borderRadius={2}
-        bg="canvas.default"
-      >
+      <Card display="block" border shadow="none">
         {content}
-      </Box>
+      </Card>
     );
   }
 

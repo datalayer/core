@@ -3,7 +3,7 @@
  * Distributed under the terms of the Modified BSD License.
  */
 
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import {
   Link,
   Text,
@@ -60,13 +60,7 @@ export const DashboardMock = () => {
             </Link>
           </Box>
           <Box display="grid" gridTemplateColumns="1fr 1fr" gap={4}>
-            <Box
-              borderColor="border.default"
-              borderStyle="solid"
-              borderWidth="1"
-              borderRadius="2"
-              padding={4}
-            >
+            <Card display="block" border shadow="none" padding={4}>
               <Text as="h3" sx={{ paddingBottom: 2 }}>
                 clouder <Label>Public</Label>
               </Text>
@@ -112,14 +106,8 @@ export const DashboardMock = () => {
                   11
                 </Text>
               </Text>
-            </Box>
-            <Box
-              borderColor="border.default"
-              borderStyle="solid"
-              borderWidth="1"
-              borderRadius="2"
-              padding={4}
-            >
+            </Card>
+            <Card display="block" border shadow="none" padding={4}>
               <Text as="h3" sx={{ paddingBottom: 2 }}>
                 jupyter-ui <Label>Public</Label>
               </Text>
@@ -169,7 +157,7 @@ export const DashboardMock = () => {
                   11
                 </Text>
               </Text>
-            </Box>
+            </Card>
           </Box>
         </Box>
         <Box gridColumn="3 / 4" gridRow="1 / 3" minHeight="200px">
@@ -190,13 +178,7 @@ export const DashboardMock = () => {
               <ArrowRightIcon />
             </Link>
           </Box>
-          <Box
-            borderColor="border.default"
-            borderStyle="solid"
-            borderWidth="1"
-            borderRadius="2"
-            padding={4}
-          >
+          <Card display="block" border shadow="none" padding={4}>
             <Box display="inline-flex" flexDirection="row" alignItems="center">
               <Text as="h3" sx={{ marginRight: '20px' }}>
                 Kernels Activity
@@ -229,7 +211,7 @@ export const DashboardMock = () => {
             >
               $216
             </Text>
-          </Box>
+          </Card>
         </Box>
         <Box gridColumn="1 / 3" minHeight="200px">
           <Box
@@ -249,11 +231,9 @@ export const DashboardMock = () => {
               <ArrowRightIcon />
             </Link>
           </Box>
-          <Box
-            borderColor="border.default"
-            borderStyle="solid"
-            borderWidth="1"
-            borderRadius="2"
+          <Card
+            border
+            shadow="none"
             display="grid"
             gridTemplateColumns="1fr 1fr"
             sx={{
@@ -312,7 +292,7 @@ export const DashboardMock = () => {
                 </Link>
               </Text>
             </Box>
-          </Box>
+          </Card>
         </Box>
       </Box>
     </>

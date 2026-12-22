@@ -32,7 +32,7 @@
 import type { JSX } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Text } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import { KeyAsteriskIcon, KeyIcon } from '@primer/octicons-react';
 
 export type AnonymousKeyTimerProps = {
@@ -182,16 +182,18 @@ export function AnonymousKeyTimer({
         : 'fg.muted';
 
   return (
-    <Box
+    <Card
       display="inline-flex"
+      flexDirection="row"
       alignItems="center"
       gap={1}
       px={2}
       py="2px"
-      borderRadius="999px"
-      border="1px solid"
+      rounded="full"
+      border
+      shadow="none"
+      variant="subtle"
       borderColor="border.muted"
-      bg="canvas.subtle"
       color={tone}
       // The clock is the point; the row it sits in must not resize as the
       // digits change width.
@@ -283,7 +285,7 @@ export function AnonymousKeyTimer({
       <Text sx={{ fontSize: 0, color: tone, fontWeight: 'semibold' }}>
         {format(left)}
       </Text>
-    </Box>
+    </Card>
   );
 }
 
@@ -307,20 +309,22 @@ export function AnonymousKeyPending({
   label = 'Getting a temporary key…',
 }: AnonymousKeyPendingProps = {}): JSX.Element {
   return (
-    <Box
+    <Card
       role="status"
       aria-label={label}
       aria-busy="true"
       title={`${label} This workspace talks to the agent on a temporary key issued to nobody in particular: it is being asked for, and the chat opens as soon as it is here.`}
       data-anonymous-key-pending=""
       display="inline-flex"
+      flexDirection="row"
       alignItems="center"
       px={2}
       py="2px"
-      borderRadius="999px"
-      border="1px solid"
+      rounded="full"
+      border
+      shadow="none"
+      variant="subtle"
       borderColor="accent.muted"
-      bg="canvas.subtle"
       color="accent.fg"
       sx={{
         '@keyframes dla-key-glow': {
@@ -347,7 +351,7 @@ export function AnonymousKeyPending({
       }}
     >
       <KeyAsteriskIcon size={14} />
-    </Box>
+    </Card>
   );
 }
 
