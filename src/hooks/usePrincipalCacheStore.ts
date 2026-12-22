@@ -31,6 +31,8 @@ export type CachedPrincipal = {
   avatarUrl?: string;
   avatarIcon?: string;
   banner?: string;
+  /** The person's one emoji (kind user). */
+  emoji?: string;
   /** Team-specific: parent organization handle. */
   organizationHandle?: string;
   /** Team-specific: parent organization display name. */
@@ -64,6 +66,7 @@ const MERGEABLE_KEYS: Array<keyof CachedPrincipal> = [
   'avatarUrl',
   'avatarIcon',
   'banner',
+  'emoji',
   'organizationHandle',
   'organizationName',
   'memberCount',

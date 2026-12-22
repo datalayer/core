@@ -93,6 +93,8 @@ export interface UserMeResponse {
     avatar_url_s: string;
     avatar_icon_s?: string;
     banner_s?: string;
+    /** The one emoji shown beside the name; absent or empty when unset. */
+    emoji_s?: string;
     /** Array of roles assigned to the user */
     roles_ss: string[];
     /** Allow additional fields that may come from the server */
@@ -139,6 +141,8 @@ export interface ShareablePrincipal {
   name?: string | null;
   description?: string | null;
   email?: string | null;
+  /** The person's one emoji (kind personal); empty when unset. */
+  emoji?: string | null;
   avatar_url?: string | null;
   avatar_icon?: string | null;
   banner?: string | null;
@@ -172,6 +176,9 @@ export interface PrincipalSearchUser {
   avatarIcon?: string;
   banner_s?: string;
   banner?: string;
+  /** The one emoji shown beside the name; absent or empty when unset. */
+  emoji_s?: string;
+  emoji?: string;
   [key: string]: any;
 }
 

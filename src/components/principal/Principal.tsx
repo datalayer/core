@@ -74,6 +74,8 @@ export type PrincipalDescriptor = {
   avatarUrl?: string;
   avatarIcon?: string;
   banner?: string;
+  /** A person's one emoji, shown beside their name; empty when unset. */
+  emoji?: string;
 };
 
 export type PrincipalProps = {
@@ -211,6 +213,7 @@ export const Principal: React.FC<PrincipalProps> = ({
       avatarUrl: profile.avatar_url,
       avatarIcon: profile.avatar_icon_s || profile.avatar_icon,
       banner: profile.banner_s || profile.banner,
+      emoji: profile.emoji || '',
       origin: profile.origin,
       email: profile.email,
     };
@@ -356,6 +359,11 @@ export const Principal: React.FC<PrincipalProps> = ({
     avatarIcon:
       principal.avatarIcon || (hydratedEntity as any)?.avatarIcon || undefined,
     banner: principal.banner || (hydratedEntity as any)?.banner || undefined,
+    emoji:
+      principal.emoji ||
+      (hydratedEntity as any)?.emoji ||
+      cachedPrincipal?.emoji ||
+      undefined,
     firstName:
       principal.firstName ||
       (hydratedEntity as any)?.firstName ||
@@ -405,6 +413,7 @@ export const Principal: React.FC<PrincipalProps> = ({
       avatarUrl: resolvedPrincipal.avatarUrl,
       avatarIcon: resolvedPrincipal.avatarIcon,
       banner: resolvedPrincipal.banner,
+      emoji: resolvedPrincipal.emoji,
       organizationHandle: teamOrganizationHandleResolved,
       organizationName: teamOrganizationNameResolved,
       memberCount: teamMemberCount,
@@ -453,6 +462,7 @@ export const Principal: React.FC<PrincipalProps> = ({
         origin={resolvedPrincipal.origin}
         avatarUrl={resolvedPrincipal.avatarUrl}
         avatar={resolvedPrincipal.avatarIcon}
+        emoji={resolvedPrincipal.emoji}
         organizationName={teamOrganizationNameResolved}
         memberCount={teamMemberCount}
         isPublic={resolvedIsPublic}

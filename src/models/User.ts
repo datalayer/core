@@ -54,6 +54,8 @@ export class User implements IUser {
   avatarUrl?: string;
   avatarIcon?: string;
   banner?: string;
+  /** The one emoji shown beside the name (`emoji_s`); empty when unset. */
+  emoji?: string;
   /** Whether this account publishes what it orbits, on its public profile. */
   showOrbits?: boolean;
   origin?: string;
@@ -83,6 +85,7 @@ export class User implements IUser {
     this.avatarUrl = u.avatar_url_s;
     this.avatarIcon = u.avatar_icon_s ?? u.avatarIcon;
     this.banner = u.banner_s ?? u.banner;
+    this.emoji = u.emoji_s ?? u.emoji ?? '';
     this.showOrbits = Boolean(u.show_orbits_b ?? u.showOrbits ?? false);
     this.origin = u.origin_s;
     this.joinDate = u.join_ts_dt ? new Date(u.join_ts_dt) : undefined;
@@ -149,6 +152,8 @@ export type IUser = IBaseUser & {
   avatarUrl?: string;
   avatarIcon?: string;
   banner?: string;
+  /** The one emoji shown beside the name (`emoji_s`); empty when unset. */
+  emoji?: string;
   /** Whether this account publishes what it orbits, on its public profile. */
   showOrbits?: boolean;
   origin?: string;

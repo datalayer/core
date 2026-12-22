@@ -152,6 +152,7 @@ export const PrincipalBadge = ({
       email: user?.email,
       avatarUrl: user?.avatarUrl,
       avatarIcon: user?.avatarIcon,
+      emoji: user?.emoji,
       origin: normalizeUserOrigin(user?.origin),
     };
   }, [
@@ -168,6 +169,7 @@ export const PrincipalBadge = ({
     user?.email,
     user?.avatarUrl,
     user?.avatarIcon,
+    user?.emoji,
   ]);
 
   const userLookupUid =
@@ -255,6 +257,7 @@ export const PrincipalBadge = ({
       email: resolvedUser?.email || basePrincipal.email,
       avatarUrl: resolvedUser?.avatarUrl || basePrincipal.avatarUrl,
       avatarIcon: resolvedUser?.avatarIcon || basePrincipal.avatarIcon,
+      emoji: resolvedUser?.emoji || basePrincipal.emoji,
       origin,
     };
   }, [
@@ -269,6 +272,7 @@ export const PrincipalBadge = ({
     resolvedUser?.email,
     resolvedUser?.avatarUrl,
     resolvedUser?.avatarIcon,
+    resolvedUser?.emoji,
     resolvedOrganization?.avatarIcon,
     resolvedUser?.origin,
   ]);

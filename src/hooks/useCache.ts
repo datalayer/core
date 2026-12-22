@@ -2046,6 +2046,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
         avatarIcon,
         banner,
         showOrbits,
+        emoji,
       }: {
         email: string;
         firstName: string;
@@ -2053,11 +2054,21 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
         avatarIcon?: string;
         banner?: string;
         showOrbits?: boolean;
+        /** One emoji, `''` to clear it, absent to leave it. */
+        emoji?: string;
       }) => {
         return requestDatalayer({
           url: `${configuration.iamUrl}/api/iam/v1/me`,
           method: 'PUT',
-          body: { email, firstName, lastName, avatarIcon, banner, showOrbits },
+          body: {
+            email,
+            firstName,
+            lastName,
+            avatarIcon,
+            banner,
+            showOrbits,
+            emoji,
+          },
         });
       },
       onSuccess: () => {
@@ -2184,6 +2195,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
               avatar_url_s: profile.avatar_url,
               avatar_icon_s: profile.avatar_icon_s,
               banner_s: profile.banner_s,
+              emoji_s: profile.emoji,
               origin_s: profile.origin,
             });
             // Stale seeding (updatedAt: 0): the public profile is a partial

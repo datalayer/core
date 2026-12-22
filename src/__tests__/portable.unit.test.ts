@@ -29,15 +29,23 @@ describe('personOf', () => {
         first_name_t: 'Ada',
         last_name_t: 'Lovelace',
         avatar_icon_s: 'cat',
+        emoji_s: '🚀',
       }),
     ).toEqual({
       uid: 'u1',
       handle: 'ada',
       displayName: 'Ada Lovelace',
       avatarIcon: 'cat',
+      emoji: '🚀',
     });
     expect(personOf({ uid: 'u1', handle_s: 'ada', first_name_t: ' ' })).toEqual(
-      { uid: 'u1', handle: 'ada', displayName: 'ada', avatarIcon: undefined },
+      {
+        uid: 'u1',
+        handle: 'ada',
+        displayName: 'ada',
+        avatarIcon: undefined,
+        emoji: '',
+      },
     );
   });
 

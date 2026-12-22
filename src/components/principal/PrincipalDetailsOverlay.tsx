@@ -31,6 +31,8 @@ export type PrincipalDetailsOverlayProps = {
    * emoji) or `@datalayer/icons-react:…`.
    */
   avatar?: string;
+  /** A person's one emoji, shown beside their name; empty when unset. */
+  emoji?: string;
   /** Team-specific: parent organization display name. */
   organizationName?: string;
   /** Team-specific: number of members. */
@@ -167,6 +169,7 @@ export function PrincipalDetailsCard({
   origin,
   avatarUrl,
   avatar,
+  emoji,
   organizationName,
   memberCount,
   isPublic,
@@ -199,6 +202,7 @@ export function PrincipalDetailsCard({
   const normalizedName = normalize(name);
   const normalizedDescription = normalize(description);
   const normalizedOrigin = normalizeOriginLabel(origin);
+  const normalizedEmoji = kind === 'personal' ? normalize(emoji) : '';
   const normalizedAccountHandle = normalize(accountHandle);
   const normalizedOrganizationName = normalize(organizationName);
   const resolvedHandle =
@@ -245,7 +249,18 @@ export function PrincipalDetailsCard({
           ring
         />
         <Box display="grid" gap={0.5}>
-          <Text sx={{ fontWeight: 'semibold' }}>{normalizedDisplayName}</Text>
+          <Text sx={{ fontWeight: 'semibold' }}>
+            {normalizedDisplayName}
+            {normalizedEmoji ? (
+              <Text
+                as="span"
+                aria-label={`Emoji ${normalizedEmoji}`}
+                sx={{ ml: 1, fontWeight: 'normal' }}
+              >
+                {normalizedEmoji}
+              </Text>
+            ) : null}
+          </Text>
           {kind === 'team' ? (
             teamHandleOnly ? (
               <Text sx={{ fontSize: 0, color: 'fg.muted' }}>
@@ -290,6 +305,8 @@ export function PrincipalDetailsCard({
             <Text sx={{ fontSize: 1 }}>{firstName || 'N/A'}</Text>
             <Text sx={{ fontSize: 0, color: 'fg.muted' }}>Last name</Text>
             <Text sx={{ fontSize: 1 }}>{lastName || 'N/A'}</Text>
+            <Text sx={{ fontSize: 0, color: 'fg.muted' }}>Emoji</Text>
+            <Text sx={{ fontSize: 1 }}>{normalizedEmoji || 'N/A'}</Text>
             {email ? (
               <>
                 <Text sx={{ fontSize: 0, color: 'fg.muted' }}>Email</Text>

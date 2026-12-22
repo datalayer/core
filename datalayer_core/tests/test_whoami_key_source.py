@@ -177,3 +177,24 @@ def test_the_urls_are_sorted(run) -> None:
     ]
     assert names and names == sorted(names)
     assert names[0] == "DATALAYER_AI_AGENTS_URL"
+
+
+def test_the_emoji_is_shown_when_set(run, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        FakeAuth,
+        "login",
+        lambda self, token, no_store=False: _answer({**USER, "emoji_s": "🚀"}, token),
+    )
+    result = run()
+    assert result.exit_code == 0, result.output
+    assert "Emoji: 🚀" in result.output
+
+
+def test_no_emoji_line_when_unset(run) -> None:
+    result = run()
+    assert result.exit_code == 0, result.output
+    assert "Emoji:" not in result.output
+
+
+async def _answer(user: Dict[str, Any], token: str) -> Tuple[Dict[str, Any], str]:
+    return user, token

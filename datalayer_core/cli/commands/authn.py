@@ -581,6 +581,10 @@ def whoami(
                 console.print(f"📝 Last Name: {last_name}")
             if display_name:
                 console.print(f"🏷️  Display Name: {display_name}")
+            # The one emoji set on the profile (Settings › Profile).
+            emoji = str(user.get("emoji_s") or "").strip()
+            if emoji:
+                console.print(f"😀 Emoji: {emoji}")
             if email:
                 console.print(f"📧 Email: {email}")
             if user.get("uid"):

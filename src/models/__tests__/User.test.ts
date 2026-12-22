@@ -94,6 +94,13 @@ describe('User Model', () => {
       expect(json.handle).toBe('testuser');
     });
 
+    it('should carry the emoji, empty when unset', () => {
+      expect(user.toJSON().emoji).toBe('');
+      const withEmoji = new UserDTO({ ...mockUserData, emoji_s: '👩🏽‍💻' });
+      expect(withEmoji.emoji).toBe('👩🏽‍💻');
+      expect(withEmoji.toJSON().emoji).toBe('👩🏽‍💻');
+    });
+
     it('should return string representation', () => {
       expect(user.toString()).toBe('User(user-uid-123, John Doe)');
     });

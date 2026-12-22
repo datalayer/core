@@ -41,6 +41,8 @@ export interface Profile {
   avatar_url_s?: string;
   avatar_icon_s?: string;
   banner_s?: string;
+  /** The one emoji shown beside the name; absent or empty when unset. */
+  emoji_s?: string;
   /** Onboarding state: the child IAM keeps on the user (read by `userOnboardingOf`). */
   onboarding?: Record<string, unknown>;
   /** New password request timestamp */
