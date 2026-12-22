@@ -29,7 +29,7 @@ npm run storybook
 
 ## Working with Jupyter Packages
 
-The `@datalayer/core` package depends on `@datalayer/docs` and `@datalayer/jupyter-react` (datalayer/docs) and the jupyter-ui monorepo. During development, you may need to sync changes from those packages.
+The `@datalayer/core` package depends on `@datalayer/jupyter-react` (the jupyter-ui monorepo). During development, you may need to sync changes from those packages.
 
 ### Development Scripts
 
