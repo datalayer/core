@@ -172,16 +172,16 @@ describe('where each shell was left', () => {
     expect(viewForRoute('/agents/personal/shopper')).toBe('agents');
     expect(viewForRoute('/agents/technology/aws-steward?x=1')).toBe('agents');
     expect(viewForRoute('/agents/business')).toBe('agents');
-    // The platform's other `/agents/…` pages are Agent Server's; the running
-    // agents and an agent's page are the Studio's, with My Agents.
-    expect(viewForRoute('/agents/runtimes')).toBe('studio');
+    // The platform's other `/agents/…` pages are Agent Server's, the running
+    // agents and an agent's page with My Agents (the user, 22 December 2026).
+    expect(viewForRoute('/agents/runtimes')).toBe('server');
     expect(viewForRoute('/agents/monitoring/usage')).toBe('server');
     // The telemetry is a page of what runs, never a hosted agent's address.
     expect(isHostedAgentRoute('/agents/telemetry')).toBe(false);
     expect(viewForRoute('/agents/telemetry')).toBe('server');
     expect(viewForRoute('/agents/telemetry/traces')).toBe('server');
-    expect(viewForRoute('/agents/runtimes/rt-123')).toBe('studio');
-    expect(viewForRoute('/agents/runtimes/rt-123/notebook')).toBe('studio');
+    expect(viewForRoute('/agents/runtimes/rt-123')).toBe('server');
+    expect(viewForRoute('/agents/runtimes/rt-123/notebook')).toBe('server');
     expect(viewForRoute('/agentsx')).toBe('server');
     expect(viewForRoute('/personal')).toBe('server');
     expect(isAgentsShellPath('/agents/personalx')).toBe(false);
@@ -258,10 +258,6 @@ describe('where each shell was left', () => {
   it('has no shell of the agents: what builds one is the Studio’s, what runs and governs it Agent Server’s', () => {
     expect(Object.keys(NAVIGATION_VIEW_HOMES)).not.toContain('apps');
     for (const route of [
-      '/agents/my',
-      '/agents/my/abc?tab=deploy',
-      '/agents/new?way=spec',
-      '/agents/runtimes/rt-1/notebook',
       '/agents/catalog/trip',
       '/agents/context',
       '/agents/runs/01L',
@@ -275,6 +271,12 @@ describe('where each shell was left', () => {
       expect([route, viewForRoute(route)]).toEqual([route, 'studio']);
     }
     for (const route of [
+      // The reader's agents, a new one, a launch and a running one (the user, 22 December 2026).
+      '/agents/my',
+      '/agents/my/abc?tab=deploy',
+      '/agents/new?way=spec',
+      '/agents/launching/x',
+      '/agents/runtimes/rt-1/notebook',
       '/agents',
       '/agents/playground',
       '/agents/plays',
@@ -335,7 +337,7 @@ describe('where each shell was left', () => {
     expect(viewForRoute('/libraryx')).toBe('server');
     expect(viewForRoute('/searchx')).toBe('server');
     expect(viewForRoute('/sessions')).toBe('server');
-    expect(viewForRoute('/agents/runtimes')).toBe('studio');
+    expect(viewForRoute('/agents/runtimes')).toBe('server');
     expect(NAVIGATION_VIEW_HOMES.spaces).toBe('/spaces');
     navigationStore.setState({ lastRouteByView: {} });
     expect(navigationStore.getState().routeForView('spaces')).toBe('/spaces');

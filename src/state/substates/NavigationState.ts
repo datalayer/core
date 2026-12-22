@@ -57,7 +57,8 @@ import { registerSessionState } from '../sessionEnd';
  *
  * `studio` is where agents are built and scenes are composed, at `/studio`
  * (the stages, the battles and their rankings run in `server`); the pages that build an agent are its own under
- * `/agents` too (`/agents/my`, `/agents/new`, `/agents/catalog`).
+ * `/agents` too (`/agents/catalog`, `/agents/context`). The reader's agents, a new one and a running one
+ * (`/agents/my`, `/agents/new`, `/agents/runtimes`) are `server`'s.
  * `spaces` is the spaces and what they hold; `agentify` is the
  * business cases; `research` is the research areas, each one a space of the
  * `datalayer-research` organization, at `/research`; `admin` is the
@@ -316,7 +317,7 @@ export const AGENT_SHELL_PAGES: readonly string[] = [
   'plays',
   'interactions',
   // The running agents and each agent's page (`/agents/runtimes/<runtime>/<tab>`):
-  // the Studio's, with My Agents, so the Agent Server button never comes back to an agent.
+  // Agent Server's, with My Agents and New Agent.
   'runtimes',
   'shields',
   'usage',
@@ -477,14 +478,12 @@ export function isAgentsShellPath(path: string): boolean {
 }
 
 /**
- * The Studio's pages under `/agents`: the reader's agents, a new one, a
- * running one, the agents to start from, what an agent knows, and what an
- * agent is built from and tried with.
+ * The Studio's pages under `/agents`: the agents to start from, what an agent
+ * knows, and what an agent is built from and tried with. The reader's agents
+ * (`/agents/my`), a new one (`/agents/new`), a launch and a running one
+ * (`/agents/runtimes`) are Agent Server's (the user, 22 December 2026).
  */
 const STUDIO_SHELL_AGENT_PAGES: readonly string[] = [
-  'my',
-  'new',
-  'runtimes',
   'catalog',
   'context',
   'shared',
