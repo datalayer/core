@@ -4,22 +4,36 @@
  */
 
 import type { JSX } from 'react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
+  CheckIcon,
   ChevronDownIcon,
   ChevronUpIcon,
+  CopyIcon,
   GlobeIcon,
   KeyIcon,
+  LinkIcon,
   LockIcon,
+  MailIcon,
   PersonIcon,
   OrganizationIcon,
   PeopleIcon,
+  ShieldLockIcon,
+  SyncIcon,
+  TrashIcon,
 } from '@primer/octicons-react';
 import { Box, Card } from '@datalayer/primer-addons';
 import {
   ActionList,
   ActionMenu,
   Button,
+  CounterLabel,
   Dialog,
   FormControl,
   Label,
@@ -167,6 +181,18 @@ export type ShareAccessComponentProps = {
   allowPublic?: boolean;
   /** What *Public* means for this resource, said under the choice. */
   publicDescription?: string;
+  /**
+   * Offer *People without an account*: an email invite, a pending grant that
+   * becomes theirs when they sign up. Its service answers `invites` and
+   * takes `POST/DELETE {requestUrl}/invites`; it needs `requestUrl`.
+   */
+  allowInvites?: boolean;
+  /**
+   * Offer view-only links: anyone who has one opens the resource without an
+   * account. Its service answers `links` and takes
+   * `POST/DELETE {requestUrl}/links`; it needs `requestUrl`.
+   */
+  allowLinks?: boolean;
   onClose: () => void;
 };
 
@@ -240,6 +266,8 @@ const DEFAULT_ACCESS_LEVELS: readonly AccessLevelOption[] = [
   { level: 'update', label: 'Editor' },
   { level: 'execute', label: 'Executor' },
 ];
+/** The levels an invite grants: Spacer's own. */
+const INVITE_LEVELS: readonly string[] = ['view', 'update', 'execute'];
 const DEFAULT_PRINCIPAL_KINDS: readonly PrincipalKind[] = [
   'personal',
   'team',
@@ -706,6 +734,368 @@ export function hydrateAccessFromSharing(
 }
 
 // ---------------------------------------------------------------------------
+// Beyond accounts: the boundary, external users, invites and links.
+// ---------------------------------------------------------------------------
+
+/**
+ * Who a resource belongs to, as Spacer says it: an organization, a team (of
+ * an organization) or a person. Its members are "inside"; anybody else is
+ * external, and may be shared with only while `externalAllowed`.
+ */
+export type SharingBoundary = {
+  kind: 'organization' | 'team' | 'personal';
+  uid: string;
+  name: string;
+  externalAllowed: boolean;
+};
+
+/** A pending invite of an address that has no account yet. */
+export type SharingInvite = {
+  email: string;
+  level: string;
+  invitedBy: string;
+  createdAt: string;
+  expiresAt: string;
+};
+
+/** A view-only link: anyone who has it opens the resource, without an account. */
+export type SharingLink = {
+  id: string;
+  token: string;
+  url: string;
+  level: string;
+  createdBy: string;
+  createdAt: string;
+  /** `null`: it opens until it is revoked. */
+  expiresAt: string | null;
+};
+
+export type SharingBeyondAccounts = {
+  /** `null` when the service says no boundary (an agent, a runtime…). */
+  boundary: SharingBoundary | null;
+  externalUserUids: string[];
+  invites: SharingInvite[];
+  links: SharingLink[];
+};
+
+const BOUNDARY_KINDS = new Set(['organization', 'team', 'personal']);
+
+function requireString(value: unknown, what: string): string {
+  if (typeof value !== 'string') {
+    throw new Error(`The sharing answer has no ${what}.`);
+  }
+  return value;
+}
+
+export function parseSharingLink(raw: any): SharingLink {
+  const expiresAt = raw?.expiresAt;
+  if (expiresAt !== null && typeof expiresAt !== 'string') {
+    throw new Error('The sharing answer has a link without its end.');
+  }
+  return {
+    id: requireString(raw?.id, 'link id'),
+    token: requireString(raw?.token, 'link token'),
+    url: requireString(raw?.url, 'link address'),
+    level: requireString(raw?.level, 'link level'),
+    createdBy: requireString(raw?.createdBy, 'link author'),
+    createdAt: requireString(raw?.createdAt, 'link date'),
+    expiresAt,
+  };
+}
+
+export function parseSharingInvite(raw: any): SharingInvite {
+  return {
+    email: requireString(raw?.email, 'invite address'),
+    level: requireString(raw?.level, 'invite level'),
+    invitedBy: requireString(raw?.invitedBy, 'inviter'),
+    createdAt: requireString(raw?.createdAt, 'invite date'),
+    expiresAt: requireString(raw?.expiresAt, 'invite end'),
+  };
+}
+
+/**
+ * The boundary, the external users, the invites and the links of a sharing
+ * answer. A boundary, when there is one, comes with its external users; the
+ * invites and the links are required when the dialog offers them — an answer
+ * without them is an error, never an empty list.
+ */
+export function sharingBeyondAccountsOf(
+  sharing: Record<string, any>,
+  wanted: { invites: boolean; links: boolean },
+): SharingBeyondAccounts {
+  let boundary: SharingBoundary | null = null;
+  let externalUserUids: string[] = [];
+  if (sharing.boundary !== undefined && sharing.boundary !== null) {
+    const raw = sharing.boundary;
+    if (!BOUNDARY_KINDS.has(raw?.kind)) {
+      throw new Error('The sharing answer has a boundary of no known kind.');
+    }
+    if (typeof raw?.externalAllowed !== 'boolean') {
+      throw new Error(
+        'The sharing answer does not say if outsiders are allowed.',
+      );
+    }
+    boundary = {
+      kind: raw.kind,
+      uid: requireString(raw.uid, 'boundary uid'),
+      name: requireString(raw.name, 'boundary name'),
+      externalAllowed: raw.externalAllowed,
+    };
+    if (!Array.isArray(sharing.externalUserUids)) {
+      throw new Error('The sharing answer does not list its external users.');
+    }
+    externalUserUids = sharing.externalUserUids.map((uid: unknown) =>
+      requireString(uid, 'external user uid'),
+    );
+  }
+  if (wanted.invites && !Array.isArray(sharing.invites)) {
+    throw new Error('The sharing answer does not list its invites.');
+  }
+  if (wanted.links && !Array.isArray(sharing.links)) {
+    throw new Error('The sharing answer does not list its links.');
+  }
+  return {
+    boundary,
+    externalUserUids,
+    invites: wanted.invites ? sharing.invites.map(parseSharingInvite) : [],
+    links: wanted.links ? sharing.links.map(parseSharingLink) : [],
+  };
+}
+
+/**
+ * The granted principals in two: the members (people inside the boundary,
+ * teams, organizations, agents) and the external users (people outside it).
+ */
+export function splitAclEntries(
+  entries: readonly ACLPrincipalEntry[],
+  externalUserUids: Iterable<string>,
+): { members: ACLPrincipalEntry[]; external: ACLPrincipalEntry[] } {
+  const outside = new Set(
+    Array.from(externalUserUids, uid => uid.toLowerCase()),
+  );
+  const members: ACLPrincipalEntry[] = [];
+  const external: ACLPrincipalEntry[] = [];
+  for (const entry of entries) {
+    if (entry.kind === 'personal' && outside.has(entry.uid.toLowerCase())) {
+      external.push(entry);
+    } else {
+      members.push(entry);
+    }
+  }
+  return { members, external };
+}
+
+/** How long a new link opens for; `null` until it is revoked. */
+export const LINK_EXPIRY_OPTIONS: readonly {
+  days: number | null;
+  label: string;
+}[] = [
+  { days: 1, label: '1 day' },
+  { days: 7, label: '7 days' },
+  { days: 30, label: '30 days' },
+  { days: 90, label: '90 days' },
+  { days: null, label: 'No end' },
+];
+
+/** When a link or an invite stops working, said for a person. */
+export function expiryLabelOf(
+  expiresAt: string | null,
+  now: Date = new Date(),
+): string {
+  if (expiresAt === null) {
+    return 'Opens until revoked';
+  }
+  const end = new Date(expiresAt);
+  if (Number.isNaN(end.getTime())) {
+    throw new Error(`Not a date: ${expiresAt}.`);
+  }
+  if (end.getTime() <= now.getTime()) {
+    return 'Expired';
+  }
+  return `Until ${end.toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })}`;
+}
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Whether an address can be invited: one `@`, a dotted domain, no spaces. */
+export function isInvitableEmail(value: string): boolean {
+  return EMAIL_PATTERN.test(value.trim());
+}
+
+/** Why the people outside cannot be shared with, or `null` when they can. */
+export function outsideRefusalOf(
+  boundary: SharingBoundary | null,
+): string | null {
+  if (!boundary || boundary.externalAllowed) {
+    return null;
+  }
+  const where =
+    boundary.kind === 'team'
+      ? `The organization of ${boundary.name}`
+      : boundary.name;
+  return `${where} does not allow sharing outside the organization. An owner of the organization can allow it in its settings.`;
+}
+
+/** The detail a refused request says, or what it was meant to do. */
+async function refusalOf(
+  response: Response,
+  fallback: string,
+): Promise<string> {
+  try {
+    const payload = await response.json();
+    return pickFirstString(payload?.detail, payload?.message) || fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Sections: one themed card each, so what each way of sharing does is seen.
+// ---------------------------------------------------------------------------
+
+type SharingSectionProps = {
+  id: string;
+  icon: React.ElementType;
+  tone: 'accent' | 'attention' | 'done' | 'success';
+  title: string;
+  how: string;
+  count?: number;
+  action?: React.ReactNode;
+  /** Why nothing can be added here now; the list stays, to be revoked. */
+  refusal?: string | null;
+  children: React.ReactNode;
+};
+
+function SharingSection({
+  id,
+  icon,
+  tone,
+  title,
+  how,
+  count,
+  action,
+  refusal,
+  children,
+}: SharingSectionProps): JSX.Element {
+  const headingId = `sharing-section-${id}`;
+  return (
+    <Card
+      as="section"
+      aria-labelledby={headingId}
+      data-sharing-section={id}
+      border
+      shadow="none"
+      accent={`${tone}.emphasis`}
+      display="grid"
+      gap={2}
+      px={3}
+      py={3}
+    >
+      <Box display="flex" alignItems="flex-start" gap={2}>
+        <Card.Icon
+          icon={icon}
+          size={32}
+          color={`${tone}.fg`}
+          bg={`${tone}.subtle`}
+          mb={0}
+        />
+        <Box display="grid" gap={1} flex={1} minWidth={0}>
+          <Box display="flex" alignItems="center" gap={2} flexWrap="wrap">
+            <Text
+              as="h3"
+              id={headingId}
+              sx={{ fontSize: 2, fontWeight: 'semibold', m: 0 }}
+            >
+              {title}
+            </Text>
+            {count !== undefined && <CounterLabel>{count}</CounterLabel>}
+          </Box>
+          <Text sx={{ fontSize: 1, color: 'fg.muted' }}>{how}</Text>
+        </Box>
+        {action}
+      </Box>
+      {refusal && (
+        <Card
+          variant="attention"
+          border
+          shadow="none"
+          px={3}
+          py={2}
+          display="flex"
+          alignItems="flex-start"
+          gap={2}
+          data-sharing-refusal={id}
+        >
+          <ShieldLockIcon size={16} />
+          <Text sx={{ fontSize: 1 }}>{refusal}</Text>
+        </Card>
+      )}
+      {children}
+    </Card>
+  );
+}
+
+/** A list inside a section, or what it would hold. */
+function SectionList({
+  empty,
+  children,
+}: {
+  empty: string;
+  children: React.ReactNode[];
+}): JSX.Element {
+  return (
+    <Card
+      display="block"
+      maxHeight="240px"
+      overflowY="auto"
+      border
+      shadow="none"
+      variant="subtle"
+    >
+      {children.length === 0 ? (
+        <Box px={3} py={2}>
+          <Text sx={{ fontSize: 1, color: 'fg.muted' }}>{empty}</Text>
+        </Box>
+      ) : (
+        <Box display="grid">{children}</Box>
+      )}
+    </Card>
+  );
+}
+
+/** One row of a section's list: what, then what can be done to it. */
+function SectionRow({
+  children,
+  ...rest
+}: {
+  children: React.ReactNode;
+  [data: string]: unknown;
+}): JSX.Element {
+  return (
+    <Box
+      px={3}
+      py={2}
+      display="flex"
+      alignItems="center"
+      justifyContent="space-between"
+      gap={2}
+      flexWrap="wrap"
+      borderTopWidth={1}
+      borderTopStyle="solid"
+      borderColor="border.subtle"
+      sx={{ '&:first-of-type': { borderTop: 'none' } }}
+      {...rest}
+    >
+      {children}
+    </Box>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Avatar shimmer (used while a user row is being hydrated).
 // ---------------------------------------------------------------------------
 
@@ -931,6 +1321,8 @@ export function ShareAccessComponent({
   displayMode = 'dialog',
   allowPublic = false,
   publicDescription,
+  allowInvites = false,
+  allowLinks = false,
   onClose,
 }: ShareAccessComponentProps): JSX.Element | null {
   void _resourceDescription;
@@ -946,6 +1338,8 @@ export function ShareAccessComponent({
   const [isSaving, setIsSaving] = useState(false);
   const [isExpanded, setIsExpanded] = useState(expanded);
   const [selectedAccessLevel, setSelectedAccessLevel] =
+    useState<string>(defaultAccessLevel);
+  const [externalLevel, setExternalLevel] =
     useState<string>(defaultAccessLevel);
   const levelLabels = useMemo<Record<string, string>>(
     () => Object.fromEntries(levels.map(({ level, label }) => [level, label])),
@@ -984,6 +1378,28 @@ export function ShareAccessComponent({
   // Why the sharing could not be read, said where the sharing would be: a
   // toast is gone in a few seconds and leaves the form disabled, unexplained.
   const [sharingLoadError, setSharingLoadError] = useState<string | null>(null);
+  // A change the service refused (an outsider where the organization keeps
+  // to itself, say): said on the page, and the form is back where it was.
+  const [saveRefusal, setSaveRefusal] = useState<string | null>(null);
+
+  // Beyond accounts.
+  const [boundary, setBoundary] = useState<SharingBoundary | null>(null);
+  const [externalUserUids, setExternalUserUids] = useState<string[]>([]);
+  // People picked in *External users*, shown there until the service says.
+  const [pickedOutsideUids, setPickedOutsideUids] = useState<string[]>([]);
+  const [invites, setInvites] = useState<SharingInvite[]>([]);
+  const [links, setLinks] = useState<SharingLink[]>([]);
+  const [searchScope, setSearchScope] = useState<'members' | 'external'>(
+    'members',
+  );
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteLevel, setInviteLevel] = useState<string>('view');
+  const [inviteBusy, setInviteBusy] = useState<string | null>(null);
+  const [inviteError, setInviteError] = useState<string | null>(null);
+  const [linkExpiryDays, setLinkExpiryDays] = useState<number | null>(30);
+  const [linkBusy, setLinkBusy] = useState<string | null>(null);
+  const [linkError, setLinkError] = useState<string | null>(null);
+  const [copiedLinkId, setCopiedLinkId] = useState<string | null>(null);
 
   // ----- Refs -----
   // What the sharing was last asked from (the transport, or the URL): a load
@@ -996,6 +1412,13 @@ export function ShareAccessComponent({
   resourceLabelRef.current = resourceLabel;
   const hasHydratedSharingRef = useRef(false);
   const lastSavedSharingRef = useRef<string | null>(null);
+  // What the service last agreed to: the form returns to it on a refusal.
+  const lastConfirmedRef = useRef<{
+    access: AccessByLevel;
+    public: boolean;
+  } | null>(null);
+  const wantedRef = useRef({ invites: allowInvites, links: allowLinks });
+  wantedRef.current = { invites: allowInvites, links: allowLinks };
   const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeSearchRequestRef = useRef(0);
   const searchContainerRef = useRef<HTMLDivElement | null>(null);
@@ -1033,9 +1456,18 @@ export function ShareAccessComponent({
     () => new Set(principalKinds),
     [principalKinds],
   );
-  const principalKindsKey = useMemo(
-    () => [...principalKinds].sort().join('|'),
-    [principalKinds],
+  // *External users* looks for people only: a team or an organization is
+  // shared with in *Members*.
+  const searchKinds = useMemo<readonly PrincipalKind[]>(
+    () =>
+      searchScope === 'external'
+        ? principalKinds.filter(kind => kind === 'personal')
+        : principalKinds,
+    [principalKinds, searchScope],
+  );
+  const searchKindsKey = useMemo(
+    () => [...searchKinds].sort().join('|'),
+    [searchKinds],
   );
 
   const aclEntries = useMemo(
@@ -1077,10 +1509,42 @@ export function ShareAccessComponent({
     [],
   );
 
+  /**
+   * A sharing answer, taken as the form's state: the shares, public, the
+   * boundary and who is outside it, the invites and the links. What it
+   * says is what was saved, so nothing is sent back.
+   */
+  const applySharing = useCallback((sharing: Record<string, any>) => {
+    const beyond = sharingBeyondAccountsOf(sharing, wantedRef.current);
+    const hydrated = hydrateAccessFromSharing(sharing, levelsRef.current);
+    const hydratedPublic = allowPublicRef.current
+      ? isPublicSharing(sharing)
+      : false;
+    setAccess(hydrated);
+    setIsPublic(hydratedPublic);
+    setBoundary(beyond.boundary);
+    setExternalUserUids(beyond.externalUserUids);
+    setPickedOutsideUids([]);
+    setInvites(beyond.invites);
+    setLinks(beyond.links);
+    lastConfirmedRef.current = { access: hydrated, public: hydratedPublic };
+    lastSavedSharingRef.current = JSON.stringify({
+      access: hydrated,
+      public: hydratedPublic,
+    });
+    hasHydratedSharingRef.current = true;
+  }, []);
+
   // ----- Reset on close / load on open -----
   useEffect(() => {
     if (isOpen) {
       setSelectedAccessLevel(defaultAccessLevel);
+      setExternalLevel(defaultAccessLevel);
+      setInviteLevel(
+        INVITE_LEVELS.includes(defaultAccessLevel)
+          ? defaultAccessLevel
+          : 'view',
+      );
     }
   }, [isOpen, defaultAccessLevel]);
 
@@ -1106,6 +1570,18 @@ export function ShareAccessComponent({
       setIsPublic(false);
       setHydratingUserUids({});
       userHydrationMissesRef.current = new Set();
+      lastConfirmedRef.current = null;
+      setSaveRefusal(null);
+      setBoundary(null);
+      setExternalUserUids([]);
+      setPickedOutsideUids([]);
+      setInvites([]);
+      setLinks([]);
+      setSearchScope('members');
+      setInviteEmail('');
+      setInviteError(null);
+      setLinkError(null);
+      setCopiedLinkId(null);
       return;
     }
 
@@ -1177,12 +1653,9 @@ export function ShareAccessComponent({
           return;
         }
 
-        const sharing = (payload?.sharing || {}) as SharingPayload;
+        const sharing = (payload?.sharing || {}) as Record<string, any>;
         const owners = extractOwnerPrincipals(payload);
-        const hydrated = hydrateAccessFromSharing(sharing, levels);
-        const hydratedPublic = allowPublicRef.current
-          ? isPublicSharing(sharing)
-          : false;
+        applySharing(sharing);
 
         setOwnerPrincipals(owners);
         owners.forEach(owner => {
@@ -1194,13 +1667,6 @@ export function ShareAccessComponent({
             origin: owner.kind === 'personal' ? owner.origin : undefined,
           });
         });
-        setAccess(hydrated);
-        setIsPublic(hydratedPublic);
-        lastSavedSharingRef.current = JSON.stringify({
-          access: hydrated,
-          public: hydratedPublic,
-        });
-        hasHydratedSharingRef.current = true;
         setIsSharingAccessConfirmed(true);
       } catch (error) {
         if (cancelled) {
@@ -1240,6 +1706,7 @@ export function ShareAccessComponent({
     transport,
     token,
     mergePrincipalCacheEntry,
+    applySharing,
   ]);
 
   // ----- Fetch shareable principals on open -----
@@ -1383,7 +1850,7 @@ export function ShareAccessComponent({
             },
             body: JSON.stringify({
               query,
-              principalTypes: iamPrincipalTypesOf(principalKinds),
+              principalTypes: iamPrincipalTypesOf(searchKinds),
             }),
             signal: controller.signal,
           });
@@ -1510,7 +1977,7 @@ export function ShareAccessComponent({
           ...mappedUsers,
           ...mappedTeams,
           ...mappedOrganizations,
-        ].filter(result => principalKindsSet.has(result.kind));
+        ].filter(result => searchKinds.includes(result.kind));
 
         filtered.forEach(result => {
           mergePrincipalCacheEntry(result.kind, result.uid, {
@@ -1549,9 +2016,8 @@ export function ShareAccessComponent({
     iamUrl,
     token,
     normalizedDebouncedSearch,
-    principalKindsKey,
-    principalKinds,
-    principalKindsSet,
+    searchKindsKey,
+    searchKinds,
     mergePrincipalCacheEntry,
   ]);
 
@@ -1758,8 +2224,10 @@ export function ShareAccessComponent({
           snapshot,
           allowPublic ? publicAccess : undefined,
         );
+        setSaveRefusal(null);
         if (transport) {
           await transport.save(body);
+          lastConfirmedRef.current = { access: snapshot, public: publicAccess };
           enqueueToastRef.current(`${resourceLabel} sharing updated.`, {
             variant: 'success',
           });
@@ -1786,14 +2254,26 @@ export function ShareAccessComponent({
           throw new Error(message);
         }
         if (!response.ok) {
-          if (
-            response.status === 403 ||
-            isSharingAuthorizationMessage(message)
-          ) {
+          // Not being allowed to share at all locks the form; a refusal of
+          // this one change (an outsider where the organization keeps to
+          // itself, an unknown user) is said, and the change undone below.
+          if (isSharingAuthorizationMessage(message)) {
             setSharingAccessMessage(message);
             return;
           }
           throw new Error(message);
+        }
+        lastConfirmedRef.current = { access: snapshot, public: publicAccess };
+        // Who is outside the boundary is the service's to say: the people
+        // just added take their section from its answer.
+        if (payload?.sharing?.boundary) {
+          const beyond = sharingBeyondAccountsOf(payload.sharing, {
+            invites: false,
+            links: false,
+          });
+          setBoundary(beyond.boundary);
+          setExternalUserUids(beyond.externalUserUids);
+          setPickedOutsideUids([]);
         }
         enqueueToastRef.current(`${resourceLabel} sharing updated.`, {
           variant: 'success',
@@ -1803,7 +2283,17 @@ export function ShareAccessComponent({
           error instanceof Error
             ? error.message
             : `Unable to update ${resourceLabel.toLowerCase()} sharing.`;
+        setSaveRefusal(message);
         enqueueToastRef.current(message, { variant: 'error' });
+        // Back to what the service last agreed to: the form never shows a
+        // share that is not there.
+        const confirmed = lastConfirmedRef.current;
+        if (confirmed) {
+          lastSavedSharingRef.current = JSON.stringify(confirmed);
+          setAccess(confirmed.access);
+          setIsPublic(confirmed.public);
+          setPickedOutsideUids([]);
+        }
       } finally {
         setIsSaving(false);
       }
@@ -1852,13 +2342,11 @@ export function ShareAccessComponent({
 
   // ----- Action handlers -----
   const addPrincipal = useCallback(
-    (kind: PrincipalKind, uid: string) => {
+    (kind: PrincipalKind, uid: string, level: string = selectedAccessLevel) => {
       if (!principalKindsSet.has(kind)) {
         return;
       }
-      setAccess(prev =>
-        withPrincipalAdded(prev, selectedAccessLevel, kind, uid),
-      );
+      setAccess(prev => withPrincipalAdded(prev, level, kind, uid));
     },
     [principalKindsSet, selectedAccessLevel],
   );
@@ -1876,13 +2364,205 @@ export function ShareAccessComponent({
 
   const handleSearchResultSelect = useCallback(
     (result: PrincipalSearchItem) => {
-      addPrincipal(result.kind, result.uid);
+      addPrincipal(
+        result.kind,
+        result.uid,
+        searchScope === 'external' ? externalLevel : selectedAccessLevel,
+      );
+      if (searchScope === 'external' && result.kind === 'personal') {
+        setPickedOutsideUids(previous =>
+          previous.includes(result.uid) ? previous : [...previous, result.uid],
+        );
+      }
       setSearchQuery('');
       setIsSearchOverlayOpen(false);
       setSearchResults([]);
     },
-    [addPrincipal],
+    [addPrincipal, searchScope, externalLevel, selectedAccessLevel],
   );
+
+  // ----- Beyond accounts: invites and links -----
+  const authorized = useCallback(
+    (init: RequestInit = {}): RequestInit => ({
+      ...init,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+    }),
+    [token],
+  );
+
+  /** The sharing as the service has it now: after an invite granted a share. */
+  const refreshSharing = useCallback(async () => {
+    const response = await fetch(requestUrl!, authorized({ method: 'GET' }));
+    if (!response.ok) {
+      throw new Error(
+        await refusalOf(response, 'The sharing could not be read again.'),
+      );
+    }
+    const payload = await response.json();
+    applySharing((payload?.sharing || {}) as Record<string, any>);
+  }, [requestUrl, authorized, applySharing]);
+
+  const sendInvite = useCallback(
+    async (email: string, level: string) => {
+      setInviteBusy(email);
+      setInviteError(null);
+      try {
+        const response = await fetch(
+          `${requestUrl}/invites`,
+          authorized({
+            method: 'POST',
+            body: JSON.stringify({ email, level }),
+          }),
+        );
+        if (!response.ok) {
+          throw new Error(
+            await refusalOf(
+              response,
+              `The invitation to ${email} was not sent.`,
+            ),
+          );
+        }
+        const payload = await response.json();
+        if (response.status === 200 && payload?.granted) {
+          enqueueToastRef.current(
+            `${email} already has an account: shared with them directly.`,
+            { variant: 'success' },
+          );
+          await refreshSharing();
+        } else {
+          const invite = parseSharingInvite(payload?.invite);
+          setInvites(previous => [
+            ...previous.filter(one => one.email !== invite.email),
+            invite,
+          ]);
+          enqueueToastRef.current(`Invitation sent to ${email}.`, {
+            variant: 'success',
+          });
+        }
+        setInviteEmail(previous =>
+          previous.trim().toLowerCase() === email.toLowerCase() ? '' : previous,
+        );
+      } catch (error) {
+        setInviteError(
+          error instanceof Error
+            ? error.message
+            : `The invitation to ${email} was not sent.`,
+        );
+      } finally {
+        setInviteBusy(null);
+      }
+    },
+    [requestUrl, authorized, refreshSharing],
+  );
+
+  const revokeInvite = useCallback(
+    async (email: string) => {
+      setInviteBusy(email);
+      setInviteError(null);
+      try {
+        const response = await fetch(
+          `${requestUrl}/invites/${encodeURIComponent(email)}`,
+          authorized({ method: 'DELETE' }),
+        );
+        if (!response.ok) {
+          throw new Error(
+            await refusalOf(
+              response,
+              `The invite of ${email} was not revoked.`,
+            ),
+          );
+        }
+        setInvites(previous => previous.filter(one => one.email !== email));
+        enqueueToastRef.current(`The invite of ${email} is revoked.`, {
+          variant: 'success',
+        });
+      } catch (error) {
+        setInviteError(
+          error instanceof Error
+            ? error.message
+            : `The invite of ${email} was not revoked.`,
+        );
+      } finally {
+        setInviteBusy(null);
+      }
+    },
+    [requestUrl, authorized],
+  );
+
+  const createLink = useCallback(async () => {
+    setLinkBusy('new');
+    setLinkError(null);
+    try {
+      const response = await fetch(
+        `${requestUrl}/links`,
+        authorized({
+          method: 'POST',
+          body: JSON.stringify({ expiresInDays: linkExpiryDays }),
+        }),
+      );
+      if (!response.ok) {
+        throw new Error(
+          await refusalOf(response, 'The link could not be made.'),
+        );
+      }
+      const link = parseSharingLink(await response.json());
+      setLinks(previous => [...previous, link]);
+      enqueueToastRef.current('A view-only link is made.', {
+        variant: 'success',
+      });
+    } catch (error) {
+      setLinkError(
+        error instanceof Error ? error.message : 'The link could not be made.',
+      );
+    } finally {
+      setLinkBusy(null);
+    }
+  }, [requestUrl, authorized, linkExpiryDays]);
+
+  const revokeLink = useCallback(
+    async (id: string) => {
+      setLinkBusy(id);
+      setLinkError(null);
+      try {
+        const response = await fetch(
+          `${requestUrl}/links/${encodeURIComponent(id)}`,
+          authorized({ method: 'DELETE' }),
+        );
+        if (!response.ok) {
+          throw new Error(
+            await refusalOf(response, 'The link could not be revoked.'),
+          );
+        }
+        setLinks(previous => previous.filter(link => link.id !== id));
+        enqueueToastRef.current(
+          'The link is revoked: it opens nothing any more.',
+          { variant: 'success' },
+        );
+      } catch (error) {
+        setLinkError(
+          error instanceof Error
+            ? error.message
+            : 'The link could not be revoked.',
+        );
+      } finally {
+        setLinkBusy(null);
+      }
+    },
+    [requestUrl, authorized],
+  );
+
+  const copyLink = useCallback(async (link: SharingLink) => {
+    try {
+      await navigator.clipboard.writeText(link.url);
+      setCopiedLinkId(link.id);
+      enqueueToastRef.current('Link copied.', { variant: 'success' });
+    } catch {
+      setLinkError('The link could not be copied: select it and copy it.');
+    }
+  }, []);
 
   // ----- Search overlay outside-click + escape -----
   useEffect(() => {
@@ -1935,6 +2615,12 @@ export function ShareAccessComponent({
       setIsExpanded(expanded);
     }
   }, [isOpen, expanded]);
+
+  if ((allowInvites || allowLinks) && transport) {
+    throw new Error(
+      'Invites and links are sent to the sharing address: give requestUrl, not a transport.',
+    );
+  }
 
   if (!isOpen) {
     return null;
@@ -2068,6 +2754,268 @@ export function ShareAccessComponent({
     );
   };
 
+  const outsideRefusal = outsideRefusalOf(boundary);
+  const hasOutside = Boolean(boundary && boundary.kind !== 'personal');
+  const outsideUids = [...externalUserUids, ...pickedOutsideUids];
+  const { members: memberEntries, external: externalEntries } = splitAclEntries(
+    aclEntries,
+    hasOutside ? outsideUids : [],
+  );
+  const inviteLevels = levels.filter(({ level }) =>
+    INVITE_LEVELS.includes(level),
+  );
+  const offersLinkSection = allowLinks || allowPublic;
+  const trimmedInviteEmail = inviteEmail.trim();
+  const canSendInvite =
+    isInvitableEmail(trimmedInviteEmail) && !inviteBusy && !outsideRefusal;
+
+  /**
+   * The level a section grants what it adds at. The anchor is the menu's
+   * direct child: an ActionMenu finds its anchor among its children only.
+   */
+  const renderLevelMenu = (
+    value: string,
+    onChange: (level: string) => void,
+    options: readonly AccessLevelOption[],
+    label: string,
+    attributes: Record<string, string> = {},
+    disabled = false,
+  ): JSX.Element => (
+    <ActionMenu>
+      <ActionMenu.Anchor>
+        <Button
+          variant="default"
+          size="small"
+          leadingVisual={KeyIcon}
+          trailingVisual={ChevronDownIcon}
+          disabled={isSaving || isReadOnly || disabled}
+          aria-label={`${label}: ${levelLabels[value] || value}`}
+          {...attributes}
+        >
+          {levelLabels[value] || value}
+        </Button>
+      </ActionMenu.Anchor>
+      <ActionMenu.Overlay width="small">
+        <ActionList selectionVariant="single">
+          {options.map(option => (
+            <ActionList.Item
+              key={option.level}
+              selected={value === option.level}
+              onSelect={() => onChange(option.level)}
+            >
+              {option.label}
+            </ActionList.Item>
+          ))}
+        </ActionList>
+      </ActionMenu.Overlay>
+    </ActionMenu>
+  );
+
+  /** A search field, the one under which the results open. */
+  const renderSearch = (
+    scope: 'members' | 'external',
+    placeholder: string,
+    label: string,
+  ): JSX.Element => {
+    const active = searchScope === scope;
+    return (
+      <Box position="relative" ref={active ? searchContainerRef : undefined}>
+        <TextInput
+          ref={active ? searchInputRef : undefined}
+          block
+          leadingVisual={scope === 'external' ? PersonIcon : PeopleIcon}
+          value={active ? searchQuery : ''}
+          onChange={e => {
+            const next = e.target.value;
+            if (!active) {
+              setSearchScope(scope);
+              setSearchResults([]);
+            }
+            setSearchQuery(next);
+            setIsSearchOverlayOpen(next.trim().length > 0);
+          }}
+          onFocus={() => {
+            if (!active) {
+              setSearchScope(scope);
+              setSearchQuery('');
+              setSearchResults([]);
+              return;
+            }
+            if (searchQuery.trim().length > 0) {
+              setIsSearchOverlayOpen(true);
+            }
+          }}
+          onKeyDown={e => {
+            if (e.key === 'Escape') {
+              e.preventDefault();
+              setIsSearchOverlayOpen(false);
+            }
+          }}
+          placeholder={placeholder}
+          aria-label={label}
+          disabled={isSaving}
+        />
+        {active && canShowSearchResults && (
+          <Card
+            display="block"
+            position="absolute"
+            top="calc(100% + 8px)"
+            left={0}
+            right={0}
+            zIndex={100}
+            maxHeight="220px"
+            overflowY="auto"
+            border
+            shadow="medium"
+            rounded="overlay"
+          >
+            {isSearching ? (
+              <Box
+                px={3}
+                py={2}
+                display="inline-flex"
+                alignItems="center"
+                gap={2}
+              >
+                <Spinner size="small" />
+                <Text sx={{ fontSize: 1, color: 'fg.muted' }}>Searching…</Text>
+              </Box>
+            ) : searchResults.length === 0 ? (
+              <Box px={3} py={2}>
+                <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
+                  {scope === 'external'
+                    ? 'Nobody found. Someone without an account is invited by email below.'
+                    : 'No principals found.'}
+                </Text>
+              </Box>
+            ) : (
+              <ActionList>
+                {searchResults.map(result => (
+                  <ActionList.Item
+                    key={principalKey(result.kind, result.uid)}
+                    onSelect={() => handleSearchResultSelect(result)}
+                  >
+                    <ActionList.LeadingVisual>
+                      {result.kind === 'agent' ? (
+                        <AgentAvatar size={18} />
+                      ) : (
+                        <PrincipalAvatar
+                          kind={result.kind}
+                          avatarUrl={result.avatarUrl}
+                          alt={result.displayName}
+                          size={18}
+                        />
+                      )}
+                    </ActionList.LeadingVisual>
+                    <Box
+                      display="inline-flex"
+                      alignItems="center"
+                      gap={1}
+                      flexWrap="wrap"
+                    >
+                      <Text>{result.displayName}</Text>
+                      {result.kind === 'personal' && (
+                        <Label size="small" variant="secondary">
+                          {result.origin ||
+                            principalCache[principalKey('personal', result.uid)]
+                              ?.origin ||
+                            'Datalayer'}
+                        </Label>
+                      )}
+                    </Box>
+                    <ActionList.Description variant="block">
+                      @{result.handle}
+                    </ActionList.Description>
+                  </ActionList.Item>
+                ))}
+              </ActionList>
+            )}
+          </Card>
+        )}
+      </Box>
+    );
+  };
+
+  /** A granted principal: who, an *External* label when outside, its level, remove. */
+  const renderAclRow = (entry: ACLPrincipalEntry, outside: boolean) => (
+    <SectionRow
+      key={principalKey(entry.kind, entry.uid)}
+      data-sharing-principal={`${entry.kind}:${entry.uid}`}
+    >
+      <Box display="inline-flex" alignItems="center" gap={2} minWidth={0}>
+        <AccessPrincipalRow
+          entry={entry}
+          cache={principalCache}
+          showAvatarSkeleton={
+            entry.kind === 'personal' && Boolean(hydratingUserUids[entry.uid])
+          }
+          isPlatformAdmin={isPlatformAdmin}
+        />
+        {outside && (
+          <Label size="small" variant="attention">
+            External
+          </Label>
+        )}
+      </Box>
+      <Box display="inline-flex" alignItems="center" gap={1}>
+        {/* Each grant's access is changed where it is listed: the
+            principal then holds the chosen level alone. */}
+        <ActionMenu>
+          <ActionMenu.Anchor>
+            <Button
+              size="small"
+              trailingVisual={ChevronDownIcon}
+              disabled={isSaving}
+              data-acl-level={entry.levels.join(' ')}
+              aria-label={`Access of ${entry.kind} ${entry.uid}`}
+            >
+              {entry.levels
+                .map(level => levelLabels[level] || level)
+                .join(', ')}
+            </Button>
+          </ActionMenu.Anchor>
+          <ActionMenu.Overlay width="small">
+            <ActionList selectionVariant="single">
+              {levels.map(({ level, label }) => (
+                <ActionList.Item
+                  key={level}
+                  selected={
+                    entry.levels.length === 1 && entry.levels[0] === level
+                  }
+                  onSelect={() =>
+                    changePrincipalLevel(entry.kind, entry.uid, level)
+                  }
+                >
+                  {label}
+                </ActionList.Item>
+              ))}
+            </ActionList>
+          </ActionMenu.Overlay>
+        </ActionMenu>
+        <Button
+          size="small"
+          variant="invisible"
+          leadingVisual={TrashIcon}
+          onClick={() => removePrincipal(entry.kind, entry.uid)}
+          disabled={isSaving}
+        >
+          Remove
+        </Button>
+      </Box>
+    </SectionRow>
+  );
+
+  const membersTitle =
+    boundary && boundary.kind !== 'personal'
+      ? `Members of ${boundary.name}`
+      : 'People, teams and organizations';
+  const membersHow =
+    boundary?.kind === 'organization'
+      ? `People of ${boundary.name}, its teams and the organization as a whole. They open it with their account.`
+      : boundary?.kind === 'team'
+        ? `People of ${boundary.name} and of its organization. They open it with their account.`
+        : 'People, teams and organizations with an account. They open it with their account.';
+
   const content = (
     <Box p={3} display="flex" flexDirection="column" gap={3}>
       {sharingAccessMessage && (
@@ -2101,6 +3049,24 @@ export function ShareAccessComponent({
           <Text sx={{ color: 'fg.muted' }}>{sharingLoadError}</Text>
         </Card>
       )}
+      {saveRefusal && (
+        <Card
+          role="alert"
+          data-sharing-save-refusal
+          px={3}
+          py={3}
+          border
+          shadow="none"
+          variant="danger"
+          display="grid"
+          gap={1}
+        >
+          <Text sx={{ fontWeight: 600 }}>
+            That change was not saved, and is undone
+          </Text>
+          <Text sx={{ color: 'fg.muted' }}>{saveRefusal}</Text>
+        </Card>
+      )}
 
       <Box
         opacity={isReadOnly ? 0.6 : 1}
@@ -2110,56 +3076,88 @@ export function ShareAccessComponent({
         gap={3}
         aria-disabled={isReadOnly}
       >
-        {/* Header: resource info + level selector */}
+        {/* What is shared, and whose it is. */}
         <Card
           px={3}
           py={2}
           border
           shadow="none"
           variant="subtle"
-          flexDirection="row"
-          alignItems="flex-start"
+          display="flex"
+          alignItems="center"
           justifyContent="space-between"
           gap={2}
+          flexWrap="wrap"
         >
-          <Box display="grid" gap={1}>
+          <Box display="grid" gap={1} minWidth={0}>
             <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
-              Share {resourceName || `this ${resourceLabel.toLowerCase()}`}.
-              Pick a principal below — they will be granted the selected access
-              level.
+              Share {resourceName || `this ${resourceLabel.toLowerCase()}`}:
+              each box below is one way to reach it.
             </Text>
+            <Box
+              display="inline-flex"
+              alignItems="center"
+              gap={2}
+              flexWrap="wrap"
+            >
+              <Text sx={{ fontSize: 0, color: 'fg.muted' }}>Owner</Text>
+              {ownerPrincipals.length > 0 ? (
+                ownerPrincipals.map(ownerPrincipal => (
+                  <OwnerPrincipalRow
+                    key={principalKey(ownerPrincipal.kind, ownerPrincipal.uid)}
+                    ownerPrincipal={ownerPrincipal}
+                    cache={principalCache}
+                    showAvatarSkeleton={
+                      ownerPrincipal.kind === 'personal' &&
+                      Boolean(hydratingUserUids[ownerPrincipal.uid])
+                    }
+                    isPlatformAdmin={isPlatformAdmin}
+                  />
+                ))
+              ) : (
+                <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
+                  Owner information is not available.
+                </Text>
+              )}
+            </Box>
           </Box>
-          {/* The anchor is the menu's direct child: an ActionMenu finds its
-              anchor among its children only, and wrapped in a Box the button
-              opened nothing. */}
-          <Box display="inline-flex" alignItems="center" gap={1}>
-            <ActionMenu>
-              <ActionMenu.Anchor>
-                <Button
-                  variant="default"
-                  size="small"
-                  leadingVisual={KeyIcon}
-                  disabled={isSaving || isReadOnly}
-                  data-sharing-access-level={selectedAccessLevel}
-                >
-                  Access:{' '}
-                  {levelLabels[selectedAccessLevel] || selectedAccessLevel}
-                </Button>
-              </ActionMenu.Anchor>
-              <ActionMenu.Overlay width="small">
-                <ActionList selectionVariant="single">
-                  {levels.map(({ level, label }) => (
-                    <ActionList.Item
-                      key={level}
-                      selected={selectedAccessLevel === level}
-                      onSelect={() => setSelectedAccessLevel(level)}
-                    >
-                      {label}
-                    </ActionList.Item>
-                  ))}
-                </ActionList>
-              </ActionMenu.Overlay>
-            </ActionMenu>
+          {boundary && boundary.kind !== 'personal' && (
+            <Label
+              variant={boundary.externalAllowed ? 'secondary' : 'attention'}
+              data-sharing-boundary={boundary.kind}
+            >
+              {boundary.kind === 'team' ? 'Team' : 'Organization'}:{' '}
+              {boundary.name}
+              {boundary.externalAllowed ? '' : ' · members only'}
+            </Label>
+          )}
+        </Card>
+
+        {/* 1. Members: inside the boundary. */}
+        <SharingSection
+          id="members"
+          icon={PeopleIcon}
+          tone="accent"
+          title={membersTitle}
+          how={membersHow}
+          count={memberEntries.length}
+          action={renderLevelMenu(
+            selectedAccessLevel,
+            setSelectedAccessLevel,
+            levels,
+            'Members get',
+            { 'data-sharing-access-level': selectedAccessLevel },
+          )}
+        >
+          <SectionList empty="Nobody yet: only the owner.">
+            {memberEntries.map(entry => renderAclRow(entry, false))}
+          </SectionList>
+          {renderSearch(
+            'members',
+            'Search by handle, name, or email',
+            'Search principals',
+          )}
+          <Box>
             <Button
               variant="invisible"
               size="small"
@@ -2169,133 +3167,19 @@ export function ShareAccessComponent({
                 isExpanded ? 'Shrink sharing details' : 'Expand sharing details'
               }
             >
-              {isExpanded ? 'Shrink details' : 'Expand details'}
+              {isExpanded
+                ? 'Hide suggestions'
+                : 'Suggest people, teams and organizations'}
             </Button>
           </Box>
-        </Card>
-
-        {allowPublic && (
-          <Card
-            display="block"
-            px={3}
-            py={2}
-            data-sharing-general-access={isPublic ? 'public' : 'restricted'}
-            border
-            shadow="none"
-          >
-            <RadioGroup
-              name="sharing-general-access"
-              onChange={selected => setIsPublic(selected === 'public')}
-            >
-              <RadioGroup.Label>General access</RadioGroup.Label>
-              <FormControl disabled={isSaving || isReadOnly}>
-                <Radio
-                  value="restricted"
-                  checked={!isPublic}
-                  data-testid="sharing-restricted"
-                />
-                <FormControl.Label>
-                  <Box display="inline-flex" alignItems="center" gap={1}>
-                    <LockIcon size={14} />
-                    Restricted
-                  </Box>
-                </FormControl.Label>
-                <FormControl.Caption>
-                  {aclEntries.length === 0
-                    ? 'Only the owner.'
-                    : 'The owner and the people, teams and organizations below.'}
-                </FormControl.Caption>
-              </FormControl>
-              <FormControl disabled={isSaving || isReadOnly}>
-                <Radio
-                  value="public"
-                  checked={isPublic}
-                  data-testid="sharing-public"
-                />
-                <FormControl.Label>
-                  <Box display="inline-flex" alignItems="center" gap={1}>
-                    <GlobeIcon size={14} />
-                    Public
-                  </Box>
-                </FormControl.Label>
-                <FormControl.Caption>
-                  {publicDescription || 'Anyone, signed-out visitors included.'}
-                  {aclEntries.length > 0
-                    ? ' The shares below are kept, for when it is restricted again.'
-                    : ''}
-                </FormControl.Caption>
-              </FormControl>
-            </RadioGroup>
-          </Card>
-        )}
-
-        {!isExpanded && (
-          <Card px={3} py={2} display="grid" gap={1} border shadow="none">
-            <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
-              Sharing details are collapsed.
-            </Text>
-            <Text sx={{ fontSize: 0, color: 'fg.muted' }}>
-              {aclEntries.length} principal{aclEntries.length === 1 ? '' : 's'}{' '}
-              currently granted access.
-            </Text>
-          </Card>
-        )}
-
-        {isExpanded && (
-          <>
-            {/* Owner */}
-            <Card px={3} py={2} display="grid" gap={1} border shadow="none">
-              <Text sx={{ fontSize: 1, color: 'fg.muted' }}>Owner</Text>
-              {ownerPrincipals.length > 0 ? (
-                <Box display="grid">
-                  {ownerPrincipals.map((ownerPrincipal, index) => (
-                    <Box
-                      key={principalKey(
-                        ownerPrincipal.kind,
-                        ownerPrincipal.uid,
-                      )}
-                      py={1}
-                      borderTopWidth={index === 0 ? 0 : 1}
-                      borderTopStyle="solid"
-                      borderColor="border.subtle"
-                    >
-                      <OwnerPrincipalRow
-                        ownerPrincipal={ownerPrincipal}
-                        cache={principalCache}
-                        showAvatarSkeleton={
-                          ownerPrincipal.kind === 'personal' &&
-                          Boolean(hydratingUserUids[ownerPrincipal.uid])
-                        }
-                        isPlatformAdmin={isPlatformAdmin}
-                      />
-                    </Box>
-                  ))}
+          {isExpanded && (
+            <Box display="grid" gap={2}>
+              {isLoadingShareable && (
+                <Box display="inline-flex" alignItems="center" gap={1}>
+                  <Spinner size="small" />
+                  <Text sx={{ fontSize: 0, color: 'fg.muted' }}>Loading…</Text>
                 </Box>
-              ) : (
-                <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
-                  Owner information is not available.
-                </Text>
               )}
-            </Card>
-
-            {/* Share with… (shareable principals picker — PROMINENT) */}
-            <Card px={3} py={2} display="grid" gap={2} border shadow="none">
-              <Box
-                display="flex"
-                alignItems="center"
-                justifyContent="space-between"
-                gap={2}
-              >
-                <Text sx={{ fontSize: 1, fontWeight: 600 }}>Share with…</Text>
-                {isLoadingShareable && (
-                  <Box display="inline-flex" alignItems="center" gap={1}>
-                    <Spinner size="small" />
-                    <Text sx={{ fontSize: 0, color: 'fg.muted' }}>
-                      Loading…
-                    </Text>
-                  </Box>
-                )}
-              </Box>
               {!isLoadingShareable &&
               groupedShareable.self.length === 0 &&
               groupedShareable.otherUsers.length === 0 &&
@@ -2306,7 +3190,7 @@ export function ShareAccessComponent({
                   No principals available to share with.
                 </Text>
               ) : (
-                <Box display="grid" gap={2}>
+                <>
                   {renderShareableGroup('You', groupedShareable.self)}
                   {renderShareableGroup(
                     'Other users',
@@ -2318,231 +3202,342 @@ export function ShareAccessComponent({
                   )}
                   {renderShareableGroup('Your teams', groupedShareable.teams)}
                   {renderShareableGroup('Agents', groupedShareable.agents)}
-                </Box>
+                </>
               )}
-            </Card>
+            </Box>
+          )}
+        </SharingSection>
 
-            {/* Secondary advanced search */}
-            <Card
-              px={3}
-              py={2}
-              display="grid"
-              gap={1}
-              border
-              shadow="none"
-              variant="subtle"
-              borderColor="border.subtle"
-            >
-              <Text sx={{ fontSize: 0, color: 'fg.muted' }}>
-                Or search for any user, team, or organization
-              </Text>
-              <Box position="relative" ref={searchContainerRef}>
-                <TextInput
-                  ref={searchInputRef}
-                  block
-                  value={searchQuery}
-                  onChange={e => {
-                    const next = e.target.value;
-                    setSearchQuery(next);
-                    setIsSearchOverlayOpen(next.trim().length > 0);
-                  }}
-                  onFocus={() => {
-                    if (searchQuery.trim().length > 0) {
-                      setIsSearchOverlayOpen(true);
-                    }
-                  }}
-                  onKeyDown={e => {
-                    if (e.key === 'Escape') {
-                      e.preventDefault();
-                      setIsSearchOverlayOpen(false);
-                    }
-                  }}
-                  placeholder="Search by handle, name, or email"
-                  aria-label="Search principals"
-                  disabled={isSaving}
-                />
-                {canShowSearchResults && (
-                  <Card
-                    display="block"
-                    position="absolute"
-                    top="calc(100% + 8px)"
-                    left={0}
-                    right={0}
-                    zIndex={100}
-                    maxHeight="220px"
-                    overflowY="auto"
-                    border
-                    shadow="medium"
-                    rounded="overlay"
-                  >
-                    {isSearching ? (
-                      <Box
-                        px={3}
-                        py={2}
-                        display="inline-flex"
-                        alignItems="center"
-                        gap={2}
-                      >
-                        <Spinner size="small" />
-                        <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
-                          Searching…
-                        </Text>
-                      </Box>
-                    ) : searchResults.length === 0 ? (
-                      <Box px={3} py={2}>
-                        <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
-                          No principals found.
-                        </Text>
-                      </Box>
-                    ) : (
-                      <ActionList>
-                        {searchResults.map(result => (
-                          <ActionList.Item
-                            key={principalKey(result.kind, result.uid)}
-                            onSelect={() => handleSearchResultSelect(result)}
-                          >
-                            <ActionList.LeadingVisual>
-                              {result.kind === 'agent' ? (
-                                <AgentAvatar size={18} />
-                              ) : (
-                                <PrincipalAvatar
-                                  kind={result.kind}
-                                  avatarUrl={result.avatarUrl}
-                                  alt={result.displayName}
-                                  size={18}
-                                />
-                              )}
-                            </ActionList.LeadingVisual>
-                            <Box
-                              display="inline-flex"
-                              alignItems="center"
-                              gap={1}
-                              flexWrap="wrap"
-                            >
-                              <Text>{result.displayName}</Text>
-                              {result.kind === 'personal' && (
-                                <Label size="small" variant="secondary">
-                                  {result.origin ||
-                                    principalCache[
-                                      principalKey('personal', result.uid)
-                                    ]?.origin ||
-                                    'Datalayer'}
-                                </Label>
-                              )}
-                            </Box>
-                            <ActionList.Description variant="block">
-                              @{result.handle}
-                            </ActionList.Description>
-                          </ActionList.Item>
-                        ))}
-                      </ActionList>
-                    )}
-                  </Card>
+        {/* 2. External users: an account, outside the boundary. */}
+        {hasOutside && boundary && (
+          <SharingSection
+            id="external"
+            icon={PersonIcon}
+            tone="attention"
+            title="External users"
+            how={`People with an account who are not members of ${boundary.name}. They see what is shared with them here, nothing else of ${boundary.name}.`}
+            count={externalEntries.length}
+            refusal={outsideRefusal}
+            action={
+              outsideRefusal
+                ? undefined
+                : renderLevelMenu(
+                    externalLevel,
+                    setExternalLevel,
+                    levels,
+                    'External users get',
+                  )
+            }
+          >
+            <SectionList empty="No external users.">
+              {externalEntries.map(entry => renderAclRow(entry, true))}
+            </SectionList>
+            {!outsideRefusal &&
+              renderSearch(
+                'external',
+                'Find a person by handle, name, or email',
+                'Search external users',
+              )}
+          </SharingSection>
+        )}
+
+        {/* 3. People without an account: an email invite. */}
+        {allowInvites && (
+          <SharingSection
+            id="invites"
+            icon={MailIcon}
+            tone="done"
+            title="People without an account"
+            how="Invite an email address: they get an email, and the access is theirs once they sign up with that address. An address that has an account already is shared with at once."
+            count={invites.length}
+            refusal={outsideRefusal}
+          >
+            {!outsideRefusal && (
+              <Box
+                as="form"
+                display="flex"
+                alignItems="center"
+                gap={2}
+                flexWrap="wrap"
+                onSubmit={(event: React.FormEvent) => {
+                  event.preventDefault();
+                  if (canSendInvite) {
+                    void sendInvite(trimmedInviteEmail, inviteLevel);
+                  }
+                }}
+              >
+                <Box flex={1} minWidth="220px">
+                  <TextInput
+                    block
+                    type="email"
+                    leadingVisual={MailIcon}
+                    value={inviteEmail}
+                    onChange={e => {
+                      setInviteEmail(e.target.value);
+                      setInviteError(null);
+                    }}
+                    placeholder="name@example.com"
+                    aria-label="Email address to invite"
+                    disabled={Boolean(inviteBusy)}
+                  />
+                </Box>
+                {renderLevelMenu(
+                  inviteLevel,
+                  setInviteLevel,
+                  inviteLevels,
+                  'The invited person gets',
                 )}
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="small"
+                  leadingVisual={MailIcon}
+                  disabled={!canSendInvite}
+                  data-testid="sharing-send-invite"
+                >
+                  Send invite
+                </Button>
               </Box>
-            </Card>
+            )}
+            {inviteError && (
+              <Card
+                role="alert"
+                variant="danger"
+                border
+                shadow="none"
+                px={3}
+                py={2}
+              >
+                <Text sx={{ fontSize: 1 }}>{inviteError}</Text>
+              </Card>
+            )}
+            <SectionList empty="No pending invites.">
+              {invites.map(invite => (
+                <SectionRow
+                  key={invite.email}
+                  data-sharing-invite={invite.email}
+                >
+                  <Box
+                    display="inline-flex"
+                    alignItems="center"
+                    gap={2}
+                    minWidth={0}
+                    flexWrap="wrap"
+                  >
+                    <MailIcon size={16} />
+                    <Text sx={{ fontWeight: 'semibold' }}>{invite.email}</Text>
+                    <Label size="small" variant="attention">
+                      Pending
+                    </Label>
+                    <Label size="small" variant="secondary">
+                      {levelLabels[invite.level] || invite.level}
+                    </Label>
+                    <Text sx={{ fontSize: 0, color: 'fg.muted' }}>
+                      {expiryLabelOf(invite.expiresAt)}
+                    </Text>
+                  </Box>
+                  <Box display="inline-flex" alignItems="center" gap={1}>
+                    <Button
+                      size="small"
+                      variant="invisible"
+                      leadingVisual={SyncIcon}
+                      disabled={Boolean(inviteBusy) || Boolean(outsideRefusal)}
+                      onClick={() =>
+                        void sendInvite(invite.email, invite.level)
+                      }
+                      aria-label={`Send the invite to ${invite.email} again`}
+                    >
+                      Resend
+                    </Button>
+                    <Button
+                      size="small"
+                      variant="invisible"
+                      leadingVisual={TrashIcon}
+                      disabled={Boolean(inviteBusy)}
+                      onClick={() => void revokeInvite(invite.email)}
+                      aria-label={`Revoke the invite of ${invite.email}`}
+                    >
+                      Revoke
+                    </Button>
+                  </Box>
+                </SectionRow>
+              ))}
+            </SectionList>
+          </SharingSection>
+        )}
 
-            {/* ACL list */}
-            <Card px={3} py={2} display="grid" gap={1} border shadow="none">
-              <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
-                Access Control List (ACL)
-              </Text>
+        {/* 4. Link & public: no account at all. */}
+        {offersLinkSection && (
+          <SharingSection
+            id="links"
+            icon={allowLinks ? LinkIcon : GlobeIcon}
+            tone="success"
+            title={allowLinks ? 'Link & public' : 'Public'}
+            how={
+              allowLinks
+                ? 'Anyone who has a link opens it read-only, without an account: never to change, run or share it. Revoke a link and it opens nothing any more.'
+                : 'Who reaches it beyond the shares above.'
+            }
+            count={allowLinks ? links.length : undefined}
+          >
+            {allowPublic && (
               <Card
                 display="block"
-                maxHeight="220px"
-                overflowY="auto"
+                px={3}
+                py={2}
+                data-sharing-general-access={isPublic ? 'public' : 'restricted'}
                 border
                 shadow="none"
                 variant="subtle"
               >
-                {aclEntries.length === 0 ? (
-                  <Box px={3} py={2}>
-                    <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
-                      No principals shared yet.
-                    </Text>
-                  </Box>
-                ) : (
-                  <Box display="grid">
-                    {aclEntries.map(entry => (
-                      <Box
-                        key={principalKey(entry.kind, entry.uid)}
-                        px={3}
-                        py={2}
-                        display="flex"
-                        alignItems="center"
-                        justifyContent="space-between"
-                        gap={2}
-                        borderTopWidth={1}
-                        borderTopStyle="solid"
-                        borderColor="border.subtle"
-                        sx={{
-                          '&:first-of-type': { borderTop: 'none' },
-                        }}
+                <RadioGroup
+                  name="sharing-general-access"
+                  onChange={selected => setIsPublic(selected === 'public')}
+                >
+                  <RadioGroup.Label>General access</RadioGroup.Label>
+                  <FormControl disabled={isSaving || isReadOnly}>
+                    <Radio
+                      value="restricted"
+                      checked={!isPublic}
+                      data-testid="sharing-restricted"
+                    />
+                    <FormControl.Label>
+                      <Box display="inline-flex" alignItems="center" gap={1}>
+                        <LockIcon size={14} />
+                        Restricted
+                      </Box>
+                    </FormControl.Label>
+                    <FormControl.Caption>
+                      {aclEntries.length === 0
+                        ? 'Only the owner.'
+                        : 'The owner and the people, teams and organizations above.'}
+                    </FormControl.Caption>
+                  </FormControl>
+                  <FormControl disabled={isSaving || isReadOnly}>
+                    <Radio
+                      value="public"
+                      checked={isPublic}
+                      data-testid="sharing-public"
+                    />
+                    <FormControl.Label>
+                      <Box display="inline-flex" alignItems="center" gap={1}>
+                        <GlobeIcon size={14} />
+                        Public
+                      </Box>
+                    </FormControl.Label>
+                    <FormControl.Caption>
+                      {publicDescription ||
+                        'Anyone, signed-out visitors included.'}
+                      {aclEntries.length > 0
+                        ? ' The shares above are kept, for when it is restricted again.'
+                        : ''}
+                    </FormControl.Caption>
+                  </FormControl>
+                </RadioGroup>
+              </Card>
+            )}
+            {allowLinks && (
+              <>
+                <Box display="flex" alignItems="center" gap={2} flexWrap="wrap">
+                  <Label size="large" variant="success">
+                    View only
+                  </Label>
+                  <Text sx={{ fontSize: 1, color: 'fg.muted' }}>Opens for</Text>
+                  <ActionMenu>
+                    <ActionMenu.Anchor>
+                      <Button
+                        size="small"
+                        trailingVisual={ChevronDownIcon}
+                        disabled={Boolean(linkBusy)}
+                        data-sharing-link-expiry={String(linkExpiryDays)}
+                        aria-label="How long a new link opens for"
                       >
-                        <AccessPrincipalRow
-                          entry={entry}
-                          cache={principalCache}
-                          showAvatarSkeleton={
-                            entry.kind === 'personal' &&
-                            Boolean(hydratingUserUids[entry.uid])
-                          }
-                          isPlatformAdmin={isPlatformAdmin}
+                        {LINK_EXPIRY_OPTIONS.find(
+                          option => option.days === linkExpiryDays,
+                        )?.label ?? `${linkExpiryDays} days`}
+                      </Button>
+                    </ActionMenu.Anchor>
+                    <ActionMenu.Overlay width="small">
+                      <ActionList selectionVariant="single">
+                        {LINK_EXPIRY_OPTIONS.map(option => (
+                          <ActionList.Item
+                            key={String(option.days)}
+                            selected={option.days === linkExpiryDays}
+                            onSelect={() => setLinkExpiryDays(option.days)}
+                          >
+                            {option.label}
+                          </ActionList.Item>
+                        ))}
+                      </ActionList>
+                    </ActionMenu.Overlay>
+                  </ActionMenu>
+                  <Button
+                    size="small"
+                    variant="primary"
+                    leadingVisual={LinkIcon}
+                    disabled={Boolean(linkBusy)}
+                    onClick={() => void createLink()}
+                    data-testid="sharing-create-link"
+                  >
+                    Create link
+                  </Button>
+                </Box>
+                {linkError && (
+                  <Card
+                    role="alert"
+                    variant="danger"
+                    border
+                    shadow="none"
+                    px={3}
+                    py={2}
+                  >
+                    <Text sx={{ fontSize: 1 }}>{linkError}</Text>
+                  </Card>
+                )}
+                <SectionList empty="No links.">
+                  {links.map(link => (
+                    <SectionRow key={link.id} data-sharing-link={link.id}>
+                      <Box flex={1} minWidth="240px" display="grid" gap={1}>
+                        <TextInput
+                          block
+                          readOnly
+                          monospace
+                          size="small"
+                          value={link.url}
+                          aria-label="View-only link"
+                          onFocus={event => event.currentTarget.select()}
                         />
-                        {/* Each grant's access is changed where it is
-                            listed: the principal then holds the chosen
-                            level alone. */}
-                        <ActionMenu>
-                          <ActionMenu.Anchor>
-                            <Button
-                              size="small"
-                              trailingVisual={ChevronDownIcon}
-                              disabled={isSaving}
-                              data-acl-level={entry.levels.join(' ')}
-                              aria-label={`Access of ${entry.kind} ${entry.uid}`}
-                            >
-                              {entry.levels
-                                .map(level => levelLabels[level] || level)
-                                .join(', ')}
-                            </Button>
-                          </ActionMenu.Anchor>
-                          <ActionMenu.Overlay width="small">
-                            <ActionList selectionVariant="single">
-                              {levels.map(({ level, label }) => (
-                                <ActionList.Item
-                                  key={level}
-                                  selected={
-                                    entry.levels.length === 1 &&
-                                    entry.levels[0] === level
-                                  }
-                                  onSelect={() =>
-                                    changePrincipalLevel(
-                                      entry.kind,
-                                      entry.uid,
-                                      level,
-                                    )
-                                  }
-                                >
-                                  {label}
-                                </ActionList.Item>
-                              ))}
-                            </ActionList>
-                          </ActionMenu.Overlay>
-                        </ActionMenu>
+                        <Text sx={{ fontSize: 0, color: 'fg.muted' }}>
+                          {expiryLabelOf(link.expiresAt)}
+                        </Text>
+                      </Box>
+                      <Box display="inline-flex" alignItems="center" gap={1}>
+                        <Button
+                          size="small"
+                          leadingVisual={
+                            copiedLinkId === link.id ? CheckIcon : CopyIcon
+                          }
+                          onClick={() => void copyLink(link)}
+                        >
+                          {copiedLinkId === link.id ? 'Copied' : 'Copy'}
+                        </Button>
                         <Button
                           size="small"
                           variant="invisible"
-                          onClick={() => removePrincipal(entry.kind, entry.uid)}
-                          disabled={isSaving}
+                          leadingVisual={TrashIcon}
+                          disabled={Boolean(linkBusy)}
+                          onClick={() => void revokeLink(link.id)}
+                          aria-label="Revoke this link"
                         >
-                          Remove
+                          Revoke
                         </Button>
                       </Box>
-                    ))}
-                  </Box>
-                )}
-              </Card>
-            </Card>
-          </>
+                    </SectionRow>
+                  ))}
+                </SectionList>
+              </>
+            )}
+          </SharingSection>
         )}
       </Box>
 
