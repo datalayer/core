@@ -633,6 +633,21 @@ function withPrincipalRemoved(
   );
 }
 
+/** A principal at this level alone: whatever level it held, it holds this one now. */
+export function withPrincipalLevel(
+  state: AccessByLevel,
+  level: string,
+  kind: PrincipalKind,
+  uid: string,
+): AccessByLevel {
+  return withPrincipalAdded(
+    withPrincipalRemoved(state, kind, uid),
+    level,
+    kind,
+    uid,
+  );
+}
+
 export function buildAclEntries(
   state: AccessByLevel,
   principalKinds: readonly PrincipalKind[],
@@ -1852,6 +1867,13 @@ export function ShareAccessComponent({
     setAccess(prev => withPrincipalRemoved(prev, kind, uid));
   }, []);
 
+  const changePrincipalLevel = useCallback(
+    (kind: PrincipalKind, uid: string, level: string) => {
+      setAccess(prev => withPrincipalLevel(prev, level, kind, uid));
+    },
+    [],
+  );
+
   const handleSearchResultSelect = useCallback(
     (result: PrincipalSearchItem) => {
       addPrincipal(result.kind, result.uid);
@@ -2116,47 +2138,49 @@ export function ShareAccessComponent({
               level.
             </Text>
           </Box>
-          <ActionMenu>
-            <Box display="inline-flex" alignItems="center" gap={1}>
+          {/* The anchor is the menu's direct child: an ActionMenu finds its
+              anchor among its children only, and wrapped in a Box the button
+              opened nothing. */}
+          <Box display="inline-flex" alignItems="center" gap={1}>
+            <ActionMenu>
               <ActionMenu.Anchor>
                 <Button
                   variant="default"
                   size="small"
                   leadingVisual={KeyIcon}
                   disabled={isSaving || isReadOnly}
+                  data-sharing-access-level={selectedAccessLevel}
                 >
                   Access:{' '}
                   {levelLabels[selectedAccessLevel] || selectedAccessLevel}
                 </Button>
               </ActionMenu.Anchor>
-              <Button
-                variant="invisible"
-                size="small"
-                leadingVisual={isExpanded ? ChevronUpIcon : ChevronDownIcon}
-                onClick={() => setIsExpanded(previous => !previous)}
-                aria-label={
-                  isExpanded
-                    ? 'Shrink sharing details'
-                    : 'Expand sharing details'
-                }
-              >
-                {isExpanded ? 'Shrink details' : 'Expand details'}
-              </Button>
-            </Box>
-            <ActionMenu.Overlay width="small">
-              <ActionList selectionVariant="single">
-                {levels.map(({ level, label }) => (
-                  <ActionList.Item
-                    key={level}
-                    selected={selectedAccessLevel === level}
-                    onSelect={() => setSelectedAccessLevel(level)}
-                  >
-                    {label}
-                  </ActionList.Item>
-                ))}
-              </ActionList>
-            </ActionMenu.Overlay>
-          </ActionMenu>
+              <ActionMenu.Overlay width="small">
+                <ActionList selectionVariant="single">
+                  {levels.map(({ level, label }) => (
+                    <ActionList.Item
+                      key={level}
+                      selected={selectedAccessLevel === level}
+                      onSelect={() => setSelectedAccessLevel(level)}
+                    >
+                      {label}
+                    </ActionList.Item>
+                  ))}
+                </ActionList>
+              </ActionMenu.Overlay>
+            </ActionMenu>
+            <Button
+              variant="invisible"
+              size="small"
+              leadingVisual={isExpanded ? ChevronUpIcon : ChevronDownIcon}
+              onClick={() => setIsExpanded(previous => !previous)}
+              aria-label={
+                isExpanded ? 'Shrink sharing details' : 'Expand sharing details'
+              }
+            >
+              {isExpanded ? 'Shrink details' : 'Expand details'}
+            </Button>
+          </Box>
         </Card>
 
         {allowPublic && (
@@ -2473,18 +2497,46 @@ export function ShareAccessComponent({
                           }
                           isPlatformAdmin={isPlatformAdmin}
                         />
-                        <Box
-                          display="flex"
-                          flexWrap="wrap"
-                          gap={1}
-                          justifyContent="flex-end"
-                        >
-                          {entry.levels.map(level => (
-                            <Label key={level} size="small" variant="secondary">
-                              {levelLabels[level] || level}
-                            </Label>
-                          ))}
-                        </Box>
+                        {/* Each grant's access is changed where it is
+                            listed: the principal then holds the chosen
+                            level alone. */}
+                        <ActionMenu>
+                          <ActionMenu.Anchor>
+                            <Button
+                              size="small"
+                              trailingVisual={ChevronDownIcon}
+                              disabled={isSaving}
+                              data-acl-level={entry.levels.join(' ')}
+                              aria-label={`Access of ${entry.kind} ${entry.uid}`}
+                            >
+                              {entry.levels
+                                .map(level => levelLabels[level] || level)
+                                .join(', ')}
+                            </Button>
+                          </ActionMenu.Anchor>
+                          <ActionMenu.Overlay width="small">
+                            <ActionList selectionVariant="single">
+                              {levels.map(({ level, label }) => (
+                                <ActionList.Item
+                                  key={level}
+                                  selected={
+                                    entry.levels.length === 1 &&
+                                    entry.levels[0] === level
+                                  }
+                                  onSelect={() =>
+                                    changePrincipalLevel(
+                                      entry.kind,
+                                      entry.uid,
+                                      level,
+                                    )
+                                  }
+                                >
+                                  {label}
+                                </ActionList.Item>
+                              ))}
+                            </ActionList>
+                          </ActionMenu.Overlay>
+                        </ActionMenu>
                         <Button
                           size="small"
                           variant="invisible"
