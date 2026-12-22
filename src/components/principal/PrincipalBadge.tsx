@@ -4,7 +4,7 @@
  */
 
 import { useMemo } from 'react';
-import { Box, Card } from '@datalayer/primer-addons';
+import { Card } from '@datalayer/primer-addons';
 import { Label, Text } from '@primer/react';
 import { useCache } from '../../hooks';
 import { useIAMStore } from '../../state/substates';

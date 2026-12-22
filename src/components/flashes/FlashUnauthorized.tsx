@@ -5,7 +5,6 @@
 
 // import { AlertIcon } from '@primer/octicons-react';
 // import { Flash as PrimerFlash, Link } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
 import type { JSX } from 'react';
 import { Link } from '@primer/react';
 import { Banner } from '@primer/react/experimental';
