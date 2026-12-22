@@ -75,13 +75,17 @@ describe('the tools your agents can call', () => {
 });
 
 describe('the groups are themed surfaces', () => {
-  it('draws each group as a primer-addons Card, never a hand-made border', async () => {
+  it('draws each group as primer-addons’ CollapsibleCard (a themed Card), never a hand-made fold', async () => {
     const { readFileSync } = await import('fs');
     const { join } = await import('path');
     const source = readFileSync(join(__dirname, '..', 'ToolRules.tsx'), 'utf8');
     expect(source).toMatch(
-      /<Card\s+border\s+shadow="none"\s+p=\{0\}\s+overflow="hidden"\s+data-tool-kind=\{group\.kind\}\s*>/,
+      /import \{[^}]*\bCollapsibleCard\b[^}]*\} from '@datalayer\/primer-addons'/,
     );
+    expect(source).toMatch(
+      /<CollapsibleCard\b[\s\S]*?data-tool-kind=\{group\.kind\}/,
+    );
+    expect(source).not.toMatch(/aria-expanded/);
     expect(source).not.toMatch(/borderWidth=\{1\}/);
   });
 });

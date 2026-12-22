@@ -18,12 +18,11 @@
  */
 
 import type { JSX } from 'react';
-import { useId, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { SegmentedControl, Text, TextInput } from '@primer/react';
-import { Box, Card } from '@datalayer/primer-addons';
+import { Box, CollapsibleCard } from '@datalayer/primer-addons';
 import {
   CheckCircleIcon,
-  ChevronRightIcon,
   CircleSlashIcon,
   PersonIcon,
   SearchIcon,
@@ -167,159 +166,93 @@ const KindGroup = ({
   onToggle: () => void;
   layerLabel: (layer: McpPolicyLayer) => string;
 }): JSX.Element => {
-  const bodyId = useId();
   return (
-    // A themed surface, its corner and hairline the theme's, as every card
-    // on the page; the header button inside it folds the group.
-    <Card
-      border
-      shadow="none"
-      p={0}
-      overflow="hidden"
+    // A themed card that folds (primer-addons): its corner, hairline and
+    // surface the theme's, as every card on the page.
+    <CollapsibleCard
+      title={group.title}
+      meta={
+        group.shown === group.total
+          ? group.total
+          : `${group.shown} of ${group.total}`
+      }
+      description={group.description}
+      open={open}
+      onToggle={onToggle}
+      disabled={group.shown === 0}
       data-tool-kind={group.kind}
-    >
-      <Box
-        as="button"
-        type="button"
-        onClick={onToggle}
-        aria-expanded={open}
-        aria-controls={bodyId}
-        disabled={group.shown === 0}
-        display="grid"
-        gridTemplateColumns="auto 1fr auto"
-        alignItems="center"
-        gap={3}
-        width="100%"
-        px={3}
-        py={2}
-        bg={open ? 'canvas.subtle' : 'canvas.default'}
-        sx={{
-          border: 0,
-          textAlign: 'left',
-          cursor: group.shown === 0 ? 'default' : 'pointer',
-          color: 'fg.default',
-          font: 'inherit',
-          '&:hover:not(:disabled)': { bg: 'canvas.subtle' },
-          '&:focus-visible': {
-            outline: '2px solid',
-            outlineColor: 'accent.fg',
-            outlineOffset: '-2px',
-          },
-        }}
-      >
-        <Box
-          as="span"
-          color="fg.muted"
-          display="inline-flex"
-          sx={{
-            transition: 'transform 120ms ease',
-            transform: open ? 'rotate(90deg)' : 'none',
-            opacity: group.shown === 0 ? 0.3 : 1,
-          }}
-        >
-          <ChevronRightIcon aria-hidden />
-        </Box>
-        <Box as="span" minWidth={0}>
-          <Text sx={{ fontSize: 1, fontWeight: 'semibold', display: 'block' }}>
-            {group.title}{' '}
-            <Text sx={{ color: 'fg.muted', fontWeight: 'normal' }}>
-              {group.shown === group.total
-                ? group.total
-                : `${group.shown} of ${group.total}`}
-            </Text>
-          </Text>
-          <Text sx={{ fontSize: 0, color: 'fg.muted' }}>
-            {group.description}
-          </Text>
-        </Box>
-        <Box
-          as="span"
-          display="flex"
-          gap={3}
-          flexWrap="wrap"
-          justifyContent="end"
-        >
+      trailing={
+        <>
           {group.asks > 0 && <Outcome outcome="asks" count={group.asks} />}
           {group.denied > 0 && (
             <Outcome outcome="denied" count={group.denied} />
           )}
-        </Box>
-      </Box>
-      {open && group.shown > 0 && (
-        <Box
-          id={bodyId}
-          px={3}
-          py={3}
-          display="grid"
-          gap={3}
-          borderTopWidth={1}
-          borderTopStyle="solid"
-          borderTopColor="border.muted"
-        >
-          {group.scopes.map(({ scope, tools }) => (
-            <Box key={scope} display="grid" gap={1}>
-              <Text
-                sx={{
-                  fontSize: 0,
-                  color: 'fg.muted',
-                  fontFamily: 'mono',
-                  textTransform: 'none',
-                }}
-              >
-                {scope}
-              </Text>
-              <Box
-                as="ul"
-                m={0}
-                p={0}
-                display="grid"
-                gridTemplateColumns="repeat(auto-fill, minmax(220px, 1fr))"
-                gap={1}
-                sx={{ listStyle: 'none' }}
-              >
-                {tools.map(tool => {
-                  const outcome = toolOutcomeOf(tool);
-                  const look = OUTCOME_LOOK[outcome];
-                  const Icon = look.icon;
-                  return (
-                    <Box
-                      as="li"
-                      key={tool.tool}
-                      display="flex"
-                      alignItems="center"
-                      gap={2}
-                      minWidth={0}
-                      title={`${look.words} · ${layerLabel(tool.decidedBy)}`}
-                      data-tool={tool.tool}
-                      data-tool-outcome={outcome}
-                    >
-                      <Box as="span" color={look.color} display="inline-flex">
-                        <Icon size={12} aria-label={look.words} />
-                      </Box>
-                      <Text
-                        sx={{
-                          fontFamily: 'mono',
-                          fontSize: 0,
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                          color:
-                            outcome === 'denied' ? 'fg.muted' : 'fg.default',
-                          textDecoration:
-                            outcome === 'denied' ? 'line-through' : 'none',
-                        }}
-                      >
-                        {tool.tool}
-                      </Text>
+        </>
+      }
+    >
+      <Box display="grid" gap={3}>
+        {group.scopes.map(({ scope, tools }) => (
+          <Box key={scope} display="grid" gap={1}>
+            <Text
+              sx={{
+                fontSize: 0,
+                color: 'fg.muted',
+                fontFamily: 'mono',
+                textTransform: 'none',
+              }}
+            >
+              {scope}
+            </Text>
+            <Box
+              as="ul"
+              m={0}
+              p={0}
+              display="grid"
+              gridTemplateColumns="repeat(auto-fill, minmax(220px, 1fr))"
+              gap={1}
+              sx={{ listStyle: 'none' }}
+            >
+              {tools.map(tool => {
+                const outcome = toolOutcomeOf(tool);
+                const look = OUTCOME_LOOK[outcome];
+                const Icon = look.icon;
+                return (
+                  <Box
+                    as="li"
+                    key={tool.tool}
+                    display="flex"
+                    alignItems="center"
+                    gap={2}
+                    minWidth={0}
+                    title={`${look.words} · ${layerLabel(tool.decidedBy)}`}
+                    data-tool={tool.tool}
+                    data-tool-outcome={outcome}
+                  >
+                    <Box as="span" color={look.color} display="inline-flex">
+                      <Icon size={12} aria-label={look.words} />
                     </Box>
-                  );
-                })}
-              </Box>
+                    <Text
+                      sx={{
+                        fontFamily: 'mono',
+                        fontSize: 0,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                        color: outcome === 'denied' ? 'fg.muted' : 'fg.default',
+                        textDecoration:
+                          outcome === 'denied' ? 'line-through' : 'none',
+                      }}
+                    >
+                      {tool.tool}
+                    </Text>
+                  </Box>
+                );
+              })}
             </Box>
-          ))}
-        </Box>
-      )}
-    </Card>
+          </Box>
+        ))}
+      </Box>
+    </CollapsibleCard>
   );
 };
 
