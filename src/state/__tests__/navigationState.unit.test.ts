@@ -245,14 +245,15 @@ describe('where each shell was left', () => {
       '/benchmarks/investigations',
       '/benchmark/runs',
       '/benchmark/runs/01L/experiments/01R',
-      '/evals',
-      '/evals/e1',
+      '/benchmarks/evals',
+      '/benchmarks/evals/experiments/ui/e1',
     ]) {
       expect([route, viewForRoute(route, 'server')]).toEqual([route, 'ready']);
       expect(isReadyShellPath(route)).toBe(true);
     }
     expect(NAVIGATION_VIEW_HOMES).not.toHaveProperty('benchmarks');
     expect(isReadyShellPath('/benchmarksx')).toBe(false);
+    expect(isReadyShellPath('/evals')).toBe(false);
   });
 
   it('has no shell of the agents: what builds one is the Studio’s, what runs and governs it Agent Server’s', () => {

@@ -41,8 +41,8 @@ import { registerSessionState } from '../sessionEnd';
  * what the root opens, and the default for somebody who has not chosen. It
  * sums up the three products beside it: `ready` is *Agent Ready*, the audits
  * of a website's readiness for agents, at `/agent-ready`, and the benchmarks,
- * their runs, reports and investigations, and the evals, which say how ready
- * an agent is, at their own addresses (`/benchmarks`, `/evals`); `studio` is *Agent
+ * their runs, reports, investigations and evals, which say how ready an
+ * agent is, at their own addresses (`/benchmarks`, `/benchmark/runs`); `studio` is *Agent
  * Studio*; `server` is *Agent Server*, the business's agent and the ways it is
  * reached, at `/agent-server`, and what runs behind it: every address no
  * other shell claims is its own, the platform's pages at their own addresses
@@ -437,13 +437,12 @@ export function isOverviewShellPath(path: string): boolean {
 
 /**
  * Agent Ready's addresses: its own, and those of what says how ready an agent
- * is (the benchmarks with their runs, reports and investigations, the evals).
+ * is (the benchmarks with their runs, reports, investigations and evals).
  */
 const READY_ROUTES = [
   '/agent-ready',
   '/benchmarks',
   '/benchmark/runs',
-  '/evals',
   // Who wins the Battles: how ready an agent is against another.
   '/rankings',
 ];
