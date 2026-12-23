@@ -1291,8 +1291,6 @@ export interface ImportEvalsetRequest {
 }
 
 export interface ImportEvalsetResponse extends EvalsetResponse {
-  /** Evaluators the platform cannot run, left out of the evalset. */
-  unsupported_evaluators: string[];
   /** An external import's experiments, one per model. */
   experiments?: EvalExperiment[];
 }
