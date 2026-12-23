@@ -139,8 +139,8 @@ def create_api_key(
         raise typer.Exit(1)
 
 
-@app.command(name="delete")
-def delete_api_key(
+@app.command(name="rm")
+def rm_api_key(
     uid: str = typer.Argument(..., help="UID of the API key to delete"),
     api_key: Optional[str] = typer.Option(
         None,
@@ -148,7 +148,7 @@ def delete_api_key(
         help="Datalayer API key.",
     ),
 ) -> None:
-    """Delete an API key."""
+    """Remove an API key."""
     try:
         client = DatalayerClient(api_key=api_key)
 

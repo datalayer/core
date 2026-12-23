@@ -100,3 +100,9 @@ def test_create_removes_metadata_when_iam_omits_the_one_time_value(
     assert answer.exit_code == 1
     assert "did not return the one-time key value" in answer.stdout
     assert ClientWithoutValue.deleted == ["unusable-key"]
+
+
+def test_rm_removes_and_delete_is_no_command() -> None:
+    runner = CliRunner(env={"NO_COLOR": "1", "TERM": "dumb"})
+    assert runner.invoke(api_keys.app, ["rm", "--help"]).exit_code == 0
+    assert runner.invoke(api_keys.app, ["delete", "--help"]).exit_code != 0
