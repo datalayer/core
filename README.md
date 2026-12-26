@@ -118,7 +118,7 @@ Key platform features accessible through this Client and CLI:
 
 ## Documentation
 
-- **Command Line Interface (CLI)**: [https://datalayer.ai/docs/cli/](https://datalayer.ai/docs/cli/)
+- **Command Line Interface (CLI)**: [https://datalayer.ai/docs/agents/channels#cli](https://datalayer.ai/docs/agents/channels#cli)
 - **Core Python Client**: [core.datalayer.tech/python/](https://core.datalayer.tech/python/)
 - **Platform Documentation**: [docs.datalayer.app](https://datalayer.ai/docs/)
 - **API Reference**: [API documentation](https://datalayer.ai/docs/api/)
