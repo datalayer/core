@@ -42,7 +42,7 @@ export interface TrialOffer {
 }
 
 export interface Trial {
-  id: string;
+  uid: string;
   /** The uid the trial's work is owned by, which is the trial's own. */
   ownerUid: string;
   state: 'open' | 'claimed' | 'expired';
@@ -61,7 +61,7 @@ export interface IssuedTrial {
 }
 
 interface TrialWire {
-  id: string;
+  uid: string;
   owner_uid?: string;
   state?: Trial['state'];
   evalset_id?: string;
@@ -76,8 +76,8 @@ const trialsUrl = (baseUrl: string, suffix = ''): string =>
   `${baseUrl}${API_BASE_PATHS.IAM}/trials${suffix}`;
 
 const asTrial = (wire: TrialWire): Trial => ({
-  id: wire.id,
-  ownerUid: wire.owner_uid ?? wire.id,
+  uid: wire.uid,
+  ownerUid: wire.owner_uid ?? wire.uid,
   state: wire.state ?? 'open',
   evalsetId: wire.evalset_id ?? '',
   creditsLimit: wire.credits_limit ?? null,

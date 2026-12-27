@@ -12,7 +12,8 @@
  * The Scheduler API's own shapes.
  *
  * A schedule and a schedule run are Solr documents the service answers
- * as they are stored — field suffixes and all — rather than a projection:
+ * as they are stored — field suffixes and all — without Solr's own `id` and
+ * `_version_`; what a document relates to is named in `…_uid` fields:
  * `views/schedules/Schedules.tsx` has always read them this way, and these
  * types describe that wire shape rather than inventing a cleaner one the
  * service does not actually send.
@@ -26,16 +27,16 @@ export type ScheduleTargetKind = 'notebook' | 'evalset';
 /** One schedule, as the service answers it. */
 export interface ScheduleRecord {
   uid: string;
-  owner_uid_s: string;
+  owner_uid: string;
   owner_handle_s?: string;
   owner_display_name_s?: string;
   principal_kind_s?: string;
-  billing_entity_uid_s?: string;
+  billing_entity_uid?: string;
   target_kind_s: ScheduleTargetKind | string;
   /** The evalset id or, for a notebook schedule, the notebook uid. */
-  target_uid_s: string;
+  target_uid: string;
   /** Set only for a notebook schedule. */
-  notebook_uid_s?: string;
+  notebook_uid?: string;
   cron_expression_s: string;
   preset_s: string;
   enabled_b: boolean;
@@ -65,11 +66,11 @@ export type ScheduleRunState =
 /** One run of a schedule, as the service answers it. */
 export interface ScheduleRunRecord {
   uid: string;
-  schedule_uid_s: string;
-  owner_uid_s: string;
+  schedule_uid: string;
+  owner_uid: string;
   target_kind_s: ScheduleTargetKind | string;
-  target_uid_s: string;
-  notebook_uid_s?: string;
+  target_uid: string;
+  notebook_uid?: string;
   state_s: ScheduleRunState | string;
   success_b?: boolean | null;
   result_s?: string;
