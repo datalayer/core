@@ -3,7 +3,106 @@
 
 """Reading the spaces of a user, and the items they hold."""
 
+import json
 from typing import Any
+from urllib.parse import quote
+
+#: What a space is shared at, the least first; each includes the ones before
+#: it. The web application says them "Can view", "Can edit" and "Can run".
+SHARING_LEVELS = ("view", "update", "execute")
+
+#: The kinds of who a space is shared with, and the list each is sent under.
+SHARING_KINDS = {
+    "user": "userUids",
+    "team": "teamUids",
+    "organization": "organizationUids",
+}
+
+#: The artifacts created in a space, each with the route that creates it, the
+#: form field naming its type, and the key its answer comes back under.
+ARTIFACT_KINDS = {
+    "notebook": ("notebooks", "notebookType", "notebook"),
+    "document": ("lexicals", "documentType", "document"),
+    "spreadsheet": ("lexicals", "documentType", "document"),
+    "deck": ("decks", "deckType", "deck"),
+}
+
+
+def starter_workbook(name: str) -> dict[str, Any]:
+    """
+    The workbook a new spreadsheet starts from, as the web application gives it.
+
+    One sheet, a header row and a total that is a formula. A notebook, a
+    document and a deck are given their starter by the spacer; a spreadsheet
+    is created from the workbook its client sends.
+
+    Parameters
+    ----------
+    name : str
+        The spreadsheet's name, written in its first cell.
+
+    Returns
+    -------
+    dict
+        A Cells workbook, format version 1.
+    """
+    return {
+        "version": 1,
+        "sheets": [
+            {
+                "id": "sheet1",
+                "name": "Sheet1",
+                "rows": {
+                    "0": {"cells": {"0": {"v": name}}},
+                    "2": {
+                        "cells": {
+                            "0": {"v": "Item"},
+                            "1": {"v": "Quantity"},
+                            "2": {"v": "Price"},
+                            "3": {"v": "Amount"},
+                        }
+                    },
+                    "3": {
+                        "cells": {
+                            "0": {"v": "Apples"},
+                            "1": {"v": 3},
+                            "2": {"v": 0.5},
+                            "3": {"f": "B4*C4"},
+                        }
+                    },
+                    "4": {
+                        "cells": {
+                            "0": {"v": "Pears"},
+                            "1": {"v": 2},
+                            "2": {"v": 0.75},
+                            "3": {"f": "B5*C5"},
+                        }
+                    },
+                    "5": {"cells": {"0": {"v": "Total"}, "3": {"f": "SUM(D4:D5)"}}},
+                },
+            }
+        ],
+    }
+
+
+def _refused(error: RuntimeError) -> dict[str, Any]:
+    """A failed request as an answer: the service's own sentence when it gave one."""
+    cause = getattr(error.__cause__, "response", None)
+    if cause is not None:
+        try:
+            body = cause.json()
+        except ValueError:
+            body = None
+        if isinstance(body, dict):
+            said = body.get("message") or body.get("detail")
+            if isinstance(said, str) and said:
+                return {
+                    "success": False,
+                    "message": said,
+                    "status": cause.status_code,
+                }
+        return {"success": False, "message": str(error), "status": cause.status_code}
+    return {"success": False, "message": str(error)}
 
 
 class SpacesListMixin:
@@ -87,15 +186,213 @@ class SpacesListMixin:
             return response.json()
         except RuntimeError as e:
             # A refusal (409 on a taken handle) carries the spacer's own words.
-            cause = getattr(e.__cause__, "response", None)
-            if cause is not None:
-                try:
-                    message = cause.json().get("message")
-                except ValueError:
-                    message = None
-                if message:
-                    return {"success": False, "message": message}
-            return {"success": False, "message": str(e)}
+            refused = _refused(e)
+            return {"success": False, "message": refused["message"]}
+
+    def _get_space_by_handle(
+        self, account_handle: str, space_handle: str
+    ) -> dict[str, Any]:
+        """
+        Read one space by the handle of its account and its own handle.
+
+        One direct lookup: no listing of the account's spaces.
+
+        Parameters
+        ----------
+        account_handle : str
+            The handle of the person or organization the space belongs to.
+        space_handle : str
+            The space's handle.
+
+        Returns
+        -------
+        dict
+            The platform response, carrying the ``space`` when there is one
+            the caller may view, and ``None`` otherwise.
+        """
+        try:
+            response = self._fetch(  # type: ignore
+                "{}/api/spacer/v1/layouts/accounts/{}/spaces/{}".format(
+                    self.urls.spacer_url,  # type: ignore[attr-defined]
+                    quote(account_handle, safe=""),
+                    quote(space_handle, safe=""),
+                ),
+                method="GET",
+            )
+            return response.json()
+        except RuntimeError as e:
+            return _refused(e)
+
+    def _list_space_items(self, space_uid: str) -> dict[str, Any]:
+        """
+        List what a space holds: its notebooks, documents, spreadsheets and decks.
+
+        Parameters
+        ----------
+        space_uid : str
+            The space's uid.
+
+        Returns
+        -------
+        dict
+            The platform response, carrying the ``items`` the caller may open.
+        """
+        try:
+            response = self._fetch(  # type: ignore
+                "{}/api/spacer/v1/spaces/{}/items".format(
+                    self.urls.spacer_url,  # type: ignore[attr-defined]
+                    quote(space_uid, safe=""),
+                ),
+                method="GET",
+            )
+            return response.json()
+        except RuntimeError as e:
+            return _refused(e)
+
+    def _list_shared_with_me(self, limit: int = 200) -> dict[str, Any]:
+        """
+        List what other people shared with the caller.
+
+        Parameters
+        ----------
+        limit : int
+            The most items answered, 200 at most.
+
+        Returns
+        -------
+        dict
+            The platform response: the shared ``spaces``, a page of ``items``
+            (those shared one by one and those the shared spaces hold), each
+            with its ``role`` and how it reached the caller (``via``), the
+            ``counts`` per type and ``nextCursor`` when there are more items.
+        """
+        try:
+            response = self._fetch(  # type: ignore
+                "{}/api/spacer/v1/sharing/shared-with-me".format(
+                    self.urls.spacer_url  # type: ignore[attr-defined]
+                ),
+                method="GET",
+                params={"limit": limit},
+            )
+            return response.json()
+        except RuntimeError as e:
+            return _refused(e)
+
+    def _space_sharing(self, space_uid: str) -> dict[str, Any]:
+        """
+        Read who a space is shared with, per level and kind. Its owner's to see.
+
+        Parameters
+        ----------
+        space_uid : str
+            The space's uid.
+
+        Returns
+        -------
+        dict
+            The platform response, carrying ``sharing.access`` on success.
+        """
+        try:
+            response = self._fetch(  # type: ignore
+                "{}/api/spacer/v1/spaces/{}/sharing".format(
+                    self.urls.spacer_url,  # type: ignore[attr-defined]
+                    quote(space_uid, safe=""),
+                ),
+                method="GET",
+            )
+            return response.json()
+        except RuntimeError as e:
+            return _refused(e)
+
+    def _share_space(self, space_uid: str, access: dict[str, Any]) -> dict[str, Any]:
+        """
+        Replace the lists named of who a space is shared with.
+
+        Parameters
+        ----------
+        space_uid : str
+            The space's uid.
+        access : dict
+            Per level (``view``, ``update``, ``execute``), the lists to
+            replace (``userUids``, ``teamUids``, ``organizationUids``). A list
+            left out keeps what the space has.
+
+        Returns
+        -------
+        dict
+            The platform response, carrying the new ``sharing.access``.
+        """
+        try:
+            response = self._fetch(  # type: ignore
+                "{}/api/spacer/v1/spaces/{}/sharing".format(
+                    self.urls.spacer_url,  # type: ignore[attr-defined]
+                    quote(space_uid, safe=""),
+                ),
+                method="PUT",
+                json={"access": access},
+            )
+            return response.json()
+        except RuntimeError as e:
+            return _refused(e)
+
+    def _create_space_artifact(
+        self, kind: str, space_uid: str, name: str, description: str = ""
+    ) -> dict[str, Any]:
+        """
+        Create a notebook, a document, a spreadsheet or a deck in a space.
+
+        Each starts as the web application starts a new one: the spacer's
+        starter for a notebook, a document and a deck, ``starter_workbook``
+        for a spreadsheet.
+
+        Parameters
+        ----------
+        kind : str
+            ``notebook``, ``document``, ``spreadsheet`` or ``deck``.
+        space_uid : str
+            The uid of the space it is created in.
+        name : str
+            Its name.
+        description : str
+            What it is for.
+
+        Returns
+        -------
+        dict
+            The platform response, carrying the created ``artifact`` on
+            success and the platform's refusal as ``message`` otherwise.
+        """
+        collection, type_field, answer_key = ARTIFACT_KINDS[kind]
+        # Form fields: every one a part of a multipart body.
+        parts: dict[str, Any] = {
+            "name": (None, name),
+            "description": (None, description),
+            "spaceId": (None, space_uid),
+            type_field: (None, kind),
+        }
+        if kind == "spreadsheet":
+            parts["file"] = (
+                f"{name}.cells.json",
+                json.dumps(starter_workbook(name)).encode("utf-8"),
+                "application/json",
+            )
+        try:
+            response = self._fetch(  # type: ignore
+                "{}/api/spacer/v1/{}".format(
+                    self.urls.spacer_url,  # type: ignore[attr-defined]
+                    collection,
+                ),
+                method="POST",
+                files=parts,
+            )
+            answer = response.json()
+        except RuntimeError as e:
+            return _refused(e)
+        return {
+            "success": bool(answer.get("success")),
+            "message": answer.get("message"),
+            "artifact": answer.get(answer_key),
+        }
 
 
 class NotebookVersionsMixin:
