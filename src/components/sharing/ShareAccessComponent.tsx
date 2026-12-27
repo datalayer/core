@@ -780,6 +780,61 @@ export type SharingBeyondAccounts = {
 
 const BOUNDARY_KINDS = new Set(['organization', 'team', 'personal']);
 
+/**
+ * Access a resource has without being named on it: everyone with access to
+ * the space it is in. Read-only here — it is changed on the space.
+ */
+export type SharingInherited = {
+  kind: 'space';
+  uid: string;
+  name: string;
+};
+
+/** The inherited access of a sharing answer; none when it says none. */
+export function sharingInheritedOf(
+  sharing: Record<string, any> | null | undefined,
+): SharingInherited[] {
+  const raw = sharing?.inherited;
+  if (raw === undefined || raw === null) {
+    return [];
+  }
+  if (!Array.isArray(raw)) {
+    throw new Error(
+      'The sharing answer has inherited access that is not a list.',
+    );
+  }
+  return raw.map((entry: any) => {
+    if (entry?.kind !== 'space') {
+      throw new Error('The sharing answer inherits from no known kind.');
+    }
+    return {
+      kind: 'space' as const,
+      uid: requireString(entry.uid, 'inherited space uid'),
+      name: typeof entry.name === 'string' ? entry.name : '',
+    };
+  });
+}
+
+/**
+ * Whether the service says the caller may change who has access. `false`
+ * only when the answer says so (`canManage: false`): an answer that carries
+ * no such field is from a service that answers managers only.
+ */
+export function canManageSharing(
+  sharing: Record<string, any> | null | undefined,
+): boolean {
+  return sharing?.canManage !== false;
+}
+
+/** What somebody who may open a resource, but not share it, is told. */
+export const SHARING_NOT_MANAGED =
+  'Only its creator and the owner and managers of its space can change who has access.';
+
+/** How a row of inherited access reads. */
+export function inheritedLabelOf(inherited: SharingInherited): string {
+  return `Everyone with access to ${inherited.name || 'its space'}`;
+}
+
 function requireString(value: unknown, what: string): string {
   if (typeof value !== 'string') {
     throw new Error(`The sharing answer has no ${what}.`);
@@ -1386,6 +1441,8 @@ export function ShareAccessComponent({
   // Beyond accounts.
   const [boundary, setBoundary] = useState<SharingBoundary | null>(null);
   const [externalUserUids, setExternalUserUids] = useState<string[]>([]);
+  // What the resource inherits from its space: shown, never edited here.
+  const [inherited, setInherited] = useState<SharingInherited[]>([]);
   // People picked in *External users*, shown there until the service says.
   const [pickedOutsideUids, setPickedOutsideUids] = useState<string[]>([]);
   const [invites, setInvites] = useState<SharingInvite[]>([]);
@@ -1525,6 +1582,7 @@ export function ShareAccessComponent({
     setIsPublic(hydratedPublic);
     setBoundary(beyond.boundary);
     setExternalUserUids(beyond.externalUserUids);
+    setInherited(sharingInheritedOf(sharing));
     setPickedOutsideUids([]);
     setInvites(beyond.invites);
     setLinks(beyond.links);
@@ -1575,6 +1633,7 @@ export function ShareAccessComponent({
       setSaveRefusal(null);
       setBoundary(null);
       setExternalUserUids([]);
+      setInherited([]);
       setPickedOutsideUids([]);
       setInvites([]);
       setLinks([]);
@@ -1625,6 +1684,16 @@ export function ShareAccessComponent({
           payload?.message ||
           `Unable to load ${resourceLabel.toLowerCase()} sharing.`;
 
+        if (!canManageSharing(payload?.sharing)) {
+          // The caller may open it, not share it: said, and nothing to edit.
+          if (!cancelled) {
+            setSharingAccessMessage(SHARING_NOT_MANAGED);
+            setIsSharingAccessConfirmed(true);
+            setAccess(emptyAccessByLevel(levels));
+            setOwnerPrincipals([]);
+          }
+          return;
+        }
         if (payload?.success === false) {
           if (!cancelled && isSharingAuthorizationMessage(message)) {
             setSharingAccessMessage(message);
@@ -3136,6 +3205,40 @@ export function ShareAccessComponent({
             </Label>
           )}
         </Card>
+
+        {/* What its space gives: read-only, changed on the space. */}
+        {inherited.length > 0 && (
+          <Card
+            display="block"
+            border
+            shadow="none"
+            variant="subtle"
+            data-sharing-inherited
+          >
+            {inherited.map(entry => (
+              <SectionRow
+                key={entry.uid}
+                data-sharing-inherited-row={entry.uid}
+              >
+                <Box display="flex" alignItems="center" gap={2} minWidth={0}>
+                  <Box color="fg.muted" display="inline-flex">
+                    <PeopleIcon size={16} />
+                  </Box>
+                  <Box display="grid" minWidth={0}>
+                    <Text sx={{ fontSize: 1, fontWeight: 'semibold' }}>
+                      {inheritedLabelOf(entry)}
+                    </Text>
+                    <Text sx={{ fontSize: 0, color: 'fg.muted' }}>
+                      They open this {resourceLabel.toLowerCase()} with the role
+                      they have on the space. Change it on the space.
+                    </Text>
+                  </Box>
+                </Box>
+                <Label variant="secondary">From the space</Label>
+              </SectionRow>
+            ))}
+          </Card>
+        )}
 
         {/* 1. Members: inside the boundary. */}
         <SharingSection

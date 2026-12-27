@@ -39,6 +39,7 @@
  */
 
 import {
+  useInfiniteQuery,
   useQuery,
   useQueries,
   useMutation,
@@ -134,6 +135,70 @@ export type SavedDeckVideo = {
   /** The deck has been edited since the video was made. */
   stale: boolean;
   expiresIn: number;
+};
+
+/** How something shared reached the caller. */
+export type SharedVia = 'direct' | 'team' | 'organization' | 'space';
+
+/** What the caller may do with something shared with them. */
+export type SharedRole = 'view' | 'update' | 'execute';
+
+/** The types of item a "shared with me" listing may be asked for. */
+export type SharedItemType = 'notebook' | 'document' | 'deck' | 'spreadsheet';
+
+/** A notebook, document, deck or spreadsheet somebody shared with the caller. */
+export type SharedItem = {
+  uid: string;
+  type: SharedItemType;
+  name: string;
+  /** The space it is in, when that space is shared with the caller. */
+  spaceUid: string | null;
+  spaceName: string | null;
+  /** Where its space's pages are: `/<accountHandle>/<spaceHandle>`. */
+  spaceHandle: string | null;
+  accountHandle: string | null;
+  ownerUid: string;
+  ownerHandle: string;
+  updatedAt: string | null;
+  via: SharedVia;
+  role: SharedRole;
+};
+
+/** A space somebody shared with the caller. */
+export type SharedSpace = {
+  uid: string;
+  type: 'space';
+  name: string;
+  handle: string;
+  variant: string;
+  ownerUid: string;
+  ownerHandle: string;
+  organizationHandle: string;
+  teamHandle: string;
+  /** The account its pages are under: its organization, else its owner. */
+  accountHandle: string;
+  updatedAt: string | null;
+  via: Exclude<SharedVia, 'space'>;
+  role: SharedRole;
+};
+
+/** A page of Spacer's `GET /sharing/shared-with-me`. */
+export type SharedWithMePage = {
+  items: SharedItem[];
+  spaces: SharedSpace[];
+  /** `null` after the last page. */
+  nextCursor: string | null;
+  /** How many there are of each type, whatever the page and the type asked. */
+  counts: Record<SharedItemType | 'space', number>;
+};
+
+/** What a "shared with me" listing is narrowed to. */
+export type SharedWithMeScope = {
+  type?: SharedItemType;
+  /** Only what is named with every one of these words. */
+  text?: string;
+  /** The items of a page (50 when left out). */
+  limit?: number;
 };
 
 /**
@@ -752,6 +817,8 @@ export const queryKeys = {
       [...queryKeys.items.all(), 'space', spaceId] as const,
     search: (opts: ISearchOpts) =>
       [...queryKeys.items.all(), 'search', opts] as const,
+    sharedWithMe: (type: string, text: string) =>
+      [...queryKeys.items.all(), 'shared-with-me', type, text] as const,
     // The library: what the home page, the profile pages and "my orbits"
     // read, each invalidated by the mutation that changes it.
     featured: () => [...queryKeys.items.all(), 'featured'] as const,
@@ -2855,6 +2922,63 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
         return [];
       },
       ...DEFAULT_QUERY_OPTIONS,
+      enabled: !!user,
+    });
+  };
+
+  /**
+   * What other people shared with the caller: the spaces, and the notebooks,
+   * documents, decks and spreadsheets — shared one by one or held by a shared
+   * space — page by page, newest first. Each row says how it reached the
+   * caller and their role, as the service computed them.
+   *
+   * Kept per type and text: a revisit shows what was listed at once, and
+   * asks again behind it.
+   */
+  const useSharedWithMe = (scope: SharedWithMeScope = {}) => {
+    const type = scope.type ?? '';
+    const text = (scope.text ?? '').trim();
+    return useInfiniteQuery({
+      queryKey: queryKeys.items.sharedWithMe(type, text),
+      queryFn: async ({ pageParam }): Promise<SharedWithMePage> => {
+        const params = new URLSearchParams();
+        if (type) {
+          params.set('type', type);
+        }
+        if (text) {
+          params.set('q', text);
+        }
+        if (scope.limit) {
+          params.set('limit', String(scope.limit));
+        }
+        if (pageParam) {
+          params.set('cursor', pageParam);
+        }
+        const query = params.toString();
+        const resp = await requestDatalayer({
+          url: `${configuration.spacerUrl}/api/spacer/v1/sharing/shared-with-me${query ? `?${query}` : ''}`,
+          method: 'GET',
+        });
+        if (!resp.success) {
+          throw new Error(
+            resp.message || 'What is shared with you could not be listed.',
+          );
+        }
+        return {
+          items: resp.items,
+          spaces: resp.spaces,
+          nextCursor: resp.nextCursor ?? null,
+          counts: resp.counts,
+        };
+      },
+      initialPageParam: '',
+      getNextPageParam: (last: SharedWithMePage) =>
+        last.nextCursor ?? undefined,
+      ...DEFAULT_QUERY_OPTIONS,
+      // Somebody may have shared something since: what is kept is shown at
+      // once, and read again behind it.
+      staleTime: 30 * 1000,
+      refetchOnMount: true,
       enabled: !!user,
     });
   };
@@ -11261,6 +11385,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
     useUserSpace,
     useUserSpaceByHandle,
     useUserSpaces,
+    useSharedWithMe,
     useCreateSpace,
     useUpdateSpace,
     useDeleteSpace,

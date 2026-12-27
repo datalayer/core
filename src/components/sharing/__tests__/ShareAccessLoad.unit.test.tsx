@@ -28,7 +28,12 @@ vi.mock('../../principal/PrincipalBadge', () => ({
   PrincipalBadge: () => null,
 }));
 
-import { ShareAccessComponent } from '../ShareAccessComponent';
+import {
+  canManageSharing,
+  SHARING_NOT_MANAGED,
+  ShareAccessComponent,
+  sharingInheritedOf,
+} from '../ShareAccessComponent';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -150,5 +155,59 @@ describe('ShareAccessComponent, reading the sharing', () => {
       'The sharing settings could not be loaded',
     );
     expect(text()).toContain('Solr is down.');
+  });
+
+  it('shows what the space gives, read-only', async () => {
+    await act(async () => root.render(share({ requestUrl: URL_A })));
+    await act(async () =>
+      pending[0].answer(200, {
+        success: true,
+        sharing: {
+          ...sharingOf('t1').sharing,
+          canManage: true,
+          inherited: [{ kind: 'space', uid: 's1', name: 'Research' }],
+        },
+      }),
+    );
+    const row = container.querySelector('[data-sharing-inherited-row="s1"]');
+    expect(row?.textContent).toContain('Everyone with access to Research');
+    expect(row?.querySelector('button')).toBeNull();
+    expect(text()).not.toContain('Sharing access is restricted');
+  });
+
+  it('says so to somebody who may open it but not share it', async () => {
+    await act(async () => root.render(share({ requestUrl: URL_A })));
+    await act(async () =>
+      pending[0].answer(200, {
+        success: false,
+        message: 'Not authorized to manage notebook sharing.',
+        sharing: { canManage: false },
+      }),
+    );
+    expect(text()).not.toContain(LOADING);
+    expect(text()).toContain('Sharing access is restricted');
+    expect(text()).toContain(SHARING_NOT_MANAGED);
+    expect(container.querySelector('[data-sharing-inherited]')).toBeNull();
+  });
+});
+
+describe('a sharing answer', () => {
+  it('manages unless it says it does not', () => {
+    expect(canManageSharing({ access: {} })).toBe(true);
+    expect(canManageSharing({ canManage: true })).toBe(true);
+    expect(canManageSharing({ canManage: false })).toBe(false);
+    expect(canManageSharing(null)).toBe(true);
+  });
+
+  it('inherits from its space, or from nothing', () => {
+    expect(sharingInheritedOf({})).toEqual([]);
+    expect(
+      sharingInheritedOf({
+        inherited: [{ kind: 'space', uid: 's1', name: 'A' }],
+      }),
+    ).toEqual([{ kind: 'space', uid: 's1', name: 'A' }]);
+    expect(() =>
+      sharingInheritedOf({ inherited: [{ kind: 'team' }] }),
+    ).toThrow();
   });
 });
