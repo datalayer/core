@@ -766,7 +766,8 @@ export function parseSharingLink(raw: any): SharingLink {
     throw new Error('The sharing answer has a link without its end.');
   }
   return {
-    id: requireString(raw?.id, 'link id'),
+    // The view model keeps an `id` of its own, fed from the link's uid.
+    id: requireString(raw?.uid, 'link uid'),
     token: requireString(raw?.token, 'link token'),
     url: requireString(raw?.url, 'link address'),
     level: requireString(raw?.level, 'link level'),

@@ -15,7 +15,6 @@ import { asDisplayName } from './Name';
 // ── Types ─────────────────────────────────────────────────────────
 
 export interface DatalayerJwtUser {
-  id: string;
   uid: string;
   handle: string;
   email: string;
@@ -69,7 +68,9 @@ export function parseJwtPayload<T = DatalayerJwtPayload>(
  * carries no `exp` — three different unknowns that all mean the same thing to
  * a caller: nothing here says this token has expired.
  */
-export function getJwtExpiryMs(token: string | null | undefined): number | null {
+export function getJwtExpiryMs(
+  token: string | null | undefined,
+): number | null {
   if (!token) return null;
   const payload = parseJwtPayload<DatalayerJwtPayload>(token);
   const exp = payload?.exp;

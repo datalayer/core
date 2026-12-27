@@ -60,7 +60,8 @@ export type ProfileState = {
 const userToProfile = (user?: IUser): IProfile | undefined =>
   user
     ? {
-        id: user.id,
+        // The profile keeps an `id` of its own, fed from the user's uid.
+        id: user.uid,
         uid: user.uid,
         handle: user.handle,
         email: user.email,

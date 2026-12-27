@@ -28,8 +28,8 @@ export interface CreditsInfo {
  * Credit reservation information.
  */
 export interface CreditReservation {
-  /** Reservation ID */
-  id: string;
+  /** Reservation uid */
+  uid: string;
   /** Reserved credits */
   credits: number;
   /** Resource ID (e.g., runtime ID) */
@@ -127,7 +127,7 @@ export class CreditsDTO {
    */
   get runtimeReservations(): CreditReservation[] {
     return this._reservations.filter(
-      r => isSandboxUid(r.resource) || isSandboxUid(r.id),
+      r => isSandboxUid(r.resource) || isSandboxUid(r.uid),
     );
   }
 

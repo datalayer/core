@@ -20,16 +20,12 @@ import type { CachedSpace } from '../../hooks/useSpaceCacheStore';
  *
  * Tables reach their rows by different roads, and each road knows something
  * different: a table scoped to one space knows that space's uid; a row from
- * the cross-space listing knows only its item, which carries its space's Solr
- * id as `_root_`; a dataset knows its `spaceUid`. Any one of them is enough.
+ * the cross-space listing knows its item, which carries its space's uid as
+ * `space_uid`; a dataset knows its `spaceUid`. Any one of them is enough.
  */
 export type SpaceDescriptor = {
   /** The space uid. */
   uid?: string | null;
-  /** The space's Solr id, which an item carries as `_root_`. */
-  rootId?: string | null;
-  /** The uid of an item in the space, found among the loaded spaces' children. */
-  itemUid?: string | null;
   /**
    * The space handle. Handles repeat across accounts — everybody has a
    * `library` — so it is matched together with `accountHandle`, and only
@@ -45,8 +41,6 @@ export type SpaceDescriptor = {
 /** Loaded spaces, looked up every way a row can name one. */
 export type SpaceIndex = {
   byUid: ReadonlyMap<string, unknown>;
-  byRootId: ReadonlyMap<string, unknown>;
-  byItemUid: ReadonlyMap<string, unknown>;
   byAccountAndHandle: ReadonlyMap<string, unknown>;
 };
 
@@ -87,9 +81,8 @@ const truncate = (value: string, maxLength: number): string =>
     ? `${value.slice(0, maxLength)}…`
     : value;
 
-/** The uid of a space as the spacer API returns it, raw or converted. */
-export const spaceUidOf = (space: any): string =>
-  firstText(space?.uid, space?.uid_s, space?.id);
+/** The uid of a space: what the spacer API names it by, raw or converted. */
+export const spaceUidOf = (space: any): string => text(space?.uid);
 
 /**
  * The account a space is addressed under: its organization, else its owner.
@@ -124,7 +117,6 @@ export const toCachedSpace = (space: unknown): CachedSpace | undefined => {
   const isPublic = raw?.public_b ?? raw?.public;
   return {
     uid,
-    rootId: text(raw?.id) || undefined,
     handle: firstText(raw?.handle_s, raw?.handle) || undefined,
     displayName: firstText(raw?.name_t, raw?.name) || undefined,
     description: firstText(raw?.description_t, raw?.description) || undefined,
@@ -138,8 +130,7 @@ const EMPTY_SPACES: readonly unknown[] = Object.freeze([]);
 const INDEXES = new WeakMap<readonly unknown[], SpaceIndex>();
 
 /**
- * Index loaded spaces by uid, Solr id, the uids of their items, and
- * account/handle.
+ * Index loaded spaces by uid and by account/handle.
  *
  * Memoised on the array: a query answers with the same array until it
  * refetches, so a table of a hundred rows builds the index once, not a hundred
@@ -154,8 +145,6 @@ export const indexSpaces = (
     return known;
   }
   const byUid = new Map<string, unknown>();
-  const byRootId = new Map<string, unknown>();
-  const byItemUid = new Map<string, unknown>();
   const byAccountAndHandle = new Map<string, unknown>();
   for (const space of list) {
     const raw = space as any;
@@ -164,33 +153,13 @@ export const indexSpaces = (
       continue;
     }
     byUid.set(uid, space);
-    const rootId = text(raw?.id);
-    if (rootId) {
-      byRootId.set(rootId, space);
-    }
     const handle = firstText(raw?.handle_s, raw?.handle);
     const account = spaceAccountHandleOf(raw);
     if (handle && account) {
       byAccountAndHandle.set(`${account}/${handle}`, space);
     }
-    // The spaces listing carries each space's items as children, which is the
-    // only place a row from the cross-space listing can learn its space from
-    // when it did not keep `_root_`.
-    if (Array.isArray(raw?.items)) {
-      for (const item of raw.items) {
-        const itemUid = text(item?.uid);
-        if (itemUid) {
-          byItemUid.set(itemUid, space);
-        }
-      }
-    }
   }
-  const index: SpaceIndex = {
-    byUid,
-    byRootId,
-    byItemUid,
-    byAccountAndHandle,
-  };
+  const index: SpaceIndex = { byUid, byAccountAndHandle };
   INDEXES.set(list, index);
   return index;
 };
@@ -203,14 +172,6 @@ export const findSpace = (
   const uid = text(descriptor.uid);
   if (uid && index.byUid.has(uid)) {
     return index.byUid.get(uid);
-  }
-  const rootId = text(descriptor.rootId);
-  if (rootId && index.byRootId.has(rootId)) {
-    return index.byRootId.get(rootId);
-  }
-  const itemUid = text(descriptor.itemUid);
-  if (itemUid && index.byItemUid.has(itemUid)) {
-    return index.byItemUid.get(itemUid);
   }
   // A uid is authoritative: when one was given and is not loaded, a space
   // that merely shares its handle is not the same space.
@@ -277,8 +238,6 @@ export const resolveSpace = ({
     typeof found?.isPublic === 'boolean' ? found.isPublic : cached?.isPublic;
   return {
     uid,
-    rootId:
-      firstText(found?.rootId, cached?.rootId, descriptor.rootId) || undefined,
     handle,
     accountHandle,
     displayName,

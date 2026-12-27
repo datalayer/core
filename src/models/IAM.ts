@@ -37,8 +37,6 @@ export interface LoginResponse {
   user: {
     /** ISO 8601 timestamp of when the user was created */
     creation_ts_dt: string;
-    /** Unique identifier for the user */
-    id: string;
     /** ISO 8601 timestamp of when the user requested to join */
     join_request_ts_dt: string;
     /** ISO 8601 timestamp of when the user joined */
@@ -49,7 +47,7 @@ export interface LoginResponse {
     origin_s: string;
     /** Type of the entity */
     type_s: string;
-    /** Alternative unique identifier (UUID format) */
+    /** Unique identifier for the user */
     uid: string;
     /** User's email address */
     email_s: string;
@@ -77,8 +75,6 @@ export interface UserMeResponse {
   message: string;
   /** Current user's profile information */
   me: {
-    /** Unique identifier (full ID) for the user */
-    id: string;
     /** Unique identifier (UID) for the user */
     uid: string;
     /** User handle (username) */

@@ -4,7 +4,7 @@
  */
 
 import { asArray } from '../utils';
-import { asUser } from './User';
+import { asMember } from './Member';
 import { ITeam } from './Team';
 import { ISchool } from './School';
 import { IOrganizationMember } from './OrganizationMember';
@@ -99,7 +99,7 @@ export function asOrganization(org: any): IOrganization {
   let members = new Array<IOrganizationMember>();
   if (org.members) {
     members = asArray(org.members).map(m => {
-      const member: IOrganizationMember = asUser(m);
+      const member: IOrganizationMember = asMember(m);
       return member;
     });
   }

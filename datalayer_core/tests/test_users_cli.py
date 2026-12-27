@@ -465,9 +465,9 @@ def test_credits_show_says_what_reservations_hold_by_cluster_and_state(
         "held": 55.0,
         "available": 45.0,
         "reservations": [
-            {"id": "01A", "credits": 30.0, "cluster": "run1", "state": "running"},
-            {"id": "01B", "credits": 20.0, "cluster": "r1", "state": "running"},
-            {"id": "01C", "credits": 5.0, "cluster": "r1", "state": "running"},
+            {"uid": "01A", "credits": 30.0, "cluster": "run1", "state": "running"},
+            {"uid": "01B", "credits": 20.0, "cluster": "r1", "state": "running"},
+            {"uid": "01C", "credits": 5.0, "cluster": "r1", "state": "running"},
         ],
     }
     monkeypatch.setattr(users, "DatalayerClient", _Client)

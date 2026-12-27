@@ -59,7 +59,7 @@ export class IAMProvidersSpecs {
     oauth2CallbackServerRoute: 'jupyter_iam/oauth2/callback',
     oauth2CallbackUIRoute: '/iam/oauth2/github/callback',
     accessTokenCookieName: (user: IUser) =>
-      `__datalayer__github_access_token_${user.id}`,
+      `__datalayer__github_access_token_${user.uid}`,
     refreshTokenCookieName: '__datalayer__github_refresh_token',
     userInfoURL: 'https://api.github.com/user',
     tokenRefreshURL: 'https://github.com/login/oauth/access_token',
@@ -71,7 +71,7 @@ export class IAMProvidersSpecs {
     oauth2CallbackServerRoute: 'jupyter_iam/oauth2/callback',
     oauth2CallbackUIRoute: '/iam/oauth2/google/callback',
     accessTokenCookieName: (user: IUser) =>
-      `__datalayer__google_access_token_${user.id}`,
+      `__datalayer__google_access_token_${user.uid}`,
     refreshTokenCookieName: '__datalayer__google_refresh_token',
     userInfoURL: 'https://openidconnect.googleapis.com/v1/userinfo',
     tokenRefreshURL: 'https://oauth2.googleapis.com/token',
@@ -88,7 +88,7 @@ export class IAMProvidersSpecs {
     oauth2CallbackServerRoute: 'jupyter_iam/oauth2/callback',
     oauth2CallbackUIRoute: '/iam/oauth2/linkedin/callback',
     accessTokenCookieName: (user: IUser) =>
-      `__datalayer__okta_access_token_${user.id}`,
+      `__datalayer__okta_access_token_${user.uid}`,
     refreshTokenCookieName: '__datalayer__okta_refresh_token',
     userInfoURL: 'https://trial-4368308.okta.com/oauth2/default/v1/userinfo',
     tokenRefreshURL: '',

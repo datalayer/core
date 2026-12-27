@@ -193,7 +193,7 @@ export function BillingEntitySelect({
     [eligibleAccountsRaw],
   );
 
-  const personalAccountUid = String((user as any)?.id || '');
+  const personalAccountUid = String(user?.uid || '');
   const allContextAccounts = useMemo(() => {
     const accountMap = new Map<
       string,
@@ -220,7 +220,8 @@ export function BillingEntitySelect({
     }
 
     for (const organization of (userOrganizationsQuery.data || []) as any[]) {
-      const orgUid = String(organization?.uid || organization?.id || '').trim();
+      // The organization view model keeps the record's uid as its `id`.
+      const orgUid = String(organization?.id || '').trim();
       if (!orgUid) continue;
       accountMap.set(orgUid, {
         accountUid: orgUid,

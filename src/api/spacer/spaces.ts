@@ -32,7 +32,6 @@ export type ManagedSpaceKind = 'benchmarks' | 'orchestration';
 
 export interface ManagedSpace {
   uid: string;
-  id?: string;
   handle: string;
   name: string;
   variant: string;

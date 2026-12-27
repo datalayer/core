@@ -354,8 +354,8 @@ class DatalayerClient(
         """
         List the spaces of the authenticated user.
 
-        The items of each space are included, so a caller wanting notebooks
-        does not have to ask again per space.
+        A space does not carry its items: ``list_notebooks`` answers the
+        notebooks across spaces.
 
         Returns
         -------
@@ -375,13 +375,23 @@ class DatalayerClient(
         "first, which spaces do you have" is a round trip the caller should
         not have to make. Each notebook carries the space it belongs to.
 
+        Two requests whatever the number of spaces: the notebooks, each naming
+        its space by uid, and the spaces, for their names.
+
         Returns
         -------
         list[ItemModel]
             Every notebook this user can reach.
         """
+        response = self._list_items_of_type("notebook")
+        if not response.get("success"):
+            return []
+        names = {space.uid: space.name for space in self.list_spaces()}
         return [
-            notebook for space in self.list_spaces() for notebook in space.notebooks()
+            ItemModel.from_response(
+                item, space_name=names.get(item.get("space_uid") or "", "")
+            )
+            for item in response.get("items") or []
         ]
 
     def list_notebook_versions(

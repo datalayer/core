@@ -37,7 +37,7 @@ export const getUserRandomColor = (): string =>
 
 export class User implements IUser {
   id: string;
-  uid?: string;
+  uid: string;
   handle: string;
   email: string;
   firstName: string;
@@ -71,8 +71,9 @@ export class User implements IUser {
   subscription?: IUserSubscription;
 
   constructor(u: any) {
-    this.id = u.uid || u.id;
-    this.uid = u.uid || u.id;
+    // The view model keeps an `id` of its own; both come from the record's uid.
+    this.id = u.uid;
+    this.uid = u.uid;
     this.handle = u.handle_s;
     this.email = u.email_s;
     this.firstName = u.first_name_t;
@@ -145,7 +146,7 @@ export type IBaseUser = {
 
 export type IUser = IBaseUser & {
   id: string;
-  uid?: string;
+  uid: string;
   handle: string;
   credits?: number;
   creditsCustomerId?: string;

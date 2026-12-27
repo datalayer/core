@@ -40,7 +40,6 @@ describe('Client IAM Integration Tests', () => {
         const user = await client.whoami();
 
         expect(user).toBeDefined();
-        expect(user.id).toBeDefined();
         expect(user.uid).toBeDefined();
         expect(user.handle).toBeDefined();
         if ((user as any).roles !== undefined) {
@@ -48,7 +47,6 @@ describe('Client IAM Integration Tests', () => {
         }
 
         console.log('Current user:');
-        console.log(`  ID: ${user.id}`);
         console.log(`  UID: ${user.uid}`);
         console.log(`  Handle: ${user.handle}`);
         console.log(`  Email: ${user.email || 'Not provided'}`);
@@ -89,7 +87,7 @@ describe('Client IAM Integration Tests', () => {
         const time2 = Date.now() - start2;
 
         // Second call should be same or faster (cached)
-        expect(user2.id).toBe(user1.id);
+        expect(user2.uid).toBe(user1.uid);
         console.log(`First call: ${time1}ms, Second call: ${time2}ms`);
       });
     });

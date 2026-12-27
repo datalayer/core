@@ -307,27 +307,21 @@ def _print_spaces(spaces: list[dict[str, Any]]) -> None:
         console.print("[dim]No spaces.[/dim]")
         console.print("Create one with [cyan]datalayer spaces create NAME[/cyan].")
         return
-    with_items = any("items" in space for space in spaces)
     table = Table(title="🪐 Spaces")
     table.add_column("Name", style="cyan")
     table.add_column("Handle", overflow="fold")
     table.add_column("UID", style="dim", overflow="fold")
     table.add_column("Variant", style="magenta")
     table.add_column("Visibility")
-    if with_items:
-        table.add_column("Items", justify="right")
     for space in spaces:
         public = bool(_field(space, "public_b", "public"))
-        row = [
+        table.add_row(
             str(_field(space, "name_t", "name") or ""),
             str(_field(space, "handle_s", "handle") or ""),
             str(space.get("uid") or ""),
             str(_field(space, "variant_s", "variant") or "-"),
             "[green]public[/green]" if public else "private",
-        ]
-        if with_items:
-            row.append(str(len(space.get("items") or [])))
-        table.add_row(*row)
+        )
     console.print(table)
 
 

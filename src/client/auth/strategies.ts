@@ -40,7 +40,6 @@ abstract class BaseAuthStrategy implements AuthStrategy {
     }
 
     const userData = {
-      id: response.profile.id,
       uid: response.profile.uid,
       handle_s: response.profile.handle_s || response.profile.handle,
       email_s: response.profile.email_s || response.profile.email,

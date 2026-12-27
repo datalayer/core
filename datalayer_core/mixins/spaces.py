@@ -112,8 +112,9 @@ class SpacesListMixin:
         """
         List the spaces of the authenticated user.
 
-        The items of each space come back nested in the response, so this one
-        call answers both "which spaces" and "what is in them".
+        Each space carries its members, never its items: those are listed
+        per space (``_list_space_items``) or across spaces by type
+        (``_list_items_of_type``).
 
         Returns
         -------
@@ -128,6 +129,33 @@ class SpacesListMixin:
             return response.json()
         except RuntimeError as e:
             return {"success": False, "message": str(e)}
+
+    def _list_items_of_type(self, item_type: str) -> dict[str, Any]:
+        """
+        List the caller's items of one type, across their spaces, in one call.
+
+        Parameters
+        ----------
+        item_type : str
+            The type of item: ``notebook``, ``document``, ``deck``…
+
+        Returns
+        -------
+        dict
+            The platform response, carrying the ``items``, each naming its
+            space in ``space_uid``.
+        """
+        try:
+            response = self._fetch(  # type: ignore
+                "{}/api/spacer/v1/spaces/items/types/{}".format(
+                    self.urls.spacer_url,  # type: ignore[attr-defined]
+                    quote(item_type, safe=""),
+                ),
+                method="GET",
+            )
+            return response.json()
+        except RuntimeError as e:
+            return _refused(e)
 
     def _create_space(
         self,

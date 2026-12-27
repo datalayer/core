@@ -54,7 +54,6 @@ export function IAMMixin<TBase extends Constructor>(Base: TBase) {
         // Transform the API response to match the User model's expected data structure
         // Note: whoami returns fields with suffixes like _s, _t
         userData = {
-          id: response.profile.id,
           uid: response.profile.uid,
           // User model expects fields with suffixes from API types
           handle_s: response.profile.handle_s || response.profile.handle,

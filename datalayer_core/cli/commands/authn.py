@@ -637,10 +637,6 @@ def whoami(
                     ("DATALAYER_SCHEDULER_URL", urls.scheduler_url),
                 ]
 
-                # The record's own id
-                if user.get("id"):
-                    console.print(f"🔑 ID: {user.get('id')}")
-
                 # Avatar
                 if user.get("avatar_url_s"):
                     console.print(f"🖼️  Avatar: {user.get('avatar_url_s')}")

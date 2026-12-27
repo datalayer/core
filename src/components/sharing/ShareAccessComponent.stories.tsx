@@ -44,7 +44,7 @@ const PEOPLE: Record<string, any> = {
 };
 
 const LINK = {
-  id: 'l1',
+  uid: 'l1',
   token: 't0k',
   url: 'https://datalayer.ai/s/8fK2mQx71LwZ',
   level: 'view',

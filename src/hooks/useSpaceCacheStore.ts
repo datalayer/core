@@ -19,12 +19,6 @@ import { registerSessionState } from '../state/sessionEnd';
 export type CachedSpace = {
   /** The space uid: what the spacer API names a space by. */
   uid: string;
-  /**
-   * The space's internal Solr id. An item is a nested child of its space and
-   * names it only by this (`_root_`), so a row that knows nothing else can
-   * still be matched to its space.
-   */
-  rootId?: string;
   handle?: string;
   displayName?: string;
   description?: string;
@@ -37,7 +31,6 @@ export type CachedSpace = {
 };
 
 const MERGEABLE_KEYS: Array<keyof CachedSpace> = [
-  'rootId',
   'handle',
   'displayName',
   'description',
@@ -59,12 +52,8 @@ function hasMeaningfulValue(value: unknown): boolean {
 type SpaceCacheState = {
   /** Cached spaces keyed by uid. */
   spaces: Record<string, CachedSpace>;
-  /** Space uids keyed by the Solr id items carry as `_root_`. */
-  uidByRootId: Record<string, string>;
   /** Read a cached space by uid, if present. */
   getSpace: (uid: string) => CachedSpace | undefined;
-  /** Read a cached space by the Solr id an item names it by, if present. */
-  getSpaceByRootId: (rootId: string) => CachedSpace | undefined;
   /**
    * Merge a (possibly partial) space snapshot into the cache. Existing
    * meaningful values are kept when the incoming snapshot omits them.
@@ -78,15 +67,9 @@ type SpaceCacheState = {
 
 export const useSpaceCacheStore = create<SpaceCacheState>((set, get) => ({
   spaces: {},
-  uidByRootId: {},
   getSpace: uid => {
     const key = String(uid || '').trim();
     return key ? get().spaces[key] : undefined;
-  },
-  getSpaceByRootId: rootId => {
-    const key = String(rootId || '').trim();
-    const uid = key ? get().uidByRootId[key] : undefined;
-    return uid ? get().spaces[uid] : undefined;
   },
   upsertSpace: entry => {
     const uid = String(entry.uid || '').trim();
@@ -110,14 +93,7 @@ export const useSpaceCacheStore = create<SpaceCacheState>((set, get) => ({
       return;
     }
     merged.updatedAt = Date.now();
-    const rootId = String(merged.rootId || '').trim();
-    set(state => ({
-      spaces: { ...state.spaces, [uid]: merged },
-      uidByRootId:
-        rootId && state.uidByRootId[rootId] !== uid
-          ? { ...state.uidByRootId, [rootId]: uid }
-          : state.uidByRootId,
-    }));
+    set(state => ({ spaces: { ...state.spaces, [uid]: merged } }));
   },
   clearSpace: uid => {
     const key = String(uid || '').trim();
@@ -128,14 +104,10 @@ export const useSpaceCacheStore = create<SpaceCacheState>((set, get) => ({
       }
       const spaces = { ...state.spaces };
       delete spaces[key];
-      const uidByRootId = { ...state.uidByRootId };
-      if (existing.rootId && uidByRootId[existing.rootId] === key) {
-        delete uidByRootId[existing.rootId];
-      }
-      return { spaces, uidByRootId };
+      return { spaces };
     });
   },
-  reset: () => set({ spaces: {}, uidByRootId: {} }),
+  reset: () => set({ spaces: {} }),
 }));
 
 export default useSpaceCacheStore;

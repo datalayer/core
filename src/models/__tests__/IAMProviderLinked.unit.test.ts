@@ -17,7 +17,7 @@ import { asUser } from '../User';
 
 // The shape IAM's whoami returns for each `iam_providers` child.
 const linkedin = {
-  id: 'p1',
+  uid: 'p1',
   user_uid: 'u1',
   iam_provider_name_s: 'linkedin',
   linked_account_s: '{"sub": "abc", "name": "Ann O\'Brien"}',
@@ -25,7 +25,7 @@ const linkedin = {
   linked_account_id_s: 'abc',
 };
 const bluesky = {
-  id: 'p2',
+  uid: 'p2',
   user_uid: 'u1',
   iam_provider_name_s: 'bluesky',
   linked_account_s: 'someone.bsky.social',
@@ -51,7 +51,7 @@ describe('asIAMProviderLinked', () => {
 
 describe('User.iamProviders', () => {
   it('lists every linked provider, a non-JSON account included', () => {
-    const user = asUser({ id: 'u1', iam_providers: [bluesky, linkedin] });
+    const user = asUser({ uid: 'u1', iam_providers: [bluesky, linkedin] });
     expect(user.iamProviders.map(p => p.iamProviderName)).toEqual([
       'bluesky',
       'linkedin',
@@ -61,12 +61,12 @@ describe('User.iamProviders', () => {
   });
 
   it('accepts a single linked provider sent as an object', () => {
-    const user = asUser({ id: 'u1', iam_providers: linkedin });
+    const user = asUser({ uid: 'u1', iam_providers: linkedin });
     expect(hasLinkedIAMProvider(user, 'linkedin')).toBe(true);
   });
 
   it('has no provider when IAM sends none', () => {
-    const user = asUser({ id: 'u1' });
+    const user = asUser({ uid: 'u1' });
     expect(user.iamProviders).toEqual([]);
     expect(hasLinkedIAMProvider(user, 'linkedin')).toBe(false);
     expect(hasLinkedIAMProvider(undefined, 'linkedin')).toBe(false);

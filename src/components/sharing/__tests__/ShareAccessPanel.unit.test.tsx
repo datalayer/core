@@ -49,7 +49,7 @@ const ORG = {
 };
 
 const LINK = {
-  id: 'l1',
+  uid: 'l1',
   token: 't0k',
   url: 'https://datalayer.test/s/t0k',
   level: 'view',

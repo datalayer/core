@@ -3,7 +3,7 @@
 
 """Spaces and the items they hold."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 
@@ -21,9 +21,7 @@ class ItemModel:
     notebook_name: str = ""
 
     @classmethod
-    def from_response(
-        cls, data: dict[str, Any], space_uid: str = "", space_name: str = ""
-    ) -> "ItemModel":
+    def from_response(cls, data: dict[str, Any], space_name: str = "") -> "ItemModel":
         """
         Build an item from the platform's response.
 
@@ -34,9 +32,8 @@ class ItemModel:
         Parameters
         ----------
         data : dict
-            One item, as the platform returned it.
-        space_uid : str
-            The space this item belongs to.
+            One item, as the platform returned it. It names the space it
+            belongs to in ``space_uid``.
         space_name : str
             That space's display name, carried so a caller listing notebooks
             across spaces can say where each one lives.
@@ -50,7 +47,7 @@ class ItemModel:
             uid=data.get("uid", ""),
             name=data.get("name_t") or data.get("name") or "",
             kind=data.get("type_s") or data.get("type") or "",
-            space_uid=space_uid,
+            space_uid=data.get("space_uid") or "",
             space_name=space_name,
             description=data.get("description_t") or data.get("description") or "",
             notebook_name=data.get("notebook_name_s") or "",
@@ -73,18 +70,17 @@ class ItemModel:
 
 @dataclass
 class SpaceModel:
-    """A space, and the items it holds."""
+    """A space. Its items are listed apart, each naming it in ``space_uid``."""
 
     uid: str
     name: str
     handle: str
     description: str = ""
-    items: list[ItemModel] = field(default_factory=list)
 
     @classmethod
     def from_response(cls, data: dict[str, Any]) -> "SpaceModel":
         """
-        Build a space, and the items nested in it, from the platform response.
+        Build a space from the platform response.
 
         Parameters
         ----------
@@ -94,34 +90,14 @@ class SpaceModel:
         Returns
         -------
         SpaceModel
-            The space, with its items.
+            The space.
         """
-        uid = data.get("uid", "")
-        name = data.get("name_t") or data.get("name") or ""
-        space = cls(
-            uid=uid,
-            name=name,
+        return cls(
+            uid=data.get("uid", ""),
+            name=data.get("name_t") or data.get("name") or "",
             handle=data.get("handle_s") or data.get("handle") or "",
             description=data.get("description_t") or data.get("description") or "",
         )
-        # Items come back nested in the space, so listing spaces already
-        # answers "what is in them" without a call per space.
-        space.items = [
-            ItemModel.from_response(item, space_uid=uid, space_name=name)
-            for item in (data.get("items") or [])
-        ]
-        return space
-
-    def notebooks(self) -> list[ItemModel]:
-        """
-        The notebooks in this space.
-
-        Returns
-        -------
-        list[ItemModel]
-            Only the items the platform typed as notebooks.
-        """
-        return [item for item in self.items if item.is_notebook()]
 
     def __str__(self) -> str:
         return f"{self.name} ({self.uid})"

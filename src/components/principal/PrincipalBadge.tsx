@@ -143,7 +143,7 @@ export const PrincipalBadge = ({
 
     return {
       kind: 'personal',
-      uid: user?.id || selectedPrincipalUid,
+      uid: user?.uid || selectedPrincipalUid,
       displayName: fullName || fallbackHandle,
       handle: resolvedHandle,
       accountHandle: resolvedHandle,
@@ -161,7 +161,7 @@ export const PrincipalBadge = ({
     selectedPrincipalUid,
     selectedPrincipalHandle,
     selectedTeamParentOrganizationHandle,
-    user?.id,
+    user?.uid,
     user?.origin,
     user?.handle,
     user?.firstName,

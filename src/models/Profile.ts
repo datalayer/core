@@ -13,8 +13,6 @@ export type IProfileType = 'user' | 'organization' | undefined;
 export interface Profile {
   /** ISO 8601 timestamp of when the user was created */
   creation_ts_dt: string;
-  /** Unique identifier for the user */
-  id: string;
   /** ISO 8601 timestamp of when the user requested to join */
   join_request_ts_dt: string | null;
   /** ISO 8601 timestamp of when the user joined */

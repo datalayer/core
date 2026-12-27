@@ -26,7 +26,9 @@ SPACES = [
         "handle_s": "main",
         "variant_s": "default",
         "public_b": False,
-        "items": [{"uid": "a"}, {"uid": "b"}],
+        "members": [
+            {"uid": "01MEMBER", "user_uid": "01ERIC", "space_uid": "01SPACEMAIN"}
+        ],
     },
     {
         "uid": "01SPACEOPEN",
@@ -34,7 +36,7 @@ SPACES = [
         "handle_s": "open-course",
         "variant_s": "course",
         "public_b": True,
-        "items": [],
+        "members": [],
     },
 ]
 
@@ -79,9 +81,8 @@ def test_ls_prints_a_table(client: type[_Client]) -> None:
         assert text in out
     for text in ("Open course", "open-course", "course", "public"):
         assert text in out
-    assert "Items" in out
-    row = next(line for line in out.splitlines() if "Main space" in line)
-    assert row.rstrip(" │").endswith("2")
+    # A listing of spaces carries no items: `datalayer spaces items SPACE`.
+    assert "Items" not in out
 
 
 def test_ls_json_prints_the_spaces(client: type[_Client]) -> None:
@@ -853,3 +854,41 @@ def test_the_mixin_says_a_refusal_in_the_services_words() -> None:
         "message": "Space not found.",
         "status": 404,
     }
+
+
+def test_the_notebooks_across_spaces_are_two_requests_whatever_the_spaces() -> None:
+    class Client(_Routes):
+        def _fetch(self, request: str, **kwargs: Any) -> Any:
+            self.calls.append((request, kwargs))
+            if request.endswith("/spaces/items/types/notebook"):
+                return _Response(
+                    {
+                        "success": True,
+                        "items": [
+                            {
+                                "uid": "01NB",
+                                "name_t": "Analysis",
+                                "type_s": "notebook",
+                                "space_uid": "01SPACEOPEN",
+                            }
+                        ],
+                    }
+                )
+            return _Response({"success": True, "spaces": SPACES})
+
+    client = Client(None)
+
+    notebooks = client.list_notebooks()
+
+    assert [url for url, _ in client.calls] == [
+        "https://spacer.example/api/spacer/v1/spaces/items/types/notebook",
+        "https://spacer.example/api/spacer/v1/spaces/users/me",
+    ]
+    assert [(n.uid, n.space_uid, n.space_name) for n in notebooks] == [
+        ("01NB", "01SPACEOPEN", "Open course")
+    ]
+    # A space is named by its uid and carries no items.
+    assert [space.uid for space in client.list_spaces()] == [
+        "01SPACEMAIN",
+        "01SPACEOPEN",
+    ]

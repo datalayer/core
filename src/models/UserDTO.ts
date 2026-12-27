@@ -16,8 +16,6 @@ import { validateJSON } from '../api/utils/validation';
  * @interface UserData
  */
 export interface UserData {
-  /** uuid for the user */
-  id: string;
   /** ulid for the user */
   uid: string;
   /** User's handle or nickname */
@@ -39,8 +37,6 @@ export interface UserData {
 }
 
 export interface UserJSON {
-  /** uuid for the user */
-  id: string;
   /** ulid for the user */
   uid: string;
   /** First name of the user */
@@ -78,10 +74,6 @@ export class UserDTO {
   }
 
   // Basic properties
-  get id(): string {
-    return this._data.id;
-  }
-
   get uid(): string {
     return this._data.uid;
   }
@@ -139,7 +131,6 @@ export class UserDTO {
     // avatarIcon and banner are optional: omit them when the API did not
     // return them, as validateJSON rejects undefined property values.
     const obj: UserJSON = {
-      id: this.id,
       uid: this.uid,
       firstName: this.firstName,
       lastName: this.lastName,

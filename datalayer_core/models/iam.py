@@ -86,7 +86,6 @@ class EmailUpdateConfirm(BaseModel):
 class UserModel(BaseModel):
     """User data model that combines IAM user information with profile functionality."""
 
-    id: str = Field(..., description="User ID")
     uid: str = Field(..., description="User UID")
     handle_s: str = Field(..., description="User handle")
     email_s: Optional[EmailStr] = Field(None, description="User email address")
@@ -210,7 +209,6 @@ class UserModel(BaseModel):
             A UserModel instance created from the provided data.
         """
         return cls(
-            id=data["id"],
             uid=data["uid"],
             handle_s=data["handle_s"],
             email_s=data["email_s"],
@@ -301,13 +299,14 @@ class UserSearchRequest(BaseModel):
 class OrganizationMember(BaseModel):
     """Organization member model."""
 
-    id: str = Field(..., description="Member ID")
-    uid: str = Field(..., description="Member UID")
-    type_s: str = Field(..., description="Member type")
+    uid: str = Field(..., description="UID of the member record")
+    user_uid: str = Field(..., description="UID of the user who is the member")
+    organization_uid: Optional[str] = Field(None, description="Organization UID")
+    type_s: Optional[str] = Field(None, description="Member type")
     handle_s: str = Field(..., description="Member handle")
     first_name_t: str = Field(..., description="Member first name")
     last_name_t: str = Field(..., description="Member last name")
-    email_s: EmailStr = Field(..., description="Member email")
+    email_s: Optional[EmailStr] = Field(None, description="Member email")
     roles_ss: List[str] = Field(
         default_factory=list, description="Member roles in organization"
     )
@@ -316,7 +315,6 @@ class OrganizationMember(BaseModel):
 class OrganizationModel(BaseModel):
     """Organization model."""
 
-    id: str = Field(..., description="Organization ID")
     uid: str = Field(..., description="Organization UID")
     type_s: str = Field(..., description="Organization type")
     handle_s: str = Field(..., description="Organization handle")
@@ -342,13 +340,15 @@ class OrganizationRequest(BaseModel):
 class TeamMemberModel(BaseModel):
     """Team member model."""
 
-    id: str = Field(..., description="Member ID")
-    uid: str = Field(..., description="Member UID")
-    type_s: str = Field(..., description="Member type")
+    uid: str = Field(..., description="UID of the member record")
+    user_uid: str = Field(..., description="UID of the user who is the member")
+    team_uid: Optional[str] = Field(None, description="Team UID")
+    organization_uid: Optional[str] = Field(None, description="Organization UID")
+    type_s: Optional[str] = Field(None, description="Member type")
     handle_s: str = Field(..., description="Member handle")
     first_name_t: str = Field(..., description="Member first name")
     last_name_t: str = Field(..., description="Member last name")
-    email_s: EmailStr = Field(..., description="Member email")
+    email_s: Optional[EmailStr] = Field(None, description="Member email")
     roles_ss: List[str] = Field(
         default_factory=list, description="Member roles in team"
     )
@@ -357,7 +357,6 @@ class TeamMemberModel(BaseModel):
 class TeamModel(BaseModel):
     """Team data model."""
 
-    id: str = Field(..., description="Team ID")
     uid: str = Field(..., description="Team UID")
     handle_s: str = Field(..., description="Team handle")
     name_t: str = Field(..., description="Team name")
@@ -386,7 +385,6 @@ class MembershipModel(BaseModel):
     """Single membership model - either organization or team."""
 
     type: str = Field(..., description="Membership type: 'organization' or 'team'")
-    id: str = Field(..., description="Membership ID")
     uid: str = Field(..., description="Membership UID")
     handle: str = Field(..., description="Membership handle")
     name: str = Field(..., description="Membership name")
@@ -420,7 +418,6 @@ class MembershipModel(BaseModel):
 
         return cls(
             type=solr_doc.get("type_s", ""),
-            id=solr_doc.get("id", ""),
             uid=solr_doc.get("uid", ""),
             handle=solr_doc.get("handle_s", ""),
             name=solr_doc.get("name_t", ""),
@@ -508,7 +505,7 @@ class CreditsData(BaseModel):
 class ReservationData(BaseModel):
     """Reservation data model."""
 
-    id: str = Field(..., description="Reservation ID")
+    uid: str = Field(..., description="Reservation UID")
     account_uid: str = Field(..., description="Account UID")
     usage_account_uid: Optional[str] = Field(
         None,

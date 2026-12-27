@@ -335,7 +335,7 @@ def _say_reservations(answered: dict[str, Any], verbose: bool) -> None:
         reservations, key=lambda r: str(r.get("start_date") or "")
     ):
         table.add_row(
-            str(reservation.get("id") or ""),
+            str(reservation.get("uid") or ""),
             str(reservation.get("resource_type") or ""),
             str(reservation.get("cluster") or "-"),
             str(reservation.get("state") or ""),

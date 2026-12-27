@@ -15,7 +15,7 @@
  * @module hooks/cacheConverters
  */
 
-import { asUser } from '../models';
+import { asMember, asUser } from '../models';
 import { asArray } from '../utils';
 
 /**
@@ -70,7 +70,9 @@ export const asSpace = (raw_space: any): any => {
       };
   let members: any[] = [];
   if (raw_space.members) {
-    members = asArray(raw_space.members).map((m: any) => asUser(m));
+    // A member record has a uid of its own and names its person in
+    // `user_uid`: the view model is that person.
+    members = asArray(raw_space.members).map((m: any) => asMember(m));
   }
   const space: any = {
     id: raw_space.uid,

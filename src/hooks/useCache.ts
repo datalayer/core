@@ -970,7 +970,11 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
     if (!rawStudent) {
       return undefined;
     }
-    const baseUser = asUser(rawStudent) as IStudent;
+    // A student is an enrolment: its person is named in `user_uid`.
+    const baseUser = asUser({
+      ...rawStudent,
+      uid: rawStudent.user_uid,
+    }) as IStudent;
     const studentItems = new Map<string, IStudentItem>();
     const rawItemsSource =
       rawStudent.student_items ??
@@ -986,14 +990,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
         : [];
 
     rawItems.forEach((studentItem: any) => {
-      const itemId = String(
-        studentItem.item_uid ??
-          studentItem.item_uid_s ??
-          studentItem.itemId ??
-          studentItem.item_id ??
-          studentItem.item_id_s ??
-          '',
-      ).trim();
+      const itemId = String(studentItem.item_uid ?? '').trim();
       if (!itemId) {
         return;
       }
@@ -1018,7 +1015,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
           ? ['true', '1', 'yes'].includes(passRaw.toLowerCase())
           : passRaw;
       const mapped: IStudentItem = {
-        id: studentItem.uid ?? studentItem.id,
+        id: studentItem.uid,
         type: 'student_item',
         itemId,
         itemType:
@@ -1095,7 +1092,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
 
   /**
    * Build a minimal {@link IUser} for an item's owner/creator from the
-   * raw fields returned by spacer (`creator_uid_s`/`creator_handle_s`
+   * raw fields returned by spacer (`creator_uid`/`creator_handle_s`
    * and friends). Returns an empty-but-typed user when no creator info
    * is available so the UI hydration hooks (e.g. `useUsersByUids`) can
    * still fill in display data downstream.
@@ -1171,8 +1168,8 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
       license: raw.license_s,
       fileCount: raw.file_count_i,
       totalSize: raw.total_size_l,
-      publicationId: raw.latest_publication_uid_s,
-      revisionId: raw.revision_uid_s,
+      publicationId: raw.latest_publication_uid,
+      revisionId: raw.revision_uid,
       creationDate: raw.creation_ts_dt
         ? new Date(raw.creation_ts_dt)
         : undefined,
@@ -1204,7 +1201,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
       public: raw.is_public_b ?? true,
       connectors: Array.isArray(raw.connectors_ss) ? raw.connectors_ss : [],
       relations: Array.isArray(raw.relations_ss) ? raw.relations_ss : [],
-      publicationId: raw.latest_publication_uid_s,
+      publicationId: raw.latest_publication_uid,
       creationDate: raw.creation_ts_dt
         ? new Date(raw.creation_ts_dt)
         : undefined,
@@ -1249,7 +1246,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
       state: raw.state_s,
       version: raw.version_i,
       runCount: raw.run_count_i,
-      evalsetId: raw.evalset_uid_s,
+      evalsetId: raw.evalset_uid,
       report: raw.report,
       model_s: raw.model_s,
       creationDate: raw.creation_ts_dt
@@ -1276,7 +1273,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
       public: raw.is_public_b ?? true,
       scope: raw.scope_s,
       status: raw.status_s,
-      evalsetId: raw.evalset_uid_s,
+      evalsetId: raw.evalset_uid,
       investigation: raw.investigation,
       model_s: raw.model_s,
       creationDate: raw.creation_ts_dt
@@ -1357,13 +1354,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
   };
 
   const toItemOwner = (raw: any): IUser => {
-    const uid = String(
-      raw?.creator_uid_s ??
-        raw?.creator_uid ??
-        raw?.owner_uid_s ??
-        raw?.owner_uid ??
-        '',
-    ).trim();
+    const uid = String(raw?.creator_uid ?? raw?.owner_uid ?? '').trim();
     const handle = String(
       raw?.creator_handle_s ?? raw?.owner_handle_s ?? '',
     ).trim();
@@ -1444,7 +1435,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
         handle: cl.handle_s,
       },
       organization: {
-        id: cl.organization_uid_s,
+        id: cl.organization_uid,
         handle: cl.organization_handle_s,
       },
     };
@@ -1475,7 +1466,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
         handle: raw_notebook.handle_s,
       },
       organization: {
-        id: raw_notebook.organization_uid_s,
+        id: raw_notebook.organization_uid,
         handle: raw_notebook.organization_handle_s,
       },
     };
@@ -1521,7 +1512,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
         handle: raw.handle_s,
       },
       organization: {
-        id: raw.organization_uid_s,
+        id: raw.organization_uid,
         handle: raw.organization_handle_s,
       },
     };
@@ -1562,7 +1553,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
         handle: raw.handle_s,
       },
       organization: {
-        id: raw.organization_uid_s,
+        id: raw.organization_uid,
         handle: raw.organization_handle_s,
       },
     };
@@ -1590,7 +1581,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
         handle: doc.handle_s,
       },
       organization: {
-        id: doc.organization_uid_s,
+        id: doc.organization_uid,
         handle: doc.organization_handle_s,
       },
     };
@@ -1618,7 +1609,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
         handle: raw_lesson.handle_s,
       },
       organization: {
-        id: raw_lesson.organization_uid_s,
+        id: raw_lesson.organization_uid,
         handle: raw_lesson.organization_handle_s,
       },
       datasets: [],
@@ -1651,7 +1642,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
         handle: ex.handle_s,
       },
       organization: {
-        id: ex.organization_uid_s,
+        id: ex.organization_uid,
         handle: ex.organization_handle_s,
       },
       datasets: [],
@@ -1698,7 +1689,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
         handle: raw_assignment.handle_s,
       },
       organization: {
-        id: raw_assignment.organization_uid_s,
+        id: raw_assignment.organization_uid,
         handle: raw_assignment.organization_handle_s,
       },
     };
@@ -1721,7 +1712,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
         handle: env.handle_s,
       },
       organization: {
-        id: env.organization_uid_s,
+        id: env.organization_uid,
         handle: env.organization_handle_s,
       },
     };
@@ -1804,7 +1795,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
       tags: Array.isArray(raw.tags_ss) ? raw.tags_ss : [],
       licenses: Array.isArray(raw.tags_ss) ? raw.tags_ss : [],
       public: raw.is_public_b ?? true,
-      environmentUid: raw.environment_uid_s || undefined,
+      environmentUid: raw.environment_uid || undefined,
       sizeClass: raw.size_class_s || undefined,
       variants: Array.isArray(raw.variants_ss) ? raw.variants_ss : [],
       versionNumber: numberOrUndefined(raw.version_number_i),
@@ -2226,7 +2217,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
           const user = users.find((u: IUser) => u.handle === handle);
           if (user) {
             // Populate ID cache
-            queryClient.setQueryData(queryKeys.users.detail(user.id), user);
+            queryClient.setQueryData(queryKeys.users.detail(user.uid), user);
           }
           return user;
         }
@@ -2259,7 +2250,6 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
           if (profile?.uid && profile?.handle) {
             const mappedUser = toUser({
               uid: profile.uid,
-              id: profile.id,
               handle_s: profile.handle,
               first_name_t: profile.first_name,
               last_name_t: profile.last_name,
@@ -2274,7 +2264,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
             // entry and be served as the whole truth for the staleTime.
             if (mappedUser) {
               queryClient.setQueryData(
-                queryKeys.users.detail(mappedUser.id),
+                queryKeys.users.detail(mappedUser.uid),
                 mappedUser,
                 { updatedAt: 0 },
               );
@@ -2316,7 +2306,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
             // settings), and a fresh-marked partial would be served as the
             // whole truth for the staleTime. Stale renders and revalidates.
             if (user) {
-              queryClient.setQueryData(queryKeys.users.detail(user.id), user, {
+              queryClient.setQueryData(queryKeys.users.detail(user.uid), user, {
                 updatedAt: 0,
               });
               queryClient.setQueryData(
@@ -2401,7 +2391,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
               // a partial shape, so it renders but revalidates.
               if (user) {
                 queryClient.setQueryData(
-                  queryKeys.users.detail(user.id),
+                  queryKeys.users.detail(user.uid),
                   user,
                   { updatedAt: 0 },
                 );
@@ -4601,7 +4591,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
           method: 'GET',
         });
         if (resp.success && resp.team) {
-          const team = toTeam(resp.team, resp.team.organization?.id || '');
+          const team = toTeam(resp.team, resp.team.organization_uid);
           if (team) {
             queryClient.setQueryData(queryKeys.teams.detail(team.id), team);
           }

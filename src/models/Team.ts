@@ -4,7 +4,7 @@
  */
 
 import { asArray } from '../utils';
-import { asUser } from './User';
+import { asMember } from './Member';
 import { TeamMember } from './TeamMember';
 import IOrganization from './Organization';
 
@@ -14,7 +14,7 @@ export function asTeam(t: any, organizationId: string): ITeam {
   let members = new Array<TeamMember>();
   if (t.members) {
     members = asArray(t.members).map(m => {
-      const member: TeamMember = asUser(m);
+      const member: TeamMember = asMember(m);
       return member;
     });
   }
