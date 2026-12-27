@@ -21,7 +21,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { sandboxSharingUrl } from '../sandboxSharing';
-import { extractOwnerPrincipals } from '../ShareAccessComponent';
+import { extractOwnerPrincipals } from '../sharingModel';
 
 describe('where a sandbox sharing lives', () => {
   it('is addressed by the runtime name', () => {

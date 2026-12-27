@@ -59,7 +59,10 @@ import {
   PlugIcon,
   PackageIcon,
 } from '@primer/octicons-react';
-import { ShareAccessDialog, sandboxSharingUrl } from '../../components/sharing';
+import {
+  ShareAccessComponent,
+  sandboxSharingUrl,
+} from '../../components/sharing';
 import { ClientBadge, McpErrorBlankslate } from '../../components/mcp';
 import {
   useDisconnectAgent,
@@ -1111,7 +1114,7 @@ export const McpDashboard = ({
       )}
 
       {sandboxSharingUrl(runtimesUrl, sharing?.runtimeName) && (
-        <ShareAccessDialog
+        <ShareAccessComponent
           isOpen
           requestUrl={sandboxSharingUrl(runtimesUrl, sharing?.runtimeName)}
           resourceLabel="Sandbox"

@@ -15,10 +15,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import {
-  buildAclEntries,
-  hydrateAccessFromSharing,
-} from '../ShareAccessComponent';
+import { buildAclEntries, hydrateAccessFromSharing } from '../sharingModel';
 
 const LEVELS = [
   { level: 'view', label: 'Viewer' },

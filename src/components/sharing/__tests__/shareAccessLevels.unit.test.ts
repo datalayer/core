@@ -4,18 +4,13 @@
  */
 
 /**
- * Changing access in a sharing view: the level offered to the next principal,
- * and the level of a principal already granted.
- *
- * The Access button once sat in a Box inside its ActionMenu. An ActionMenu
- * finds its anchor among its own children only, so the button showed
- * "Access: Viewer" and opened nothing.
+ * Changing access in a sharing view: the level of someone already listed
+ * moves them from one level to another. The panel's own tests cover the role
+ * menus on screen.
  */
 
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { buildAclEntries, withPrincipalLevel } from '../ShareAccessComponent';
+import { buildAclEntries, withPrincipalLevel } from '../sharingModel';
 
 const empty = () => ({
   userUids: [] as string[],
@@ -52,25 +47,5 @@ describe('a granted principal', () => {
     const next = withPrincipalLevel(state, 'write', 'personal', 'U1');
     expect(next.read.userUids).toEqual(['U2']);
     expect(next.write.userUids).toEqual(['U1']);
-  });
-});
-
-describe('the sharing view', () => {
-  const source = readFileSync(
-    join(__dirname, '..', 'ShareAccessComponent.tsx'),
-    'utf8',
-  );
-
-  it('puts every anchor directly under its ActionMenu', () => {
-    const menus = source.split('<ActionMenu>').slice(1);
-    expect(menus.length).toBeGreaterThanOrEqual(2);
-    for (const menu of menus) {
-      expect(menu.trimStart().startsWith('<ActionMenu.Anchor>')).toBe(true);
-    }
-  });
-
-  it('lets each granted principal change its level where it is listed', () => {
-    expect(source).toContain('changePrincipalLevel(');
-    expect(source).toContain('data-acl-level=');
   });
 });

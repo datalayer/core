@@ -13,7 +13,7 @@
  *
  * A sandbox is a runtime underneath, and Runtimes owns who it is shared with:
  * `GET|PUT /api/runtimes/v1/runtimes/{name}/sharing`, answering an `access`
- * document in exactly the shape `ShareAccessDialog` reads. So the dialog
+ * document in exactly the shape `ShareAccessComponent` reads. So the dialog
  * talks to Runtimes directly and there is no transport to write.
  *
  * The one thing worth a function of its own is **which name**. A sandbox has

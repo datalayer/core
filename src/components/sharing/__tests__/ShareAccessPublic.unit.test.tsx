@@ -18,21 +18,12 @@ vi.mock('../../../state', () => ({
   useIAMStore: () => ({ token: 'a-token', user: { uid: 'u1', roles: [] } }),
   useCoreStore: () => ({ configuration: {} }),
 }));
-vi.mock('../../../hooks', () => ({
-  useToast: () => ({ enqueueToast: () => undefined }),
-}));
 vi.mock('../../principal/PrincipalAvatar', () => ({
   PrincipalAvatar: () => null,
 }));
-vi.mock('../../principal/PrincipalBadge', () => ({
-  PrincipalBadge: () => null,
-}));
 
-import {
-  ShareAccessComponent,
-  isPublicSharing,
-  sharingPayloadOf,
-} from '../ShareAccessComponent';
+import { ShareAccessComponent } from '../ShareAccessComponent';
+import { isPublicSharing, sharingPayloadOf } from '../sharingModel';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -68,9 +59,16 @@ afterEach(() => {
 });
 
 const text = () => container.textContent ?? '';
-const radio = (id: string) =>
-  container.querySelector(`[data-testid="${id}"]`) as HTMLInputElement | null;
-const afterAutoSave = () => new Promise(resolve => setTimeout(resolve, 450));
+const general = () =>
+  container.querySelector(
+    '[data-testid="sharing-general"]',
+  ) as HTMLSelectElement | null;
+const choose = (value: string) =>
+  act(async () => {
+    general()!.value = value;
+    general()!.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+const afterAutoSave = () => new Promise(resolve => setTimeout(resolve, 300));
 
 describe('ShareAccessComponent, Public', () => {
   it('is not offered unless asked for', async () => {
@@ -87,7 +85,7 @@ describe('ShareAccessComponent, Public', () => {
       ),
     );
     expect(text()).not.toContain('General access');
-    expect(radio('sharing-public')).toBeNull();
+    expect(general()).toBeNull();
   });
 
   it('reads public from the sharing and sends it with a save', async () => {
@@ -108,14 +106,18 @@ describe('ShareAccessComponent, Public', () => {
       ),
     );
     expect(text()).toContain('General access');
-    expect(radio('sharing-public')?.checked).toBe(true);
-    expect(radio('sharing-restricted')?.checked).toBe(false);
+    expect(general()?.value).toBe('public');
+    // No link is offered where the service keeps none.
+    expect(Array.from(general()!.options, option => option.value)).toEqual([
+      'restricted',
+      'public',
+    ]);
     // Nothing changed: nothing sent.
     await act(afterAutoSave);
     expect(calls.filter(c => c.method === 'PUT')).toHaveLength(0);
 
     answerWith = { success: true };
-    await act(async () => radio('sharing-restricted')!.click());
+    await choose('restricted');
     await act(afterAutoSave);
     const puts = calls.filter(c => c.method === 'PUT');
     expect(puts).toHaveLength(1);
@@ -145,9 +147,10 @@ describe('ShareAccessComponent, Public', () => {
         />,
       ),
     );
-    expect(radio('sharing-public')?.checked).toBe(false);
-    expect(text()).toContain('Only the owner.');
-    await act(async () => radio('sharing-public')!.click());
+    expect(general()?.value).toBe('restricted');
+    expect(text()).toContain('Only the people with access can open it.');
+    await choose('public');
+    expect(text()).toContain('signed-out visitors included');
     await act(afterAutoSave);
     expect(saved).toHaveLength(1);
     expect(saved[0].public).toBe(true);
