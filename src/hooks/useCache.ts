@@ -1382,6 +1382,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
     ).trim();
     return {
       id: uid,
+      uid,
       handle,
       email,
       firstName,
@@ -1916,7 +1917,8 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
         raw_instructor = raw_instructor[0];
       }
       instructor = {
-        id: raw_instructor.uid,
+        id: raw_instructor.user_uid,
+        uid: raw_instructor.user_uid,
         handle: raw_instructor.handle_s,
         email: raw_instructor.email_s,
         firstName: raw_instructor.first_name_t,
