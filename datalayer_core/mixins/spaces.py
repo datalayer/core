@@ -22,9 +22,26 @@ SHARING_KINDS = {
 #: form field naming its type, and the key its answer comes back under.
 ARTIFACT_KINDS = {
     "notebook": ("notebooks", "notebookType", "notebook"),
-    "document": ("lexicals", "documentType", "document"),
-    "spreadsheet": ("lexicals", "documentType", "document"),
+    "document": ("documents", "documentType", "document"),
+    "spreadsheet": ("documents", "documentType", "document"),
     "deck": ("decks", "deckType", "deck"),
+}
+
+#: The file name extension and the media type an artifact's raw content is
+#: uploaded with: the spacer keeps a deck as YAML, the others as JSON.
+ARTIFACT_UPLOADS = {
+    "notebook": (".ipynb", "application/json"),
+    "document": (".docs", "application/json"),
+    "spreadsheet": (".cells.json", "application/json"),
+    "deck": (".yaml", "application/yaml"),
+}
+
+#: The artifact an item of a space is, by its ``type_s``.
+ARTIFACT_OF_ITEM_TYPE = {
+    "notebook": "notebook",
+    "document": "document",
+    "spreadsheet": "spreadsheet",
+    "deck": "deck",
 }
 
 
@@ -364,14 +381,19 @@ class SpacesListMixin:
             return _refused(e)
 
     def _create_space_artifact(
-        self, kind: str, space_uid: str, name: str, description: str = ""
+        self,
+        kind: str,
+        space_uid: str,
+        name: str,
+        description: str = "",
+        content: bytes | None = None,
     ) -> dict[str, Any]:
         """
         Create a notebook, a document, a spreadsheet or a deck in a space.
 
-        Each starts as the web application starts a new one: the spacer's
-        starter for a notebook, a document and a deck, ``starter_workbook``
-        for a spreadsheet.
+        Without ``content``, each starts as the web application starts a new
+        one: the spacer's starter for a notebook, a document and a deck,
+        ``starter_workbook`` for a spreadsheet.
 
         Parameters
         ----------
@@ -383,6 +405,10 @@ class SpacesListMixin:
             Its name.
         description : str
             What it is for.
+        content : bytes, optional
+            Its raw content: the nbformat JSON of a notebook, the Lexical
+            state JSON of a document, the workbook JSON of a spreadsheet,
+            the YAML specification of a deck.
 
         Returns
         -------
@@ -398,12 +424,11 @@ class SpacesListMixin:
             "spaceId": (None, space_uid),
             type_field: (None, kind),
         }
-        if kind == "spreadsheet":
-            parts["file"] = (
-                f"{name}.cells.json",
-                json.dumps(starter_workbook(name)).encode("utf-8"),
-                "application/json",
-            )
+        if content is None and kind == "spreadsheet":
+            content = json.dumps(starter_workbook(name)).encode("utf-8")
+        if content is not None:
+            extension, media_type = ARTIFACT_UPLOADS[kind]
+            parts["file"] = (f"{name}{extension}", content, media_type)
         try:
             response = self._fetch(  # type: ignore
                 "{}/api/spacer/v1/{}".format(
@@ -421,6 +446,235 @@ class SpacesListMixin:
             "message": answer.get("message"),
             "artifact": answer.get(answer_key),
         }
+
+
+class SpaceArtifactsMixin:
+    """The artifacts of a space, read, changed and deleted one at a time."""
+
+    def _list_space_items_page(
+        self, space_uid: str, limit: int = 200, cursor: str | None = None
+    ) -> dict[str, Any]:
+        """
+        One page of the items of a space, the most recently changed first.
+
+        One request: the spacer answers the page and ``next_cursor``, where
+        the next page starts (``None`` after the last).
+
+        Parameters
+        ----------
+        space_uid : str
+            The space's uid.
+        limit : int
+            The most items in the page, 200 at most.
+        cursor : str, optional
+            The ``next_cursor`` of the page before; the first page without.
+
+        Returns
+        -------
+        dict
+            The platform response, carrying ``items`` and ``next_cursor``.
+        """
+        params: dict[str, Any] = {"limit": limit}
+        if cursor:
+            params["cursor"] = cursor
+        try:
+            response = self._fetch(  # type: ignore
+                "{}/api/spacer/v1/spaces/{}/items".format(
+                    self.urls.spacer_url,  # type: ignore[attr-defined]
+                    quote(space_uid, safe=""),
+                ),
+                method="GET",
+                params=params,
+            )
+            return response.json()
+        except RuntimeError as e:
+            return _refused(e)
+
+    def _get_space_item(self, uid: str) -> dict[str, Any]:
+        """
+        Read the record of one item of a space, of any type, without its content.
+
+        Parameters
+        ----------
+        uid : str
+            The item's uid.
+
+        Returns
+        -------
+        dict
+            The platform response, carrying the ``item`` on success.
+        """
+        try:
+            response = self._fetch(  # type: ignore
+                "{}/api/spacer/v1/spaces/items/{}".format(
+                    self.urls.spacer_url,  # type: ignore[attr-defined]
+                    quote(uid, safe=""),
+                ),
+                method="GET",
+            )
+            return response.json()
+        except RuntimeError as e:
+            return _refused(e)
+
+    def _get_artifact(self, kind: str, uid: str) -> dict[str, Any]:
+        """
+        Read an artifact with its raw content, by the route of its kind.
+
+        Parameters
+        ----------
+        kind : str
+            ``notebook``, ``document``, ``spreadsheet`` or ``deck``.
+        uid : str
+            The artifact's uid.
+
+        Returns
+        -------
+        dict
+            ``success``, ``message`` and the ``artifact``, whose ``model_s``
+            is its raw content as text.
+        """
+        collection, _, answer_key = ARTIFACT_KINDS[kind]
+        try:
+            response = self._fetch(  # type: ignore
+                "{}/api/spacer/v1/{}/{}".format(
+                    self.urls.spacer_url,  # type: ignore[attr-defined]
+                    collection,
+                    quote(uid, safe=""),
+                ),
+                method="GET",
+            )
+            answer = response.json()
+        except RuntimeError as e:
+            return _refused(e)
+        return {
+            "success": bool(answer.get("success")),
+            "message": answer.get("message"),
+            "artifact": answer.get(answer_key),
+        }
+
+    def _update_artifact(
+        self, kind: str, uid: str, name: str, description: str
+    ) -> dict[str, Any]:
+        """
+        Set an artifact's name and description, both: the spacer sets the two.
+
+        Parameters
+        ----------
+        kind : str
+            ``notebook``, ``document``, ``spreadsheet`` or ``deck``.
+        uid : str
+            The artifact's uid.
+        name : str
+            Its name.
+        description : str
+            Its description.
+
+        Returns
+        -------
+        dict
+            The platform response.
+        """
+        collection = ARTIFACT_KINDS[kind][0]
+        try:
+            response = self._fetch(  # type: ignore
+                "{}/api/spacer/v1/{}/{}".format(
+                    self.urls.spacer_url,  # type: ignore[attr-defined]
+                    collection,
+                    quote(uid, safe=""),
+                ),
+                method="PUT",
+                json={"name": name, "description": description},
+            )
+            return response.json()
+        except RuntimeError as e:
+            return _refused(e)
+
+    def _update_artifact_content(
+        self, kind: str, uid: str, content: bytes
+    ) -> dict[str, Any]:
+        """
+        Replace an artifact's raw content.
+
+        A deck's YAML specification is sent as it is; a notebook's nbformat,
+        a document's Lexical state and a spreadsheet's workbook as JSON.
+
+        Parameters
+        ----------
+        kind : str
+            ``notebook``, ``document``, ``spreadsheet`` or ``deck``.
+        uid : str
+            The artifact's uid.
+        content : bytes
+            The raw content, as ``_get_artifact`` answers it in ``model_s``.
+
+        Returns
+        -------
+        dict
+            The platform response.
+
+        Raises
+        ------
+        ValueError
+            When the content of a notebook, a document or a spreadsheet is not JSON.
+        """
+        collection = ARTIFACT_KINDS[kind][0]
+        url = "{}/api/spacer/v1/{}/{}/model".format(
+            self.urls.spacer_url,  # type: ignore[attr-defined]
+            collection,
+            quote(uid, safe=""),
+        )
+        sent: dict[str, Any]
+        if kind == "deck":
+            sent = {
+                "data": content,
+                "headers": {
+                    "Accept": "application/json",
+                    "Content-Type": ARTIFACT_UPLOADS["deck"][1],
+                },
+            }
+        else:
+            try:
+                parsed = json.loads(content.decode("utf-8"))
+            except (UnicodeDecodeError, ValueError) as error:
+                raise ValueError(f"The content of a {kind} is JSON: {error}") from error
+            if kind == "notebook":
+                sent = {"json": {"nbformat": parsed}}
+            elif kind == "document":
+                # Kept as the JSON text it is, as the web application sends it.
+                sent = {"json": {"model": content.decode("utf-8")}}
+            else:
+                sent = {"json": {"model": parsed}}
+        try:
+            response = self._fetch(url, method="PUT", **sent)  # type: ignore
+            return response.json()
+        except RuntimeError as e:
+            return _refused(e)
+
+    def _delete_space_item(self, uid: str) -> dict[str, Any]:
+        """
+        Delete an item of a space, of any type.
+
+        Parameters
+        ----------
+        uid : str
+            The item's uid.
+
+        Returns
+        -------
+        dict
+            The platform response.
+        """
+        try:
+            response = self._fetch(  # type: ignore
+                "{}/api/spacer/v1/spaces/items/{}".format(
+                    self.urls.spacer_url,  # type: ignore[attr-defined]
+                    quote(uid, safe=""),
+                ),
+                method="DELETE",
+            )
+            return response.json()
+        except RuntimeError as e:
+            return _refused(e)
 
 
 class NotebookVersionsMixin:
@@ -475,5 +729,5 @@ class NotebookVersionsMixin:
             return {"success": False, "message": str(e)}
 
 
-class SpacesMixin(SpacesListMixin, NotebookVersionsMixin):
+class SpacesMixin(SpacesListMixin, SpaceArtifactsMixin, NotebookVersionsMixin):
     """Mixin bringing together the space operations."""

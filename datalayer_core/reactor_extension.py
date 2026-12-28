@@ -57,6 +57,7 @@ manifest = PluginManifest(
 #: cost a warning, not the whole command line.
 _COMMAND_GROUPS: tuple[str, ...] = (
     "datalayer_core.cli.commands.about",
+    "datalayer_core.cli.commands.artifacts",
     "datalayer_core.cli.commands.authn",
     "datalayer_core.cli.commands.cluster",
     "datalayer_core.cli.commands.config",

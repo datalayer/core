@@ -12,6 +12,7 @@ import typer
 
 from datalayer_core.__version import __version__
 from datalayer_core.cli.commands.about import app as about_app
+from datalayer_core.cli.commands.artifacts import app as artifacts_app
 from datalayer_core.cli.commands.runtimes import app as runtimes_app
 from datalayer_core.cli.commands.api_keys import app as api_keys_app
 from datalayer_core.cli.commands.authn import (
@@ -182,6 +183,7 @@ def main_callback(
 
 # Register commands (without name to add them at the top level)
 app.add_typer(about_app)
+app.add_typer(artifacts_app)
 app.add_typer(runtimes_app)
 app.add_typer(cluster_app)
 app.add_typer(config_app)

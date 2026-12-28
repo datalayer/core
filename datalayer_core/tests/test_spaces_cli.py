@@ -599,7 +599,7 @@ def test_items_lists_kind_name_and_uid(spacer: type[_Spacer]) -> None:
         "success": True,
         "items": [
             {"uid": "01NB", "type_s": "notebook", "name_t": "Stock"},
-            {"uid": "01DOC", "type_s": "lexical", "name_t": "Procedures"},
+            {"uid": "01DOC", "type_s": "document", "name_t": "Procedures"},
             {"uid": "01SHEET", "type_s": "spreadsheet", "name_t": "Orders"},
             {"uid": "01DECK", "type_s": "deck", "name_t": "Briefing"},
         ],
@@ -619,7 +619,6 @@ def test_items_lists_kind_name_and_uid(spacer: type[_Spacer]) -> None:
     ):
         row = next(line for line in out.splitlines() if uid in line)
         assert kind in row and name in row
-    assert "lexical" not in out
 
 
 def test_items_json_and_an_empty_space(spacer: type[_Spacer]) -> None:
@@ -800,7 +799,7 @@ def test_the_mixin_looks_a_space_up_lists_its_items_and_what_is_shared() -> None
     ("kind", "route", "type_field", "answer_key"),
     [
         ("notebook", "notebooks", "notebookType", "notebook"),
-        ("document", "lexicals", "documentType", "document"),
+        ("document", "documents", "documentType", "document"),
         ("deck", "decks", "deckType", "deck"),
     ],
 )
@@ -831,7 +830,7 @@ def test_the_mixin_creates_a_spreadsheet_from_the_starter_workbook() -> None:
 
     assert answer["artifact"] == {"uid": "01SHEET"}
     url, kwargs = client.calls[0]
-    assert url == "https://spacer.example/api/spacer/v1/lexicals"
+    assert url == "https://spacer.example/api/spacer/v1/documents"
     assert kwargs["files"]["documentType"] == (None, "spreadsheet")
     filename, content, content_type = kwargs["files"]["file"]
     assert filename == "Orders.cells.json" and content_type == "application/json"

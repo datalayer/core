@@ -27,9 +27,6 @@ _UID = re.compile(r"^[0-9A-HJKMNP-TV-Z]{26}$", re.IGNORECASE)
 #: What each level lets somebody do, as the web application says it.
 _LEVEL_WORDS = {"view": "Can view", "update": "Can edit", "execute": "Can run"}
 
-#: The kinds a space's items are listed under; a document is kept as either.
-_ITEM_KINDS = {"lexical": "document"}
-
 _SPACE_HELP = (
     "The space: its uid, its handle when it is yours, "
     "or ACCOUNT/HANDLE for a space of somebody else or of an organization."
@@ -297,8 +294,7 @@ def _print_shared(listing: dict[str, Any]) -> None:
 
 def _item_kind(item: dict[str, Any]) -> str:
     """The kind an item is listed under."""
-    kind = str(item.get("type_s") or "")
-    return _ITEM_KINDS.get(kind, kind)
+    return str(item.get("type_s") or "")
 
 
 def _print_spaces(spaces: list[dict[str, Any]]) -> None:
