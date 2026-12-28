@@ -65,6 +65,10 @@ export function IAMMixin<TBase extends Constructor>(Base: TBase) {
           // The avatar's URL when the profile has one; without, the user's avatarUrl is ''.
           avatar_url_s:
             response.profile.avatar_url_s || response.profile.avatar_url,
+          // The avatar the person chose (an icon or an emoji), drawn before the picture.
+          ...(response.profile.avatar_icon_s
+            ? { avatar_icon_s: response.profile.avatar_icon_s }
+            : {}),
         };
       }
       // Fallback for unexpected format
