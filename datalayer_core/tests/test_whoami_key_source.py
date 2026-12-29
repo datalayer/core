@@ -167,16 +167,12 @@ def test_the_connected_accounts_are_sorted_by_provider(run, monkeypatch) -> None
     ]
 
 
-def test_the_urls_are_sorted(run) -> None:
+def test_the_details_leave_the_urls_to_config(run) -> None:
+    """`datalayer config` shows the service URLs; `whoami --details` does not."""
     result = run("--details")
     assert result.exit_code == 0, result.output
-    names = [
-        line.split("🌐 ")[1].split(":")[0]
-        for line in result.output.splitlines()
-        if line.startswith("  🌐 DATALAYER_")
-    ]
-    assert names and names == sorted(names)
-    assert names[0] == "DATALAYER_AI_AGENTS_URL"
+    assert "DATALAYER_" not in result.output
+    assert "Defined URLs" not in result.output
 
 
 def test_the_emoji_is_shown_when_set(run, monkeypatch: pytest.MonkeyPatch) -> None:

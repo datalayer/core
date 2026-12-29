@@ -8,18 +8,15 @@ from typing import Optional
 import questionary
 import typer
 from rich.console import Console
-from rich.panel import Panel
 from rich.table import Table
 
 from datalayer_core.base.user_config import (
     CONFIG_FILE,
-    DEFAULT_IAM_URL,
-    DEFAULT_RUNTIMES_URL,
-    get_config,
     get_iam_url,
     get_runtimes_url,
     set_config,
 )
+from datalayer_core.utils.urls import service_urls
 
 # Create a Typer app for the config command
 app = typer.Typer(name="config", help="Show and edit the configuration.")
@@ -28,25 +25,17 @@ console = Console()
 
 
 def _display_config() -> None:
-    """Display the current configuration."""
-    config = get_config()
-    iam_url = config.get("iam_url", DEFAULT_IAM_URL)
-    runtimes_url = config.get("runtimes_url", DEFAULT_RUNTIMES_URL)
-
+    """Display every service URL a client resolves, with where each comes from."""
     table = Table(title="Current Configuration", show_header=True)
-    table.add_column("Setting", style="cyan")
-    table.add_column("Value", style="green")
+    table.add_column("Variable", style="cyan")
+    table.add_column("URL", style="green")
     table.add_column("Source", style="dim")
-
-    iam_source = "config" if "iam_url" in config else "default"
-    runtimes_source = "config" if "runtimes_url" in config else "default"
-
-    table.add_row("IAM URL", iam_url, iam_source)
-    table.add_row("Runtimes URL", runtimes_url, runtimes_source)
+    for variable, url, source in service_urls():
+        table.add_row(variable, url, source)
 
     console.print()
     console.print(table)
-    console.print(f"\n[dim]Config file: {CONFIG_FILE}[/dim]")
+    console.print(f"\n[dim]Config file: {CONFIG_FILE} (IAM and runtimes URLs)[/dim]")
 
 
 @app.command(name="show")

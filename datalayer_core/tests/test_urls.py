@@ -86,3 +86,24 @@ def test_ai_and_mcp_services_default_to_the_runtimes_plane(
     assert urls.ai_agents_url == "https://run1.datalayer.run"
     assert urls.ai_inference_url == "https://run1.datalayer.run"
     assert urls.datalayer_mcp_server_url == "https://mcp.datalayer.run/mcp"
+
+
+def test_service_urls_names_every_service_and_its_source(monkeypatch) -> None:
+    """`datalayer config` lists each service URL once, with where it comes from."""
+    from datalayer_core.utils import urls as urls_module
+
+    for _, variable in urls_module.SERVICE_URL_VARIABLES:
+        monkeypatch.delenv(variable, raising=False)
+    monkeypatch.setattr(urls_module, "_get_config_iam_url", lambda: None)
+    monkeypatch.setattr(urls_module, "_get_config_runtimes_url", lambda: None)
+    monkeypatch.setenv("DATALAYER_AI_AGENTS_URL", "https://agents.example")
+
+    rows = {
+        variable: (url, source) for variable, url, source in urls_module.service_urls()
+    }
+
+    assert len(rows) == len(urls_module.SERVICE_URL_VARIABLES)
+    assert rows["DATALAYER_AI_AGENTS_URL"] == ("https://agents.example", "environment")
+    assert rows["DATALAYER_IAM_URL"][1] == "default"
+    assert rows["DATALAYER_SCHEDULER_URL"][1] == "runtimes"
+    assert rows["DATALAYER_DURABLE_URL"][1] == "runtimes"

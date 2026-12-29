@@ -473,41 +473,10 @@ def whoami(
         "--details",
         help="Show detailed user information",
     ),
-    urls_only: bool = typer.Option(
-        False,
-        "--urls",
-        help="Show only resolved Datalayer service URLs",
-    ),
 ) -> None:
     """Show the authenticated user."""
     try:
         urls = DatalayerURLs.from_environment()
-
-        if urls_only:
-            url_items = [
-                ("DATALAYER_IAM_URL", urls.iam_url),
-                ("DATALAYER_RUNTIMES_URL", urls.runtimes_url),
-                ("DATALAYER_SPACER_URL", urls.spacer_url),
-                ("DATALAYER_LIBRARY_URL", urls.library_url),
-                ("DATALAYER_CONTENTS_URL", urls.contents_url),
-                ("DATALAYER_MANAGER_URL", urls.manager_url),
-                ("DATALAYER_AI_AGENTS_URL", urls.ai_agents_url),
-                ("DATALAYER_AI_INFERENCE_URL", urls.ai_inference_url),
-                ("DATALAYER_OTEL_URL", urls.otel_url),
-                ("DATALAYER_GROWTH_URL", urls.growth_url),
-                ("DATALAYER_SUCCESS_URL", urls.success_url),
-                ("DATALAYER_STATUS_URL", urls.status_url),
-                ("DATALAYER_SUPPORT_URL", urls.support_url),
-                (
-                    "DATALAYER_MCP_SERVER_URL",
-                    urls.datalayer_mcp_server_url,
-                ),
-                ("DATALAYER_SCHEDULER_URL", urls.scheduler_url),
-            ]
-            console.print("[bold]🌐 Defined URLs:[/bold]")
-            for env_name, value in sorted(url_items):
-                console.print(f"  🌐 {env_name}: [green]{value}[/green]")
-            return
 
         auth = AuthenticationManager(urls.iam_url)
 
@@ -615,27 +584,6 @@ def whoami(
 
             if details:
                 console.print("\n[bold]📋 Detailed Information:[/bold]")
-
-                url_items = [
-                    ("DATALAYER_IAM_URL", urls.iam_url),
-                    ("DATALAYER_RUNTIMES_URL", urls.runtimes_url),
-                    ("DATALAYER_SPACER_URL", urls.spacer_url),
-                    ("DATALAYER_LIBRARY_URL", urls.library_url),
-                    ("DATALAYER_CONTENTS_URL", urls.contents_url),
-                    ("DATALAYER_MANAGER_URL", urls.manager_url),
-                    ("DATALAYER_AI_AGENTS_URL", urls.ai_agents_url),
-                    ("DATALAYER_AI_INFERENCE_URL", urls.ai_inference_url),
-                    ("DATALAYER_OTEL_URL", urls.otel_url),
-                    ("DATALAYER_GROWTH_URL", urls.growth_url),
-                    ("DATALAYER_SUCCESS_URL", urls.success_url),
-                    ("DATALAYER_STATUS_URL", urls.status_url),
-                    ("DATALAYER_SUPPORT_URL", urls.support_url),
-                    (
-                        "DATALAYER_MCP_SERVER_URL",
-                        urls.datalayer_mcp_server_url,
-                    ),
-                    ("DATALAYER_SCHEDULER_URL", urls.scheduler_url),
-                ]
 
                 # Avatar
                 if user.get("avatar_url_s"):
@@ -774,9 +722,6 @@ def whoami(
                         else:
                             console.print(f"  🔗 {provider_name.capitalize()}")
 
-                console.print("\n[bold]🌐 Defined URLs:[/bold]")
-                for env_name, value in sorted(url_items):
-                    console.print(f"  🌐 {env_name}: [green]{value}[/green]")
         else:
             console.print("[yellow]Not authenticated[/yellow]")
             console.print("Run 'datalayer sign in' to authenticate")
@@ -838,15 +783,9 @@ def whoami_root(
         "--details",
         help="Show detailed user information",
     ),
-    urls_only: bool = typer.Option(
-        False,
-        "--urls",
-        help="Show only resolved Datalayer service URLs",
-    ),
 ) -> None:
     """Show the authenticated user."""
     whoami(
         token=token,
         details=details,
-        urls_only=urls_only,
     )
