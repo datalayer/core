@@ -414,12 +414,12 @@ export function isHostedAgentRoute(route: string): boolean {
  * The presentations are `/visitors/decks` and every one under it,
  * `/decks/<collection>/<slug>` and their list, `/presentations`. Bare
  * `/decks` is not one of them: it is the selected space's decks table, a
- * page of the Spaces shell.
+ * page of the Spaces shell, and neither is `/decks/new`, its new deck.
  */
 export function isShellNeutralRoute(route: string): boolean {
   const path = pathOf(route);
   return (
-    path.startsWith('/decks/') ||
+    (path.startsWith('/decks/') && !SPACES_SHELL_EXACT_ROUTES.includes(path)) ||
     [
       '/settings',
       '/docs',
@@ -598,10 +598,11 @@ const SPACES_SHELL_ROUTES = [
 ];
 
 /**
- * The selected space's decks, `/decks` itself only: `/decks/<collection>/<slug>`
- * are presentations, drawn by their own page, not the Spaces shell's.
+ * The selected space's decks, `/decks` itself, and its new deck, `/decks/new`:
+ * `/decks/<collection>/<slug>` are presentations, drawn by their own page, not
+ * the Spaces shell's.
  */
-const SPACES_SHELL_EXACT_ROUTES = ['/decks'];
+const SPACES_SHELL_EXACT_ROUTES = ['/decks', '/decks/new'];
 
 /**
  * `/<account>/<space>/<kind>[/…]` for the work a space holds: notebooks,

@@ -106,6 +106,9 @@ describe('where each shell was left', () => {
     expect(isRememberableRoute('/decks/funding/seed')).toBe(false);
     expect(isShellNeutralRoute('/visitors/decks/funding')).toBe(true);
     expect(viewForRoute('/visitors/decks', 'server')).toBe('server');
+    // But a new deck, /decks/new, is the Spaces shell's, as /decks is.
+    expect(isShellNeutralRoute('/decks/new')).toBe(false);
+    expect(viewForRoute('/decks/new', 'admin')).toBe('spaces');
     // And their list, at /presentations.
     expect(isShellNeutralRoute('/presentations')).toBe(true);
     expect(viewForRoute('/presentations', 'agentify')).toBe('agentify');
