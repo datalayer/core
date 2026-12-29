@@ -68,6 +68,8 @@ type PrincipalBadgeProps = {
   showOriginLabel?: boolean;
   principalLabel?: string;
   isAdmin?: boolean;
+  /** The widest the name may be, in pixels, cut with an ellipsis (`Principal`'s `nameMaxWidth`). */
+  nameMaxWidth?: number;
   sx?: any;
 };
 
@@ -83,6 +85,7 @@ export const PrincipalBadge = ({
   showOriginLabel = true,
   principalLabel = 'Principal',
   isAdmin = false,
+  nameMaxWidth,
   sx,
 }: PrincipalBadgeProps = {}) => {
   const { user } = useIAMStore();
@@ -298,7 +301,11 @@ export const PrincipalBadge = ({
       {showApplyingToText && (
         <Text sx={{ fontSize: 1, color: 'fg.muted' }}>Applying to</Text>
       )}
-      <Principal principal={principal} isAdmin={isAdmin} />
+      <Principal
+        principal={principal}
+        isAdmin={isAdmin}
+        nameMaxWidth={nameMaxWidth}
+      />
       {showOriginLabel && principal.origin && (
         <Label size="small" variant="secondary">
           {principal.origin}

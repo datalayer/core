@@ -41,6 +41,11 @@ export type PrincipalDetailsOverlayProps = {
   isPublic?: boolean;
   isAdmin?: boolean;
   /**
+   * The widest the name may be, in pixels: a longer name is cut with an
+   * ellipsis on one line, whole in its tooltip. Unset, it wraps as it needs.
+   */
+  nameMaxWidth?: number;
+  /**
    * Show a route some other way than through the router of this subtree.
    *
    * The card is also shown inside the notebook and document editors, which
@@ -451,6 +456,18 @@ export function PrincipalDetailsOverlay(
             margin={0}
             cursor="pointer"
             hover={{ textDecoration: 'underline' }}
+            title={props.nameMaxWidth ? normalizedDisplayName : undefined}
+            sx={
+              props.nameMaxWidth
+                ? {
+                    maxWidth: props.nameMaxWidth,
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    textAlign: 'left',
+                  }
+                : undefined
+            }
           >
             {normalizedDisplayName}
           </Box>

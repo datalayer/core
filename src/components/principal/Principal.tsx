@@ -89,6 +89,11 @@ export type PrincipalProps = {
    * display name resolves. Defaults to {@link DEFAULT_PLACEHOLDER_MAX_LENGTH}.
    */
   placeholderMaxLength?: number;
+  /**
+   * The widest the name may be, in pixels: a longer name is cut with an
+   * ellipsis on one line, whole in its tooltip. Unset, it wraps as it needs.
+   */
+  nameMaxWidth?: number;
   sx?: any;
 };
 
@@ -99,6 +104,7 @@ export const Principal: React.FC<PrincipalProps> = ({
   gap = 2,
   square = false,
   placeholderMaxLength = DEFAULT_PLACEHOLDER_MAX_LENGTH,
+  nameMaxWidth,
   sx,
 }) => {
   const {
@@ -467,6 +473,7 @@ export const Principal: React.FC<PrincipalProps> = ({
         memberCount={teamMemberCount}
         isPublic={resolvedIsPublic}
         isAdmin={isAdmin}
+        nameMaxWidth={nameMaxWidth}
       />
     </Box>
   );
