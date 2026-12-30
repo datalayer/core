@@ -9,7 +9,7 @@ import { IRole } from './Role';
 const ORGANIZATION_MEMBER_PERMSSIONS = ['invite_users'];
 const ORGANIZATION_SECURITY_AUDITOR_PERMSSIONS = ['view_landings'];
 const ORGANIZATION_USAGE_REVIEWER_PERMSSIONS = ['view_users'];
-const ORGANIZATION_ADMIN_PERMSSIONS = ORGANIZATION_MEMBER_PERMSSIONS.concat(
+const ORGANIZATION_OWNER_PERMSSIONS = ORGANIZATION_MEMBER_PERMSSIONS.concat(
   ...['manage_users'],
 );
 
@@ -46,12 +46,28 @@ export class OrganizationRoles {
     handle: 'organization_owner',
     displayName: 'Organization Owner',
     description: 'A Organization Owner is the owner of the organization.',
-    permissions: ORGANIZATION_ADMIN_PERMSSIONS,
+    permissions: ORGANIZATION_OWNER_PERMSSIONS,
+    icon: AlienIcon,
+  };
+  /**
+   * Granted and removed by an owner. An admin answers the organization's
+   * approvals and administers the sessions of the agents that run as it,
+   * as an owner does. An admin does not manage members, roles, billing,
+   * policies or secrets, and cannot delete the organization.
+   */
+  static readonly Admin: IRole = {
+    id: 'organization_admin',
+    handle: 'organization_admin',
+    displayName: 'Organization Admin',
+    description:
+      'An Organization Admin answers the approvals of the organization and administers the sessions of its agents.',
+    permissions: ORGANIZATION_MEMBER_PERMSSIONS,
     icon: AlienIcon,
   };
   static readonly ALL_ROLES: IRole[] = [
     OrganizationRoles.Member,
     OrganizationRoles.Owner,
+    OrganizationRoles.Admin,
     OrganizationRoles.SecurityAuditor,
     OrganizationRoles.UsageReviewer,
   ];

@@ -35,6 +35,7 @@ import { API_BASE_PATHS, DEFAULT_SERVICE_URLS } from '../constants';
 /** A role a group mapping may grant, at the organization or at a team. */
 export const ORGANIZATION_ROLES = [
   'organization_owner',
+  'organization_admin',
   'organization_security_auditor',
   'organization_usage_reviewer',
   'organization_member',

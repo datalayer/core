@@ -94,6 +94,7 @@ type ProviderRow = IdentityProvider & { id: string };
 
 const ROLE_LABELS: Record<string, string> = {
   organization_owner: 'Organization owner',
+  organization_admin: 'Organization admin',
   organization_security_auditor: 'Organization security auditor',
   organization_usage_reviewer: 'Organization usage reviewer',
   organization_member: 'Organization member',
