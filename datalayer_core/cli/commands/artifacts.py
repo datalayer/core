@@ -26,7 +26,7 @@ from datalayer_core.mixins.spaces import ARTIFACT_OF_ITEM_TYPE
 
 app = typer.Typer(
     name="artifacts",
-    help="Create, list, read, change and remove the decks, notebooks, spreadsheets and documents of a space.",
+    help="Create, list, read, change and remove decks, notebooks, spreadsheets and documents.",
     invoke_without_command=True,
 )
 

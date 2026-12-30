@@ -420,7 +420,7 @@ def users_suspend(
     api_key: Optional[str] = API_KEY_OPTION,
 ) -> None:
     """
-    Suspend an account (platform administrators only).
+    Suspend an account.
 
     The account, and the organizations it alone owns, can do nothing on any
     service from now on. Its API keys, OAuth grants, service principals and
@@ -508,13 +508,12 @@ def users_unsuspend(
     api_key: Optional[str] = API_KEY_OPTION,
 ) -> None:
     """
-    Unsuspend an account and its organizations (platform administrators only).
-
-    The organizations are those suspended with the account.
+    Unsuspend an account and the organizations suspended with it.
 
     What the suspension revoked is not restored: the person signs in again
-    and makes new API keys. IAM refuses an account that is not suspended,
-    in a sentence printed as it is.
+    and makes new API keys. IAM refuses an account that is not suspended
+    and a caller who is not a platform administrator, in a sentence printed
+    as it is.
     """
     try:
         client = DatalayerClient(api_key=api_key)
