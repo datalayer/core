@@ -154,7 +154,7 @@ class SpacesListMixin:
         Parameters
         ----------
         item_type : str
-            The type of item: ``notebook``, ``document``, ``deck``…
+            The type of item: ``notebook``, ``document``, ``deck`` and so on.
 
         Returns
         -------

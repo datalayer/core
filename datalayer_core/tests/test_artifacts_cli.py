@@ -52,7 +52,7 @@ def _plain(text: str) -> str:
 class _Client:
     """The CLI's client, answering canned spacer responses."""
 
-    pages: list[dict[str, Any]] = []
+    pages: list[list[dict[str, Any]]] = []
     records: dict[str, dict[str, Any]] = {}
     contents: dict[str, str] = {}
     calls: list[tuple[Any, ...]] = []
@@ -129,7 +129,10 @@ def client(monkeypatch: pytest.MonkeyPatch) -> type[_Client]:
     class Client(_Client):
         pages = [[DECK, DOC], [SHEET, CELL, NOTEBOOK]]
         records = {i["uid"]: i for i in (DECK, DOC, SHEET, NOTEBOOK, CELL)}
-        contents = {"01DECK": "deck:\n  title: Q\nslides: []\n", "01NB": '{"cells": []}'}
+        contents = {
+            "01DECK": "deck:\n  title: Q\nslides: []\n",
+            "01NB": '{"cells": []}',
+        }
         calls: list[tuple[Any, ...]] = []
         deleted: list[str] = []
         refuse_delete: set[str] = set()
@@ -167,7 +170,9 @@ def test_list_resolves_the_handle_and_reads_every_page(client: type[_Client]) ->
 
 
 def test_list_filters_by_type_and_age_as_json(client: type[_Client]) -> None:
-    answer = _run("list", SPACE, "--older-than", "2d", "--type", "spreadsheet", "--json")
+    answer = _run(
+        "list", SPACE, "--older-than", "2d", "--type", "spreadsheet", "--json"
+    )
 
     assert answer.exit_code == 0, answer.stdout
     listed = json.loads(answer.stdout)
@@ -215,7 +220,9 @@ def test_get_prints_the_record(client: type[_Client]) -> None:
     assert not [c for c in client.calls if c[0] == "artifact"]
 
 
-def test_get_raw_to_stdout_reads_by_the_route_of_its_type(client: type[_Client]) -> None:
+def test_get_raw_to_stdout_reads_by_the_route_of_its_type(
+    client: type[_Client],
+) -> None:
     answer = _run("get", "01DECK", "--raw", "-")
 
     assert answer.exit_code == 0, answer.stdout
@@ -247,8 +254,16 @@ def test_create_from_a_file(client: type[_Client], tmp_path: Path) -> None:
     source.write_text('{"cells": [], "nbformat": 4}')
 
     answer = _run(
-        "create", "notebook", "Analysis", "--space", "eric/benchmarks",
-        "--description", "Numbers", "--file", str(source), "--json",
+        "create",
+        "notebook",
+        "Analysis",
+        "--space",
+        "eric/benchmarks",
+        "--description",
+        "Numbers",
+        "--file",
+        str(source),
+        "--json",
     )
 
     assert answer.exit_code == 0, answer.stdout
@@ -260,7 +275,13 @@ def test_create_from_a_file(client: type[_Client], tmp_path: Path) -> None:
 
 def test_create_from_stdin(client: type[_Client]) -> None:
     answer = _run(
-        "create", "deck", "Quarterly", "-s", SPACE, "--file", "-",
+        "create",
+        "deck",
+        "Quarterly",
+        "-s",
+        SPACE,
+        "--file",
+        "-",
         input="deck: {}\nslides: []\n",
     )
 
@@ -289,7 +310,13 @@ def test_update_name_keeps_the_description(client: type[_Client]) -> None:
     answer = _run("update", "01DOC", "--name", "Final report")
 
     assert answer.exit_code == 0, answer.stdout
-    assert ("update", "document", "01DOC", "Final report", "About Report") in client.calls
+    assert (
+        "update",
+        "document",
+        "01DOC",
+        "Final report",
+        "About Report",
+    ) in client.calls
     assert not [c for c in client.calls if c[0] == "content"]
 
 
@@ -301,7 +328,10 @@ def test_update_content(client: type[_Client], tmp_path: Path) -> None:
 
     assert answer.exit_code == 0, answer.stdout
     assert (
-        "content", "spreadsheet", "01SHEET", b'{"version": 1, "sheets": []}'
+        "content",
+        "spreadsheet",
+        "01SHEET",
+        b'{"version": 1, "sheets": []}',
     ) in client.calls
     assert not [c for c in client.calls if c[0] == "update"]
 
@@ -349,7 +379,10 @@ def test_rm_older_than_removes_what_it_listed_when_confirmed(
 
 
 def test_rm_runs_deletions_concurrently_with_a_bound(client: type[_Client]) -> None:
-    many = [_item(f"01OLD{n:02d}", "notebook", f"Old {n}", "2026-01-02T00:00:00Z") for n in range(30)]
+    many = [
+        _item(f"01OLD{n:02d}", "notebook", f"Old {n}", "2026-01-02T00:00:00Z")
+        for n in range(30)
+    ]
     client.pages = [many]
 
     answer = _run("rm", "-s", SPACE, "--older-than", "1w", "--yes")

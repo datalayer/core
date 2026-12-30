@@ -63,8 +63,9 @@ def _tagline() -> str:
 
 def _wordmark() -> Text:
     """
-    The wordmark: its three stripes in the brand's three greens, its letters
-    all in one, the brand's main green, bold.
+    Draw the wordmark: stripes in the brand's three greens, letters in bold.
+
+    The letters are all in one green, the brand's main one.
     """
     letters = f"bold {STRIPES[1]}"
     art = Text()

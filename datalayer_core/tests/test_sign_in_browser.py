@@ -45,7 +45,9 @@ def page(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
 
-def test_an_accepted_key_is_said_with_where_it_is_saved(capsys) -> None:
+def test_an_accepted_key_is_said_with_where_it_is_saved(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     auth = FakeAuth("ok")
     authn_cmd._authenticate_with_browser(auth, "https://iam.test")  # type: ignore[arg-type]
     out = capsys.readouterr().out
@@ -54,7 +56,7 @@ def test_an_accepted_key_is_said_with_where_it_is_saved(capsys) -> None:
     assert "API key saved in the system keyring (https://iam.test)" in out
 
 
-def test_a_refused_key_fails_the_sign_in(capsys) -> None:
+def test_a_refused_key_fails_the_sign_in(capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(typer.Exit) as exit_info:
         authn_cmd._authenticate_with_browser(FakeAuth("refused"), "https://iam.test")  # type: ignore[arg-type]
     out = capsys.readouterr().out
@@ -64,7 +66,7 @@ def test_a_refused_key_fails_the_sign_in(capsys) -> None:
     assert "saved" not in out
 
 
-def test_a_key_not_saved_fails_the_sign_in(capsys) -> None:
+def test_a_key_not_saved_fails_the_sign_in(capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(typer.Exit) as exit_info:
         authn_cmd._authenticate_with_browser(FakeAuth("unsaved"), "https://iam.test")  # type: ignore[arg-type]
     out = capsys.readouterr().out

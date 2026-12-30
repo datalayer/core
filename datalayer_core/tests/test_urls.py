@@ -88,7 +88,9 @@ def test_ai_and_mcp_services_default_to_the_runtimes_plane(
     assert urls.datalayer_mcp_server_url == "https://mcp.datalayer.run/mcp"
 
 
-def test_service_urls_names_every_service_and_its_source(monkeypatch) -> None:
+def test_service_urls_names_every_service_and_its_source(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """`datalayer config` lists each service URL once, with where it comes from."""
     from datalayer_core.utils import urls as urls_module
 

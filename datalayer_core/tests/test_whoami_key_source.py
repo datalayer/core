@@ -4,13 +4,17 @@
 
 """``whoami`` says which key answered, and never stores a key it was given."""
 
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import pytest
 import typer
+from click.testing import Result
 from typer.testing import CliRunner
 
 from datalayer_core.cli.commands import authn as authn_cmd
+
+#: The `run` fixture: the whoami command, invoked with arguments and an environment.
+Run = Callable[..., Result]
 
 USER = {"handle_s": "eric", "uid": "U1", "roles_ss": ["platform_member"]}
 
@@ -50,7 +54,7 @@ class FakeAuth:
 
 
 @pytest.fixture
-def run(monkeypatch: pytest.MonkeyPatch):
+def run(monkeypatch: pytest.MonkeyPatch) -> Run:
     FakeAuth.stored, FakeAuth.logins, FakeAuth.stores, FakeAuth.refuse = (
         "stored-key",
         [],
@@ -67,7 +71,7 @@ def run(monkeypatch: pytest.MonkeyPatch):
     app = typer.Typer()
     app.command()(authn_cmd.whoami)
 
-    def invoke(*args: str, env: Optional[Dict[str, str]] = None):
+    def invoke(*args: str, env: Optional[Dict[str, str]] = None) -> Result:
         return CliRunner().invoke(
             app, list(args), env={"COLUMNS": "200", **(env or {})}
         )
@@ -75,14 +79,14 @@ def run(monkeypatch: pytest.MonkeyPatch):
     return invoke
 
 
-def test_the_sign_in_key(run) -> None:
+def test_the_sign_in_key(run: Run) -> None:
     result = run()
     assert result.exit_code == 0, result.output
     assert "🔑 Key: from your sign-in" in result.output
     assert "not used" not in result.output
 
 
-def test_the_environment_key_is_said_and_never_stored(run) -> None:
+def test_the_environment_key_is_said_and_never_stored(run: Run) -> None:
     result = run(env={"DATALAYER_API_KEY": "env-key"})
     assert result.exit_code == 0, result.output
     assert (
@@ -93,13 +97,13 @@ def test_the_environment_key_is_said_and_never_stored(run) -> None:
     assert FakeAuth.stores == []
 
 
-def test_the_option_wins_over_the_environment(run) -> None:
+def test_the_option_wins_over_the_environment(run: Run) -> None:
     result = run("--api-key", "flag-key", env={"DATALAYER_API_KEY": "env-key"})
     assert "🔑 Key: from the --api-key option" in result.output
     assert FakeAuth.logins == ["flag-key"]
 
 
-def test_a_refused_given_key_does_not_fall_back_to_the_sign_in(run) -> None:
+def test_a_refused_given_key_does_not_fall_back_to_the_sign_in(run: Run) -> None:
     FakeAuth.refuse = True
     result = run(env={"DATALAYER_API_KEY": "bad-key"})
     assert result.exit_code == 1
@@ -111,7 +115,7 @@ def test_a_refused_given_key_does_not_fall_back_to_the_sign_in(run) -> None:
     assert "Failed to get user info" not in result.output
 
 
-def test_the_test_key_is_said_by_its_name(run) -> None:
+def test_the_test_key_is_said_by_its_name(run: Run) -> None:
     result = run(env={"TEST_DATALAYER_API_KEY": "test-key"})
     assert result.exit_code == 0, result.output
     assert (
@@ -120,7 +124,7 @@ def test_the_test_key_is_said_by_its_name(run) -> None:
     assert FakeAuth.logins == ["test-key"]
 
 
-def test_no_key_anywhere_says_so_and_where_it_looked(run) -> None:
+def test_no_key_anywhere_says_so_and_where_it_looked(run: Run) -> None:
     FakeAuth.stored = None
     result = run()
     assert result.exit_code == 1
@@ -129,7 +133,7 @@ def test_no_key_anywhere_says_so_and_where_it_looked(run) -> None:
     assert FakeAuth.logins == []
 
 
-def test_a_refused_stored_sign_in_is_said_as_refused(run) -> None:
+def test_a_refused_stored_sign_in_is_said_as_refused(run: Run) -> None:
     FakeAuth.refuse = True
     result = run()
     assert result.exit_code == 1
@@ -142,7 +146,9 @@ def test_a_refused_stored_sign_in_is_said_as_refused(run) -> None:
     assert FakeAuth.stores == []
 
 
-def test_the_connected_accounts_are_sorted_by_provider(run, monkeypatch) -> None:
+def test_the_connected_accounts_are_sorted_by_provider(
+    run: Run, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setitem(
         USER,
         "iam_providers",
@@ -167,7 +173,7 @@ def test_the_connected_accounts_are_sorted_by_provider(run, monkeypatch) -> None
     ]
 
 
-def test_the_details_leave_the_urls_to_config(run) -> None:
+def test_the_details_leave_the_urls_to_config(run: Run) -> None:
     """`datalayer config` shows the service URLs; `whoami --details` does not."""
     result = run("--details")
     assert result.exit_code == 0, result.output
@@ -175,7 +181,7 @@ def test_the_details_leave_the_urls_to_config(run) -> None:
     assert "Defined URLs" not in result.output
 
 
-def test_the_emoji_is_shown_when_set(run, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_emoji_is_shown_when_set(run: Run, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         FakeAuth,
         "login",
@@ -186,7 +192,7 @@ def test_the_emoji_is_shown_when_set(run, monkeypatch: pytest.MonkeyPatch) -> No
     assert "Emoji: 🚀" in result.output
 
 
-def test_no_emoji_line_when_unset(run) -> None:
+def test_no_emoji_line_when_unset(run: Run) -> None:
     result = run()
     assert result.exit_code == 0, result.output
     assert "Emoji:" not in result.output

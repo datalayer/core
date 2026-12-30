@@ -189,7 +189,8 @@ def _shared_at(
     principals: list[tuple[str, str]],
     remove: bool,
 ) -> dict[str, Any]:
-    """The lists to send so each principal is at ``level``, or at none.
+    """
+    The lists to send so each principal is at ``level``, or at none.
 
     Each is at one level: named at another, it moves. Only the lists of the
     kinds named are sent; the others are kept as they are.
@@ -346,7 +347,8 @@ def spaces_ls(
         help="Datalayer API key.",
     ),
 ) -> None:
-    """List your spaces, or with --shared what other people shared with you.
+    """
+    List your spaces, or with --shared what other people shared with you.
 
     --shared lists the spaces shared with you, with one of your teams or with
     one of your organizations, and the notebooks, documents, spreadsheets and
@@ -427,7 +429,8 @@ def spaces_create(
         help="Datalayer API key.",
     ),
 ) -> None:
-    """Create a space.
+    """
+    Create a space.
 
     Yours unless --team or --organization names who owns it. To keep a space
     yours and let a team work in it, create it and then share it:
@@ -475,7 +478,8 @@ def spaces_items(
         help="Datalayer API key.",
     ),
 ) -> None:
-    """List what a space holds: its notebooks, documents, spreadsheets and decks.
+    """
+    List what a space holds: its notebooks, documents, spreadsheets and decks.
 
     Of a space of yours, or of one shared with you: you are listed what you
     may open.
@@ -536,7 +540,8 @@ def spaces_new(
         help="Datalayer API key.",
     ),
 ) -> None:
-    """Create a notebook, a document, a spreadsheet or a deck in a space.
+    """
+    Create a notebook, a document, a spreadsheet or a deck in a space.
 
     It starts with what a new one has in the web application: the starter
     notebook, document or deck, a spreadsheet with a small table and a total.
@@ -624,7 +629,8 @@ def spaces_share(
         help="Datalayer API key.",
     ),
 ) -> None:
-    """Share a space with a team, an organization or a person.
+    """
+    Share a space with a team, an organization or a person.
 
     The space stays yours: they reach it, and everything it holds, at the
     level you say, and list it with `datalayer spaces ls --shared`. Naming

@@ -135,7 +135,7 @@ class KeyringStorage(TokenStorage):
             if isinstance(error, PasswordDeleteError):
                 return
             raise TokenStorageError(
-                f"Could not delete from {self.location}: {error}"
+                f"Could not delete the key from {self.location}: {error}"
             ) from error
 
 

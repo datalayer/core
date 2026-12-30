@@ -69,7 +69,7 @@ def _fetch_memberships(
 
 
 def _refusal(error: Exception) -> str:
-    """IAM's answer to a refused key, in a few words (e.g. 401 Unauthorized)."""
+    """Say IAM's answer to a refused key in a few words (e.g. 401 Unauthorized)."""
     response = getattr(error, "response", None)
     if response is not None and getattr(response, "status_code", None):
         return f"{response.status_code} {response.reason_phrase}"

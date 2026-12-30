@@ -12,9 +12,8 @@ import typer
 
 from datalayer_core.__version import __version__
 from datalayer_core.cli.commands.about import app as about_app
-from datalayer_core.cli.commands.artifacts import app as artifacts_app
-from datalayer_core.cli.commands.runtimes import app as runtimes_app
 from datalayer_core.cli.commands.api_keys import app as api_keys_app
+from datalayer_core.cli.commands.artifacts import app as artifacts_app
 from datalayer_core.cli.commands.authn import (
     login_root,
     logout_root,
@@ -32,6 +31,7 @@ from datalayer_core.cli.commands.organizations import app as organizations_app
 from datalayer_core.cli.commands.otel import app as otel_app
 from datalayer_core.cli.commands.plans import app as plans_app
 from datalayer_core.cli.commands.plans import plans_root
+from datalayer_core.cli.commands.runtimes import app as runtimes_app
 from datalayer_core.cli.commands.secrets import app as secrets_app
 from datalayer_core.cli.commands.spaces import app as spaces_app
 from datalayer_core.cli.commands.subscription import app as subscription_app

@@ -241,8 +241,9 @@ def credits_show(
     api_key: Optional[str] = API_KEY_OPTION,
 ) -> None:
     """
-    Print an account's credits: its balance, what its open reservations hold
-    and what is free, by cluster and state.
+    Print an account's credits: its balance, what is held and what is free.
+
+    What is held is what its open reservations hold, by cluster and state.
     """
     _credits(account, None, None, api_key, verbose=reservations)
 
@@ -507,8 +508,9 @@ def users_unsuspend(
     api_key: Optional[str] = API_KEY_OPTION,
 ) -> None:
     """
-    Unsuspend an account and the organizations suspended with it
-    (platform administrators only).
+    Unsuspend an account and its organizations (platform administrators only).
+
+    The organizations are those suspended with the account.
 
     What the suspension revoked is not restored: the person signs in again
     and makes new API keys. IAM refuses an account that is not suspended,

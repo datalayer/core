@@ -137,7 +137,8 @@ def _listed(
     kinds: set[str],
     older_than: Optional[timedelta],
 ) -> tuple[list[dict[str, Any]], int]:
-    """The space's artifacts, of these kinds and this old, and how many other items it holds.
+    """
+    The space's artifacts, of these kinds and this old, and how many other items it holds.
 
     One request a page, the most recently changed first.
     """
@@ -196,9 +197,7 @@ def _print_artifacts(items: list[dict[str, Any]], title: str) -> None:
     table.add_column("Last modified")
     for item in items:
         row = _row(item)
-        table.add_row(
-            row["uid"], row["type"], row["name"], row["last_modified"] or "-"
-        )
+        table.add_row(row["uid"], row["type"], row["name"], row["last_modified"] or "-")
     console.print(table)
 
 
@@ -226,9 +225,12 @@ def artifacts_create(
         None,
         "--file",
         "-f",
-        help=_FILE_HELP + " Without it, it starts as a new one does in the web application.",
+        help=_FILE_HELP
+        + " Without it, it starts as a new one does in the web application.",
     ),
-    as_json: bool = typer.Option(False, "--json", help="Print what was created as JSON."),
+    as_json: bool = typer.Option(
+        False, "--json", help="Print what was created as JSON."
+    ),
     api_key: Optional[str] = typer.Option(None, "--api-key", help="Datalayer API key."),
 ) -> None:
     """Create a deck, a notebook, a spreadsheet or a document in a space, from its raw content."""
@@ -444,7 +446,10 @@ def artifacts_rm(
         help="Remove every artifact of --space last modified longer ago than this: 2d, 12h, 1w.",
     ),
     types: list[ArtifactKind] = typer.Option(
-        [], "--type", "-t", help="With --older-than, only artifacts of this type. Repeatable."
+        [],
+        "--type",
+        "-t",
+        help="With --older-than, only artifacts of this type. Repeatable.",
     ),
     yes: bool = typer.Option(False, "--yes", "-y", help="Remove without asking."),
     dry_run: bool = typer.Option(
@@ -452,7 +457,8 @@ def artifacts_rm(
     ),
     api_key: Optional[str] = typer.Option(None, "--api-key", help="Datalayer API key."),
 ) -> None:
-    """Remove artifacts: by uid, or every one of a space older than a duration.
+    """
+    Remove artifacts: by uid, or every one of a space older than a duration.
 
     Lists what it removes and asks first, unless --yes.
     """
