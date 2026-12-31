@@ -243,6 +243,16 @@ describe('the sharing answer beyond accounts', () => {
     expect(isInvitableEmail(' jane@example.com ')).toBe(true);
     expect(isInvitableEmail('jane@example')).toBe(false);
     expect(isInvitableEmail('jane doe@example.com')).toBe(false);
+    expect(isInvitableEmail('jane@@example.com')).toBe(false);
+    expect(isInvitableEmail('@example.com')).toBe(false);
+    expect(isInvitableEmail('jane@.com')).toBe(false);
+    expect(isInvitableEmail('jane@example.')).toBe(false);
+    expect(isInvitableEmail('jane@a.b.c')).toBe(true);
+    // A long hostile value is read at once.
+    const began = Date.now();
+    expect(isInvitableEmail(`a@${'.'.repeat(200000)}`)).toBe(true);
+    expect(isInvitableEmail(`${'a'.repeat(200000)}@`)).toBe(false);
+    expect(Date.now() - began).toBeLessThan(500);
   });
 });
 

@@ -870,11 +870,23 @@ export function expiryLabelOf(
   })}`;
 }
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-/** Whether an address can be invited: one `@`, a dotted domain, no spaces. */
+/**
+ * Whether an address can be invited: one `@`, a dotted domain, no spaces.
+ *
+ * Read in one pass, without a pattern: what a person types is read in a time
+ * that grows with its length and no faster.
+ */
 export function isInvitableEmail(value: string): boolean {
-  return EMAIL_PATTERN.test(value.trim());
+  const address = value.trim();
+  const at = address.indexOf('@');
+  if (at < 1 || at !== address.lastIndexOf('@') || /\s/.test(address)) {
+    return false;
+  }
+  // A dot of the domain with a character on each side of it.
+  return address
+    .slice(at + 1)
+    .slice(1, -1)
+    .includes('.');
 }
 
 /** Why the people outside cannot be shared with, or `null` when they can. */

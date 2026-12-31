@@ -78,7 +78,10 @@ export const storeUser = (user?: IUser): void => {
     return;
   }
   if (user) {
-    window.localStorage.setItem(DATALAYER_IAM_USER_KEY, JSON.stringify(user));
+    // What says how the account is protected is not kept in the browser's
+    // storage: IAM says it again each time the person is read.
+    const { mfaEnrolledAt: _notKept, ...kept } = user;
+    window.localStorage.setItem(DATALAYER_IAM_USER_KEY, JSON.stringify(kept));
   } else {
     window.localStorage.removeItem(DATALAYER_IAM_USER_KEY);
   }
