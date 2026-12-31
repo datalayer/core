@@ -18,12 +18,15 @@ SHARING_KINDS = {
     "organization": "organizationUids",
 }
 
-#: The artifacts created in a space, each with the route that creates it, the
-#: form field naming its type, and the key its answer comes back under.
+#: The artifacts created in a space, each with the spacer's route for it (it is
+#: created at ``/<route>``, read and renamed at ``/<route>/<uid>``, written at
+#: ``/<route>/<uid>/model``), the form field naming its type, and the key its
+#: answer comes back under. A document and a spreadsheet are both kept at
+#: ``/lexicals``.
 ARTIFACT_KINDS = {
     "notebook": ("notebooks", "notebookType", "notebook"),
-    "document": ("documents", "documentType", "document"),
-    "spreadsheet": ("documents", "documentType", "document"),
+    "document": ("lexicals", "documentType", "document"),
+    "spreadsheet": ("lexicals", "documentType", "document"),
     "deck": ("decks", "deckType", "deck"),
     "board": ("boards", "boardType", "board"),
 }

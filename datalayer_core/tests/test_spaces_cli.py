@@ -799,7 +799,7 @@ def test_the_mixin_looks_a_space_up_lists_its_items_and_what_is_shared() -> None
     ("kind", "route", "type_field", "answer_key"),
     [
         ("notebook", "notebooks", "notebookType", "notebook"),
-        ("document", "documents", "documentType", "document"),
+        ("document", "lexicals", "documentType", "document"),
         ("deck", "decks", "deckType", "deck"),
         ("board", "boards", "boardType", "board"),
     ],
@@ -831,7 +831,7 @@ def test_the_mixin_creates_a_spreadsheet_from_the_starter_workbook() -> None:
 
     assert answer["artifact"] == {"uid": "01SHEET"}
     url, kwargs = client.calls[0]
-    assert url == "https://spacer.example/api/spacer/v1/documents"
+    assert url == "https://spacer.example/api/spacer/v1/lexicals"
     assert kwargs["files"]["documentType"] == (None, "spreadsheet")
     filename, content, content_type = kwargs["files"]["file"]
     assert filename == "Orders.cells.json" and content_type == "application/json"

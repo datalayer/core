@@ -471,8 +471,35 @@ def test_client_sends_notebook_and_document_models() -> None:
 
     assert recorder.sent[0][0].endswith("/notebooks/01N/model")
     assert recorder.sent[0][1]["json"] == {"nbformat": {"cells": []}}
-    assert recorder.sent[1][0].endswith("/documents/01L/model")
+    assert recorder.sent[1][0].endswith("/lexicals/01L/model")
     assert recorder.sent[1][1]["json"] == {"model": '{"root": {"type": "root"}}'}
+
+
+@pytest.mark.parametrize(
+    ("kind", "route"),
+    [
+        ("notebook", "notebooks"),
+        ("document", "lexicals"),
+        ("spreadsheet", "lexicals"),
+        ("deck", "decks"),
+        ("board", "boards"),
+    ],
+)
+def test_client_names_the_spacer_route_of_each_kind(kind: str, route: str) -> None:
+    recorder = _Recorder()
+    base = f"https://spacer.test/api/spacer/v1/{route}"
+
+    recorder._create_space_artifact(kind, SPACE, "Stock", "")
+    recorder._get_artifact(kind, "01A")
+    recorder._update_artifact(kind, "01A", "Stock", "")
+    recorder._update_artifact_content(kind, "01A", b"{}")
+
+    assert [(url, sent["method"]) for url, sent in recorder.sent] == [
+        (base, "POST"),
+        (f"{base}/01A", "GET"),
+        (f"{base}/01A", "PUT"),
+        (f"{base}/01A/model", "PUT"),
+    ]
 
 
 def test_client_creates_a_deck_from_its_yaml() -> None:
