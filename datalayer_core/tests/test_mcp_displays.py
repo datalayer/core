@@ -8,6 +8,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 from pydantic import ValidationError
 from rich.console import Console, RenderableType
@@ -123,23 +125,24 @@ def test_an_audit_row_with_no_outcome_is_read_and_shown_empty() -> None:
 
 
 def test_audit_rows_show_the_odoo_company() -> None:
-    rows = [
-        McpAuditEvent.model_validate(
-            {
-                "uid": "01A",
-                "at": "t",
-                "decision": "allowed",
-                "outcome": "ok",
-                "odoo_company_id": 8,
-                "odoo_company": "Bayart Hensies",
-            }
-        ),
+    ran = McpAuditEvent.model_validate(
+        {
+            "uid": "01A",
+            "at": "t",
+            "decision": "allowed",
+            "outcome": "ok",
+            "odoo_company_id": 8,
+            "odoo_company": "Bayart Hensies",
+        }
+    )
+    assert ran.odoo_company_id == 8 and ran.odoo_company == "Bayart Hensies"
+    rows: list[Any] = [
+        ran,
         # A refusal before any session says the company as the policies pin it.
         {"uid": "01B", "at": "t", "decision": "refused", "odoo_company_id": 9},
         {"uid": "01C", "at": "t", "decision": "refused", "odoo_company": "I-Phanet"},
         {"uid": "01D", "at": "t", "decision": "allowed", "outcome": "ok"},
     ]
-    assert rows[0].odoo_company_id == 8 and rows[0].odoo_company == "Bayart Hensies"
     console = Console(record=True, width=240)
     console.print(audit_events_table(rows))
     lines = console.export_text().splitlines()
