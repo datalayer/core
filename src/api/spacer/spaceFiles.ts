@@ -4,13 +4,14 @@
  */
 
 /**
- * The decks and the spreadsheets of a space, as Spacer keeps them.
+ * The decks, the boards and the spreadsheets of a space, as Spacer keeps them.
  *
  * A deck is an item of type `deck` whose content is its specification, as
- * YAML: it has routes of its own (`/decks`). A spreadsheet is an item of
+ * YAML: it has routes of its own (`/decks`). A board is an item of type
+ * `board`, kept the same way (`/boards`). A spreadsheet is an item of
  * type `spreadsheet` whose content is its workbook, as JSON: it is created,
  * read, renamed and saved through the documents routes (`/lexicals`,
- * `documentType=spreadsheet`). Both are listed among the items of their
+ * `documentType=spreadsheet`). All are listed among the items of their
  * space and deleted as any item is.
  *
  * Every answer of these routes carries `success: true`; some refusals are
@@ -28,12 +29,12 @@ import {
 } from './request';
 
 /** The kinds of file a space holds beside its notebooks and documents. */
-export const SPACE_FILE_KINDS = ['deck', 'spreadsheet'] as const;
+export const SPACE_FILE_KINDS = ['deck', 'board', 'spreadsheet'] as const;
 
 /** A kind of space file: also what Spacer calls the item (`type_s`). */
 export type SpaceFileKind = (typeof SPACE_FILE_KINDS)[number];
 
-/** A deck or a spreadsheet of a space. */
+/** A deck, a board or a spreadsheet of a space. */
 export interface SpaceFile {
   uid: string;
   kind: SpaceFileKind;
@@ -50,7 +51,8 @@ export interface SpaceFileCreation {
   description?: string;
   /**
    * A spreadsheet's first workbook, as JSON: Spacer creates a spreadsheet
-   * from its workbook only. A deck starts from Spacer's own starter.
+   * from its workbook only. A deck and a board start from Spacer's own
+   * starter.
    */
   workbook?: string;
 }
@@ -63,8 +65,21 @@ export class SpaceFileRefused extends Error {
   }
 }
 
-/** What a deck's specification is sent as: Spacer refuses any other type. */
-const DECK_CONTENT_TYPE = 'application/yaml';
+/**
+ * What a specification (a deck's, a board's) is sent as: Spacer refuses any
+ * other type.
+ */
+const SPEC_CONTENT_TYPE = 'application/yaml';
+
+/**
+ * The kinds whose content is a specification, as YAML, with routes of their
+ * own: the route's segment, which is also the form field's prefix and the
+ * answer's field (`decks`, `deckType`, `deck`).
+ */
+const SPEC_ROUTES: Partial<Record<SpaceFileKind, string>> = {
+  deck: 'decks',
+  board: 'boards',
+};
 
 type Raw = Record<string, unknown>;
 
@@ -73,11 +88,11 @@ const record = (value: unknown): Raw =>
 
 /** The route of an item of a kind, by its uid. */
 const routeOf = (kind: SpaceFileKind, uid: string): string =>
-  `/${kind === 'deck' ? 'decks' : 'lexicals'}/${spacerSegment(uid)}`;
+  `/${SPEC_ROUTES[kind] ?? 'lexicals'}/${spacerSegment(uid)}`;
 
 /** The field of an answer that holds the item of a kind. */
 const fieldOf = (kind: SpaceFileKind): string =>
-  kind === 'deck' ? 'deck' : 'document';
+  SPEC_ROUTES[kind] ? kind : 'document';
 
 /**
  * The kind of space file an item type is.
@@ -123,11 +138,12 @@ const fileOf = (kind: SpaceFileKind, raw: Raw): SpaceFile => {
 };
 
 /**
- * The decks and the spreadsheets of a space, in the order Spacer lists its items.
+ * The decks, the boards and the spreadsheets of a space, in the order Spacer
+ * lists its items.
  *
  * @param options - The Spacer origin and the caller's token.
  * @param spaceUid - The space.
- * @returns Its decks and spreadsheets.
+ * @returns Its decks, boards and spreadsheets.
  */
 export const listSpaceFiles = async (
   options: SpacerClientOptions,
@@ -150,7 +166,7 @@ export const listSpaceFiles = async (
 };
 
 /**
- * Creates a deck or a spreadsheet in a space.
+ * Creates a deck, a board or a spreadsheet in a space.
  *
  * @param options - The Spacer origin and the caller's token.
  * @param creation - The kind, the space, the name; a spreadsheet's workbook.
@@ -166,13 +182,16 @@ export const createSpaceFile = async (
   form.append('spaceId', spaceUid);
   form.append('name', name);
   form.append('description', description);
-  if (kind === 'deck') {
-    form.append('deckType', 'deck');
-    const answer = await ask(options, '/decks', 'The deck was not created.', {
-      method: 'POST',
-      body: form,
-    });
-    return fileOf(kind, record(answer.deck));
+  const segment = SPEC_ROUTES[kind];
+  if (segment) {
+    form.append(`${kind}Type`, kind);
+    const answer = await ask(
+      options,
+      `/${segment}`,
+      `The ${kind} was not created.`,
+      { method: 'POST', body: form },
+    );
+    return fileOf(kind, record(answer[kind]));
   }
   if (!workbook) {
     throw new SpaceFileRefused(
@@ -195,12 +214,12 @@ export const createSpaceFile = async (
 };
 
 /**
- * The content of a deck or a spreadsheet.
+ * The content of a deck, a board or a spreadsheet.
  *
  * @param options - The Spacer origin and the caller's token.
  * @param kind - The item's kind.
  * @param uid - The item.
- * @returns The deck's YAML or the workbook's JSON, as Spacer stores it.
+ * @returns The specification's YAML or the workbook's JSON, as Spacer stores it.
  * @throws {SpaceFileRefused} When the item is not of the kind, or holds no content.
  */
 export const readSpaceFile = async (
@@ -228,12 +247,12 @@ export const readSpaceFile = async (
 };
 
 /**
- * Saves the content of a deck or a spreadsheet, whole.
+ * Saves the content of a deck, a board or a spreadsheet, whole.
  *
  * @param options - The Spacer origin and the caller's token.
  * @param kind - The item's kind.
  * @param uid - The item.
- * @param text - The deck's YAML or the workbook's JSON.
+ * @param text - The specification's YAML or the workbook's JSON.
  * @throws {SpaceFileRefused} With Spacer's sentence when it refuses the content.
  */
 export const saveSpaceFile = async (
@@ -246,18 +265,18 @@ export const saveSpaceFile = async (
     options,
     `${routeOf(kind, uid)}/model`,
     `The ${kind} was not saved.`,
-    kind === 'deck'
+    SPEC_ROUTES[kind]
       ? {
           method: 'PUT',
           body: text,
-          headers: { 'Content-Type': DECK_CONTENT_TYPE },
+          headers: { 'Content-Type': SPEC_CONTENT_TYPE },
         }
       : { method: 'PUT', body: { model: text } },
   );
 };
 
 /**
- * Renames a deck or a spreadsheet.
+ * Renames a deck, a board or a spreadsheet.
  *
  * @param options - The Spacer origin and the caller's token.
  * @param kind - The item's kind.
@@ -279,7 +298,7 @@ export const renameSpaceFile = async (
 };
 
 /**
- * Deletes a deck or a spreadsheet from its space.
+ * Deletes a deck, a board or a spreadsheet from its space.
  *
  * @param options - The Spacer origin and the caller's token.
  * @param uid - The item.

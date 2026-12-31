@@ -25,15 +25,18 @@ ARTIFACT_KINDS = {
     "document": ("documents", "documentType", "document"),
     "spreadsheet": ("documents", "documentType", "document"),
     "deck": ("decks", "deckType", "deck"),
+    "board": ("boards", "boardType", "board"),
 }
 
 #: The file name extension and the media type an artifact's raw content is
-#: uploaded with: the spacer keeps a deck as YAML, the others as JSON.
+#: uploaded with: the spacer keeps a deck and a board as YAML, the others as
+#: JSON.
 ARTIFACT_UPLOADS = {
     "notebook": (".ipynb", "application/json"),
     "document": (".docs", "application/json"),
     "spreadsheet": (".cells.json", "application/json"),
     "deck": (".yaml", "application/yaml"),
+    "board": (".board", "application/yaml"),
 }
 
 #: The artifact an item of a space is, by its ``type_s``.
@@ -42,6 +45,7 @@ ARTIFACT_OF_ITEM_TYPE = {
     "document": "document",
     "spreadsheet": "spreadsheet",
     "deck": "deck",
+    "board": "board",
 }
 
 
@@ -270,7 +274,7 @@ class SpacesListMixin:
 
     def _list_space_items(self, space_uid: str) -> dict[str, Any]:
         """
-        List what a space holds: its notebooks, documents, spreadsheets and decks.
+        List what a space holds: its notebooks, documents, spreadsheets, decks and boards.
 
         Parameters
         ----------
@@ -389,16 +393,16 @@ class SpacesListMixin:
         content: bytes | None = None,
     ) -> dict[str, Any]:
         """
-        Create a notebook, a document, a spreadsheet or a deck in a space.
+        Create a notebook, a document, a spreadsheet, a deck or a board in a space.
 
         Without ``content``, each starts as the web application starts a new
-        one: the spacer's starter for a notebook, a document and a deck,
+        one: the spacer's starter for a notebook, a document, a deck and a board,
         ``starter_workbook`` for a spreadsheet.
 
         Parameters
         ----------
         kind : str
-            ``notebook``, ``document``, ``spreadsheet`` or ``deck``.
+            ``notebook``, ``document``, ``spreadsheet``, ``deck`` or ``board``.
         space_uid : str
             The uid of the space it is created in.
         name : str
@@ -408,7 +412,7 @@ class SpacesListMixin:
         content : bytes, optional
             Its raw content: the nbformat JSON of a notebook, the Lexical
             state JSON of a document, the workbook JSON of a spreadsheet,
-            the YAML specification of a deck.
+            the YAML specification of a deck or a board.
 
         Returns
         -------
@@ -523,7 +527,7 @@ class SpaceArtifactsMixin:
         Parameters
         ----------
         kind : str
-            ``notebook``, ``document``, ``spreadsheet`` or ``deck``.
+            ``notebook``, ``document``, ``spreadsheet``, ``deck`` or ``board``.
         uid : str
             The artifact's uid.
 
@@ -561,7 +565,7 @@ class SpaceArtifactsMixin:
         Parameters
         ----------
         kind : str
-            ``notebook``, ``document``, ``spreadsheet`` or ``deck``.
+            ``notebook``, ``document``, ``spreadsheet``, ``deck`` or ``board``.
         uid : str
             The artifact's uid.
         name : str
@@ -595,13 +599,13 @@ class SpaceArtifactsMixin:
         """
         Replace an artifact's raw content.
 
-        A deck's YAML specification is sent as it is; a notebook's nbformat,
+        A deck's or a board's YAML specification is sent as it is; a notebook's nbformat,
         a document's Lexical state and a spreadsheet's workbook as JSON.
 
         Parameters
         ----------
         kind : str
-            ``notebook``, ``document``, ``spreadsheet`` or ``deck``.
+            ``notebook``, ``document``, ``spreadsheet``, ``deck`` or ``board``.
         uid : str
             The artifact's uid.
         content : bytes
@@ -624,12 +628,12 @@ class SpaceArtifactsMixin:
             quote(uid, safe=""),
         )
         sent: dict[str, Any]
-        if kind == "deck":
+        if ARTIFACT_UPLOADS[kind][1] == "application/yaml":
             sent = {
                 "data": content,
                 "headers": {
                     "Accept": "application/json",
-                    "Content-Type": ARTIFACT_UPLOADS["deck"][1],
+                    "Content-Type": ARTIFACT_UPLOADS[kind][1],
                 },
             }
         else:

@@ -1,7 +1,7 @@
 # Copyright (c) 2023-2025 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Artifacts commands: the decks, notebooks, spreadsheets and documents of a space."""
+"""Artifacts commands: the decks, boards, notebooks, spreadsheets and documents of a space."""
 
 import json as _json
 import re
@@ -26,7 +26,7 @@ from datalayer_core.mixins.spaces import ARTIFACT_OF_ITEM_TYPE
 
 app = typer.Typer(
     name="artifacts",
-    help="Create, list, read, change and remove decks, notebooks, spreadsheets and documents.",
+    help="Create, list, read, change and remove decks, boards, notebooks, spreadsheets and documents.",
     invoke_without_command=True,
 )
 
@@ -40,7 +40,7 @@ _CONCURRENCY = 8
 _DURATION = re.compile(r"^\s*(\d+)\s*([smhdw])\s*$")
 _UNITS = {"s": "seconds", "m": "minutes", "h": "hours", "d": "days", "w": "weeks"}
 
-#: The kinds whose raw content is JSON; a deck's is YAML.
+#: The kinds whose raw content is JSON; a deck's and a board's are YAML.
 _JSON_KINDS = {"notebook", "document", "spreadsheet"}
 
 _SPACE_HELP = (
@@ -51,7 +51,7 @@ _SPACE_HELP = (
 _FILE_HELP = (
     "The raw content, from this file or from stdin with '-': the .ipynb JSON of a "
     "notebook, the Lexical state JSON of a document, the workbook JSON of a "
-    "spreadsheet, the YAML specification of a deck."
+    "spreadsheet, the YAML specification of a deck or a board."
 )
 
 console = Console()
@@ -182,7 +182,7 @@ def _record(client: Any, uid: str) -> dict[str, Any]:
         )
     if _kind(item) is None:
         raise SpacesRefused(
-            f"{uid} is a {item.get('type_s') or 'item'}, not a deck, notebook, "
+            f"{uid} is a {item.get('type_s') or 'item'}, not a deck, board, notebook, "
             "spreadsheet or document."
         )
     return item
@@ -216,7 +216,7 @@ def artifacts_callback(ctx: typer.Context) -> None:
 @app.command(name="create")
 def artifacts_create(
     kind: ArtifactKind = typer.Argument(
-        ..., help="What to create: deck, notebook, spreadsheet or document."
+        ..., help="What to create: deck, board, notebook, spreadsheet or document."
     ),
     name: str = typer.Argument(..., help="Its name."),
     space: str = typer.Option(..., "--space", "-s", help=_SPACE_HELP),
@@ -233,7 +233,7 @@ def artifacts_create(
     ),
     api_key: Optional[str] = typer.Option(None, "--api-key", help="Datalayer API key."),
 ) -> None:
-    """Create a deck, a notebook, a spreadsheet or a document in a space, from its raw content."""
+    """Create a deck, a board, a notebook, a spreadsheet or a document in a space, from its raw content."""
     client = DatalayerClient(api_key=api_key)
     try:
         if not name.strip():

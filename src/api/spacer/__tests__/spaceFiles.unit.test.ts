@@ -29,8 +29,9 @@ describe('space files', () => {
     vi.restoreAllMocks();
   });
 
-  it('knows a deck and a spreadsheet, and nothing else', () => {
+  it('knows a deck, a board and a spreadsheet, and nothing else', () => {
     expect(spaceFileKindOf('deck')).toBe('deck');
+    expect(spaceFileKindOf('board')).toBe('board');
     expect(spaceFileKindOf('spreadsheet')).toBe('spreadsheet');
     expect(spaceFileKindOf('notebook')).toBeUndefined();
     expect(spaceFileKindOf('document')).toBeUndefined();
@@ -172,6 +173,54 @@ describe('space files', () => {
     );
     await expect(readSpaceFile(AT, 'deck', 'd1')).rejects.toThrow(
       'Datalayer answered no content for the deck.',
+    );
+  });
+
+  it('creates, reads and saves a board as a deck is, on its own routes', async () => {
+    const request = spy();
+    request.mockResolvedValueOnce({
+      success: true,
+      board: { uid: 'b1', name_t: 'Launch', description_t: '' },
+    });
+    request.mockResolvedValueOnce({
+      success: true,
+      board: {
+        uid: 'b1',
+        type_s: 'board',
+        model_s: 'board:\n  title: Launch\n',
+      },
+    });
+    request.mockResolvedValueOnce({ success: true });
+
+    expect(
+      await createSpaceFile(AT, {
+        kind: 'board',
+        spaceUid: 'sp',
+        name: 'Launch',
+      }),
+    ).toEqual({ uid: 'b1', kind: 'board', name: 'Launch', description: '' });
+    const created = request.mock.calls[0][0];
+    expect(created.url).toBe(`${BASE}/boards`);
+    expect(Object.fromEntries((created.body as FormData).entries())).toEqual({
+      spaceId: 'sp',
+      name: 'Launch',
+      description: '',
+      boardType: 'board',
+    });
+
+    expect(await readSpaceFile(AT, 'board', 'b1')).toBe(
+      'board:\n  title: Launch\n',
+    );
+    expect(request.mock.calls[1][0].url).toBe(`${BASE}/boards/b1`);
+
+    await saveSpaceFile(AT, 'board', 'b1', 'board:\n  title: Launch\n');
+    expect(request.mock.calls[2][0]).toEqual(
+      expect.objectContaining({
+        url: `${BASE}/boards/b1/model`,
+        method: 'PUT',
+        body: 'board:\n  title: Launch\n',
+        headers: { 'Content-Type': 'application/yaml' },
+      }),
     );
   });
 

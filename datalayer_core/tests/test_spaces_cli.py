@@ -641,7 +641,7 @@ def test_items_failure_exits_1(spacer: type[_Spacer]) -> None:
     assert "Could not list the items" in _plain(answer.stdout)
 
 
-@pytest.mark.parametrize("kind", ["notebook", "document", "spreadsheet", "deck"])
+@pytest.mark.parametrize("kind", ["notebook", "document", "spreadsheet", "deck", "board"])
 def test_new_creates_each_kind_in_the_space(spacer: type[_Spacer], kind: str) -> None:
     spacer.created = {"success": True, "artifact": {"uid": "01NEW"}}
 
@@ -801,6 +801,7 @@ def test_the_mixin_looks_a_space_up_lists_its_items_and_what_is_shared() -> None
         ("notebook", "notebooks", "notebookType", "notebook"),
         ("document", "documents", "documentType", "document"),
         ("deck", "decks", "deckType", "deck"),
+        ("board", "boards", "boardType", "board"),
     ],
 )
 def test_the_mixin_creates_an_artifact_the_spacer_starts(

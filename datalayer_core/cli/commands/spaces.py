@@ -46,6 +46,7 @@ class ArtifactKind(str, Enum):
     DOCUMENT = "document"
     SPREADSHEET = "spreadsheet"
     DECK = "deck"
+    BOARD = "board"
 
 
 class SharingLevel(str, Enum):
@@ -479,7 +480,7 @@ def spaces_items(
     ),
 ) -> None:
     """
-    List what a space holds: its notebooks, documents, spreadsheets and decks.
+    List what a space holds: its notebooks, documents, spreadsheets, decks and boards.
 
     Of a space of yours, or of one shared with you: you are listed what you
     may open.
@@ -520,7 +521,7 @@ def spaces_items(
 @app.command(name="new")
 def spaces_new(
     kind: ArtifactKind = typer.Argument(
-        ..., help="What to create: notebook, document, spreadsheet or deck."
+        ..., help="What to create: notebook, document, spreadsheet, deck or board."
     ),
     name: str = typer.Argument(..., help="Its name."),
     space: str = typer.Option(..., "--space", "-s", help=_SPACE_HELP),
@@ -541,10 +542,10 @@ def spaces_new(
     ),
 ) -> None:
     """
-    Create a notebook, a document, a spreadsheet or a deck in a space.
+    Create a notebook, a document, a spreadsheet, a deck or a board in a space.
 
     It starts with what a new one has in the web application: the starter
-    notebook, document or deck, a spreadsheet with a small table and a total.
+    notebook, document, deck or board, a spreadsheet with a small table and a total.
     In a space of yours, or in one shared with you to update.
     """
     if not name.strip():

@@ -593,6 +593,8 @@ const SPACES_SHELL_ROUTES = [
   '/cells',
   // The selected space's spreadsheets.
   '/spreadsheets',
+  // The selected space's boards.
+  '/boards',
   '/datasets',
   '/contents',
 ];
@@ -606,11 +608,11 @@ const SPACES_SHELL_EXACT_ROUTES = ['/decks', '/decks/new'];
 
 /**
  * `/<account>/<space>/<kind>[/…]` for the work a space holds: notebooks,
- * documents, cells, spreadsheets and decks, beside the Spaces sidebar. The
+ * documents, cells, spreadsheets, boards and decks, beside the Spaces sidebar. The
  * documentation (`/docs/…`) is never an account.
  */
 const SPACES_SPACE_PAGE =
-  /^\/(?!docs\/)[^/]+\/[^/]+\/(?:notebooks|documents|cells|spreadsheets|decks)(?:\/|$)/;
+  /^\/(?!docs\/)[^/]+\/[^/]+\/(?:notebooks|documents|cells|spreadsheets|boards|decks)(?:\/|$)/;
 
 /**
  * `/<account>/<space>/<kind>[/…]` for the kinds a space shows beside the

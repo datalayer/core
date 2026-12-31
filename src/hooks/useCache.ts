@@ -84,12 +84,18 @@ type ICell = any;
 type ICourse = any;
 type IDocument = any;
 type IDeck = any;
+type IBoard = any;
 type IEnvironment = any;
 type IExercise = any;
 type ILesson = any;
 type INotebook = any;
 type ISpaceItem = any;
 type IStudentItem = any;
+import {
+  BOARD_SPEC_CONTENT_TYPE,
+  parseBoardSpec,
+  stringifyBoardSpec,
+} from './boardSpec';
 import { asSpace } from './cacheConverters';
 import {
   DECK_SPEC_CONTENT_TYPE,
@@ -144,9 +150,10 @@ export type SharedVia = 'direct' | 'team' | 'organization' | 'space';
 export type SharedRole = 'view' | 'update' | 'execute';
 
 /** The types of item a "shared with me" listing may be asked for. */
-export type SharedItemType = 'notebook' | 'document' | 'deck' | 'spreadsheet';
+export type SharedItemType =
+  'notebook' | 'document' | 'deck' | 'spreadsheet' | 'board';
 
-/** A notebook, document, deck or spreadsheet somebody shared with the caller. */
+/** A notebook, document, deck, spreadsheet or board somebody shared with the caller. */
 export type SharedItem = {
   uid: string;
   type: SharedItemType;
@@ -669,6 +676,16 @@ export const queryKeys = {
     video: (deckId: string) =>
       [...queryKeys.decks.detail(deckId), 'video'] as const,
   },
+  // Boards
+  boards: {
+    all: () => ['boards'] as const,
+    details: () => [...queryKeys.boards.all(), 'detail'] as const,
+    detail: (id: string) => [...queryKeys.boards.details(), id] as const,
+    bySpace: (spaceId: string) =>
+      [...queryKeys.boards.all(), 'space', spaceId] as const,
+    model: (boardId: string) =>
+      [...queryKeys.boards.detail(boardId), 'model'] as const,
+  },
 
   // Spreadsheets: `@datalayer/cells` workbooks, kept as items of a space.
   spreadsheets: {
@@ -953,6 +970,16 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
     progress: deckUploadProgress,
     reset: resetDeckUpload,
   } = useUploadForm(`${coreStore.configuration.spacerUrl}/api/spacer/v1/decks`);
+
+  // Hook for board upload/creation
+  const {
+    isLoading: boardUploadLoading,
+    uploadAndSubmit: uploadBoard,
+    progress: boardUploadProgress,
+    reset: resetBoardUpload,
+  } = useUploadForm(
+    `${coreStore.configuration.spacerUrl}/api/spacer/v1/boards`,
+  );
 
   // ============================================================================
   // Transformation Functions (kept from original useCache)
@@ -1519,6 +1546,42 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
     };
   };
 
+  /** A board in the detail cache, only a whole one: with its specification. */
+  const seedBoardDetail = (board: IBoard): void => {
+    if ((board as any)?.spec) {
+      queryClient.setQueryData(queryKeys.boards.detail(board.id), board);
+    }
+  };
+
+  const toBoard = (raw: any): IBoard => {
+    const owner = toItemOwner(raw);
+    return {
+      id: raw.uid,
+      type: 'board',
+      name: raw.name_t,
+      description: raw.description_t,
+      tags: Array.isArray(raw.tags_ss) ? raw.tags_ss : [],
+      // YAML, as Spacer stores it.
+      spec: parseBoardSpec(raw.model_s),
+      public: raw.is_public_b ?? false,
+      creationDate: new Date(raw.creation_ts_dt),
+      lastUpdateDate: raw.last_update_ts_dt
+        ? new Date(raw.last_update_ts_dt)
+        : undefined,
+      lastPublicationDate: raw.creation_ts_dt
+        ? new Date(raw.creation_ts_dt)
+        : undefined,
+      owner,
+      space: {
+        handle: raw.handle_s,
+      },
+      organization: {
+        id: raw.organization_uid,
+        handle: raw.organization_handle_s,
+      },
+    };
+  };
+
   /**
    * A spreadsheet: a space item whose content is a `@datalayer/cells`
    * workbook (`CellsWorkbook`), written through the documents routes the way
@@ -1871,6 +1934,8 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
       // read no type and no name, and drew itself as a nameless notebook.
       case 'deck':
         return toDeck(item);
+      case 'board':
+        return toBoard(item);
       case 'spreadsheet':
         return toSpreadsheet(item);
       case 'document':
@@ -3458,6 +3523,184 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
   };
 
   /**
+   * Get a board by id, its specification inlined as `spec`.
+   */
+  const useBoard = (boardId: string) => {
+    return useQuery({
+      queryKey: queryKeys.boards.detail(boardId),
+      queryFn: async () => {
+        const resp = await requestDatalayer({
+          url: `${configuration.spacerUrl}/api/spacer/v1/boards/${boardId}`,
+          method: 'GET',
+        });
+        if (resp.success && resp.board) {
+          return toBoard(resp.board);
+        }
+        if ((resp as any)?.code === 'FORBIDDEN') {
+          throw new Error(
+            resp.message || 'Not authorized to access this board',
+          );
+        }
+        throw new Error(resp.message || 'Failed to fetch board');
+      },
+      ...DEFAULT_QUERY_OPTIONS,
+      enabled: !!boardId,
+    });
+  };
+
+  /**
+   * Get boards by space
+   */
+  const useBoardsBySpace = (spaceId: string) => {
+    return useQuery({
+      queryKey: queryKeys.boards.bySpace(spaceId),
+      queryFn: async () => {
+        const resp = await requestDatalayer({
+          url: `${configuration.spacerUrl}/api/spacer/v1/spaces/${spaceId}/items/types/board`,
+          method: 'GET',
+        });
+        if (resp.success && resp.items) {
+          return resp.items.map((raw: unknown) => {
+            const board = toBoard(raw);
+            seedBoardDetail(board);
+            return board;
+          });
+        }
+        return [];
+      },
+      ...LIST_QUERY_OPTIONS,
+      enabled: !!spaceId,
+    });
+  };
+
+  /**
+   * Create a board — from an uploaded specification, or the starter one.
+   */
+  const useCreateBoard = () => {
+    return useMutation({
+      mutationFn: async ({
+        spaceId,
+        name,
+        description,
+        boardType = 'board',
+        file,
+      }: {
+        spaceId: string;
+        name: string;
+        description?: string;
+        boardType?: string;
+        file?: File;
+      }) => {
+        const formData = new FormData();
+        formData.append('space_id', spaceId);
+        // The spacer reads `spaceId` on some routes, `space_id` on others.
+        formData.append('spaceId', spaceId);
+        formData.append('boardType', boardType);
+        formData.append('name', name);
+        formData.append('description', description || '');
+        if (file) {
+          formData.append('file', file);
+        }
+        return uploadBoard(formData);
+      },
+      onSuccess: resp => {
+        if (resp.success && resp.board) {
+          const board = toBoard(resp.board);
+          seedBoardDetail(board);
+          queryClient.refetchQueries({ queryKey: queryKeys.boards.all() });
+          queryClient.refetchQueries({ queryKey: queryKeys.items.all() });
+        }
+      },
+    });
+  };
+
+  /**
+   * Update a board's name and description
+   */
+  const useUpdateBoard = () => {
+    return useMutation({
+      mutationFn: async ({
+        id,
+        name,
+        description,
+      }: {
+        id: string;
+        name: string;
+        description: string;
+      }) => {
+        return requestDatalayer({
+          url: `${configuration.spacerUrl}/api/spacer/v1/boards/${id}`,
+          method: 'PUT',
+          body: { name, description },
+        });
+      },
+      onSuccess: (resp, board) => {
+        if (resp.success) {
+          queryClient.invalidateQueries({
+            queryKey: queryKeys.boards.detail(board.id),
+          });
+          queryClient.invalidateQueries({ queryKey: queryKeys.boards.all() });
+        }
+      },
+    });
+  };
+
+  /**
+   * Replace a board's specification, whole, sent as YAML.
+   */
+  const useUpdateBoardModel = () => {
+    return useMutation({
+      mutationFn: async ({
+        boardId,
+        spec,
+      }: {
+        boardId: string;
+        spec: unknown;
+      }) => {
+        return requestDatalayer({
+          url: `${configuration.spacerUrl}/api/spacer/v1/boards/${boardId}/model`,
+          method: 'PUT',
+          // YAML, as Spacer keeps it: it refuses any other type.
+          body: stringifyBoardSpec(spec),
+          headers: { 'Content-Type': BOARD_SPEC_CONTENT_TYPE },
+        });
+      },
+      onSuccess: (_, variables) => {
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.boards.detail(variables.boardId),
+        });
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.boards.model(variables.boardId),
+        });
+        queryClient.invalidateQueries({ queryKey: queryKeys.boards.all() });
+      },
+    });
+  };
+
+  /**
+   * Clone a board into the caller's library (or a space they may change).
+   * The spacer writes the specification again under the new uid.
+   */
+  const useCloneBoard = () => {
+    return useMutation({
+      mutationFn: async (boardId: string) => {
+        return requestDatalayer({
+          url: `${configuration.spacerUrl}/api/spacer/v1/boards/${boardId}/clone`,
+          method: 'POST',
+        });
+      },
+      onSuccess: resp => {
+        if (resp.success && resp.board) {
+          const board = toBoard(resp.board);
+          seedBoardDetail(board);
+          queryClient.refetchQueries({ queryKey: queryKeys.boards.all() });
+          queryClient.refetchQueries({ queryKey: queryKeys.items.all() });
+        }
+      },
+    });
+  };
+
+  /**
    * The video saved with a deck in its space, or `null` when it has none.
    *
    * Signed URLs that read it for a few hours (`url`, `posterUrl`, and
@@ -4343,6 +4586,9 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
         });
         queryClient.removeQueries({ queryKey: queryKeys.decks.detail(itemId) });
         queryClient.removeQueries({
+          queryKey: queryKeys.boards.detail(itemId),
+        });
+        queryClient.removeQueries({
           queryKey: queryKeys.spreadsheets.detail(itemId),
         });
         queryClient.removeQueries({ queryKey: queryKeys.cells.detail(itemId) });
@@ -4360,6 +4606,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
         queryClient.invalidateQueries({ queryKey: queryKeys.notebooks.all() });
         queryClient.invalidateQueries({ queryKey: queryKeys.documents.all() });
         queryClient.invalidateQueries({ queryKey: queryKeys.decks.all() });
+        queryClient.invalidateQueries({ queryKey: queryKeys.boards.all() });
         queryClient.invalidateQueries({
           queryKey: queryKeys.spreadsheets.all(),
         });
@@ -9196,6 +9443,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
       queryKeys.notebooks.all(),
       queryKeys.documents.all(),
       queryKeys.decks.all(),
+      queryKeys.boards.all(),
       queryKeys.cells.all(),
       queryKeys.lessons.all(),
       queryKeys.exercises.all(),
@@ -11430,6 +11678,14 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
     useSaveDeckVideo,
     useDeleteDeckVideo,
 
+    // Boards
+    useBoard,
+    useBoardsBySpace,
+    useCreateBoard,
+    useUpdateBoard,
+    useUpdateBoardModel,
+    useCloneBoard,
+
     // Spreadsheets
     useSpreadsheet,
     useSpreadsheetsBySpace,
@@ -11645,6 +11901,9 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
     deckUploadLoading,
     deckUploadProgress,
     resetDeckUpload,
+    boardUploadLoading,
+    boardUploadProgress,
+    resetBoardUpload,
   };
 };
 

@@ -71,6 +71,8 @@ describe('where each shell was left', () => {
     expect(viewForRoute('/eric/main/decks')).toBe('spaces');
     expect(viewForRoute('/eric/main/spreadsheets/s1')).toBe('spaces');
     expect(viewForRoute('/eric/main/spreadsheets')).toBe('spaces');
+    expect(viewForRoute('/eric/main/boards/b1')).toBe('spaces');
+    expect(viewForRoute('/boards')).toBe('spaces');
     expect(viewForRoute('/eric/main/documents/d1')).toBe('spaces');
     expect(viewForRoute('/eric/main/cells/c1')).toBe('spaces');
     // A space's teaching pages stay beside the Agentify sidebar.
