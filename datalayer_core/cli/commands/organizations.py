@@ -158,7 +158,7 @@ GRANTED_ROLES = {
 
 def _role_id(role: str) -> str:
     """
-    IAM's id of a role named by its short name or by that id; exit 1 for any other.
+    Give IAM's id of a role named by its short name or by that id; exit 1 for any other.
     """
     named = role.strip().lower()
     if named in GRANTED_ROLES:

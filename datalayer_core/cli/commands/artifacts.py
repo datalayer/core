@@ -26,7 +26,7 @@ from datalayer_core.mixins.spaces import ARTIFACT_OF_ITEM_TYPE
 
 app = typer.Typer(
     name="artifacts",
-    help="Create, list, read, change and remove decks, boards, notebooks, spreadsheets and documents.",
+    help="Create, list, read, change and remove the decks, boards and other artifacts of a space.",
     invoke_without_command=True,
 )
 
@@ -233,7 +233,7 @@ def artifacts_create(
     ),
     api_key: Optional[str] = typer.Option(None, "--api-key", help="Datalayer API key."),
 ) -> None:
-    """Create a deck, a board, a notebook, a spreadsheet or a document in a space, from its raw content."""
+    """Create a deck, a board, a notebook, a spreadsheet or a document from its raw content."""
     client = DatalayerClient(api_key=api_key)
     try:
         if not name.strip():

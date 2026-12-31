@@ -447,7 +447,7 @@ const READY_ROUTES = [
   '/rankings',
 ];
 
-/** Whether a path is the Agent Ready shell's: one of {@link READY_ROUTES}, or under it. */
+/** Whether a path is the Agent Ready shell's: one of `READY_ROUTES`, or under it. */
 export function isReadyShellPath(path: string): boolean {
   return READY_ROUTES.some(
     route => path === route || path.startsWith(`${route}/`),
