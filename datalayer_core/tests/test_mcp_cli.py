@@ -248,7 +248,11 @@ class Client:
                         "tool": "execute_cell",
                         "decision": "refused",
                         "refusal_reason": "organization: tool_denylist",
+                        # As the gateway writes a refusal: no call ended.
+                        "outcome": "",
                         "task_id": "01T",
+                        "odoo_company_id": 8,
+                        "odoo_company": "Bayart Hensies",
                     }
                 ],
                 "next_cursor": "n2",
@@ -453,7 +457,9 @@ def test_audit_pages_with_filters_and_exports_to_a_file(tmp_path: Path) -> None:
     assert RECORDED["audit_filters"]["task_id"] == "01T"
 
     as_json = runner.invoke(app, ["mcp", "-o", "json", "audit"])
-    assert json.loads(as_json.output)["items"][0]["uid"] == "01A"
+    listed = json.loads(as_json.output)["items"][0]
+    assert listed["uid"] == "01A" and listed["outcome"] == ""
+    assert listed["odoo_company_id"] == 8 and listed["odoo_company"] == "Bayart Hensies"
 
     exported = runner.invoke(
         app,

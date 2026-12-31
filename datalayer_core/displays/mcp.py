@@ -154,6 +154,15 @@ def bindings_table(items: Iterable[Any], *, title: str | None = None) -> Table:
     return table
 
 
+def _odoo_company(item: Any) -> str:
+    """The Odoo company of an audit row: its name and its id, as the row has them."""
+    name = _text(item, "odoo_company", "")
+    company_id = _field(item, "odoo_company_id")
+    if company_id is None:
+        return name or "-"
+    return f"{name} ({company_id})" if name else str(company_id)
+
+
 def audit_events_table(items: Iterable[Any], *, title: str | None = None) -> Table:
     """The audit log: who asked, through which agent, for what, and the decision."""
     table = Table(title=title)
@@ -164,6 +173,7 @@ def audit_events_table(items: Iterable[Any], *, title: str | None = None) -> Tab
     table.add_column("Item", style="cyan")
     table.add_column("Decision", style="cyan")
     table.add_column("Outcome", style="cyan")
+    table.add_column("Company", style="cyan")
     table.add_column("Task", style="cyan")
     for item in items:
         decision = _text(item, "decision")
@@ -180,6 +190,7 @@ def audit_events_table(items: Iterable[Any], *, title: str | None = None) -> Tab
             _text(item, "item_uid"),
             f"{decision} ({reason})" if reason else decision,
             _text(item, "outcome"),
+            _odoo_company(item),
             _text(item, "task_id"),
         )
     return table
