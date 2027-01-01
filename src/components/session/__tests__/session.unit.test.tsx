@@ -38,9 +38,11 @@ vi.mock('../../../hooks/useCache', () => ({
 }));
 
 vi.mock('../../../state', () => ({
-  useIAMStore: () => core.iam,
+  useIAMStore: (select?: (state: unknown) => unknown) =>
+    select ? select(core.iam) : core.iam,
   iamStore: {
     getState: () => ({ ...core.iam, login: core.login, logout: core.logout }),
+    subscribe: () => () => undefined,
   },
   coreStore: {
     getState: () => ({ setConfiguration: core.setConfiguration }),

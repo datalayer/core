@@ -2125,6 +2125,8 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
         return requestDatalayer({
           url: `${configuration.iamUrl}/api/iam/v1/logout`,
           method: 'GET',
+          // The page has signed out already when this is asked.
+          acrossSessions: true,
         });
       },
       onSuccess: () => {

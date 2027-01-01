@@ -3,7 +3,7 @@
  * Distributed under the terms of the Modified BSD License.
  */
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   cancelSyncSession,
   createAttachment,
@@ -151,6 +151,7 @@ import type {
 } from '../api/contents';
 import { useCoreStore, useIAMStore } from '../state';
 import { queryKeys } from './useCache';
+import { useSessionMutation } from './useSessionMutation';
 
 export type ContentSourceKind = ContentSource['kind'];
 
@@ -191,7 +192,7 @@ export const useCreateDatasetRevision = () => {
   const contentsUrl = useCoreStore(
     state => state.configuration.contentsUrl || state.configuration.runtimesUrl,
   );
-  return useMutation<
+  return useSessionMutation<
     DatasetRevision,
     Error,
     {
@@ -238,7 +239,7 @@ export const useCreateDatasetPublication = () => {
   const contentsUrl = useCoreStore(
     state => state.configuration.contentsUrl || state.configuration.runtimesUrl,
   );
-  return useMutation<
+  return useSessionMutation<
     DatasetPublication,
     Error,
     {
@@ -275,7 +276,7 @@ export const useCloneDatasetPublication = () => {
   const contentsUrl = useCoreStore(
     state => state.configuration.contentsUrl || state.configuration.runtimesUrl,
   );
-  return useMutation<
+  return useSessionMutation<
     DatasetClone,
     Error,
     { sourceUid: string; publicationUid: string }
@@ -305,7 +306,7 @@ export const useAttachDataServerPublication = () => {
   const contentsUrl = useCoreStore(
     state => state.configuration.contentsUrl || state.configuration.runtimesUrl,
   );
-  return useMutation<
+  return useSessionMutation<
     DataServerAttachment,
     Error,
     { sourceUid: string; publicationUid: string }
@@ -329,7 +330,7 @@ export const useUnpublishDataset = () => {
   const contentsUrl = useCoreStore(
     state => state.configuration.contentsUrl || state.configuration.runtimesUrl,
   );
-  return useMutation<
+  return useSessionMutation<
     DatasetPublication,
     Error,
     { sourceUid: string; publicationUid: string }
@@ -383,7 +384,7 @@ export const useCreateContentAttachment = () => {
   const contentsUrl = useCoreStore(
     state => state.configuration.contentsUrl || state.configuration.runtimesUrl,
   );
-  return useMutation<
+  return useSessionMutation<
     ContentAttachment,
     Error,
     { request: AttachmentCreate; idempotencyKey: string }
@@ -408,7 +409,7 @@ export const useRevokeContentAttachment = () => {
   const contentsUrl = useCoreStore(
     state => state.configuration.contentsUrl || state.configuration.runtimesUrl,
   );
-  return useMutation<ContentAttachment, Error, string>({
+  return useSessionMutation<ContentAttachment, Error, string>({
     mutationFn: attachmentUid =>
       revokeAttachment(token ?? '', attachmentUid, contentsUrl),
     onSuccess: () =>
@@ -488,7 +489,7 @@ export const useCreateContentSource = () => {
   const contentsUrl = useCoreStore(
     state => state.configuration.contentsUrl || state.configuration.runtimesUrl,
   );
-  return useMutation<
+  return useSessionMutation<
     ConditionalCatalogSource,
     Error,
     { source: ContentSourceCreate; idempotencyKey: string }
@@ -511,7 +512,7 @@ export const useUpdateContentSource = () => {
   const contentsUrl = useCoreStore(
     state => state.configuration.contentsUrl || state.configuration.runtimesUrl,
   );
-  return useMutation<
+  return useSessionMutation<
     ConditionalCatalogSource,
     Error,
     { sourceUid: string; update: ContentSourceUpdate; etag: string }
@@ -534,7 +535,7 @@ export const useArchiveContentSource = () => {
   const contentsUrl = useCoreStore(
     state => state.configuration.contentsUrl || state.configuration.runtimesUrl,
   );
-  return useMutation<
+  return useSessionMutation<
     ConditionalCatalogSource,
     Error,
     { sourceUid: string; etag: string }
@@ -569,7 +570,7 @@ export const useReplaceContentSourceSharing = () => {
   const contentsUrl = useCoreStore(
     state => state.configuration.contentsUrl || state.configuration.runtimesUrl,
   );
-  return useMutation<
+  return useSessionMutation<
     ConditionalCatalogSource,
     Error,
     { sourceUid: string; sharing: Sharing; etag: string }
@@ -690,7 +691,7 @@ export const useDeleteHomeFolderObject = () => {
   const contentsUrl = useCoreStore(
     state => state.configuration.contentsUrl || state.configuration.runtimesUrl,
   );
-  return useMutation<ContentObject, Error, ObjectMutation>({
+  return useSessionMutation<ContentObject, Error, ObjectMutation>({
     mutationFn: ({ objectUid, idempotencyKey }) =>
       deleteHomeFolderObject(
         token ?? '',
@@ -717,7 +718,7 @@ export const useRestoreHomeFolderObject = () => {
   const contentsUrl = useCoreStore(
     state => state.configuration.contentsUrl || state.configuration.runtimesUrl,
   );
-  return useMutation<
+  return useSessionMutation<
     ContentObject,
     Error,
     ObjectMutation & { versionUid: string }
@@ -779,7 +780,7 @@ export const useCancelContentOperation = () => {
     state => state.configuration.contentsUrl || state.configuration.runtimesUrl,
   );
 
-  return useMutation<OperationView, Error, string>({
+  return useSessionMutation<OperationView, Error, string>({
     mutationFn: operationUid =>
       cancelOperation(token ?? '', operationUid, contentsUrl),
     onSuccess: operation => {
@@ -833,7 +834,7 @@ export const useCancelContentTransfer = () => {
   const contentsUrl = useCoreStore(
     state => state.configuration.contentsUrl || state.configuration.runtimesUrl,
   );
-  return useMutation<TransferView, Error, string>({
+  return useSessionMutation<TransferView, Error, string>({
     mutationFn: transferUid =>
       cancelTransfer(token ?? '', transferUid, contentsUrl),
     onSuccess: transfer => {
@@ -903,7 +904,7 @@ export const useResolveSyncConflict = () => {
   const contentsUrl = useCoreStore(
     state => state.configuration.contentsUrl || state.configuration.runtimesUrl,
   );
-  return useMutation<
+  return useSessionMutation<
     SyncSessionView,
     Error,
     {
@@ -942,7 +943,7 @@ export const useCancelSyncSession = () => {
   const contentsUrl = useCoreStore(
     state => state.configuration.contentsUrl || state.configuration.runtimesUrl,
   );
-  return useMutation<SyncSessionView, Error, string>({
+  return useSessionMutation<SyncSessionView, Error, string>({
     mutationFn: sessionUid =>
       cancelSyncSession(token ?? '', sessionUid, contentsUrl),
     onSuccess: session => {
@@ -1018,7 +1019,7 @@ export const useRevokeBridge = () => {
   const contentsUrl = useCoreStore(
     state => state.configuration.contentsUrl || state.configuration.runtimesUrl,
   );
-  return useMutation<BridgeSession, Error, string>({
+  return useSessionMutation<BridgeSession, Error, string>({
     mutationFn: bridgeUid => revokeBridge(token ?? '', bridgeUid, contentsUrl),
     onSuccess: bridge => {
       queryClient.setQueryData(queryKeys.contents.bridge(bridge.uid), bridge);
@@ -1041,7 +1042,7 @@ export const useUploadHomeFolderFile = () => {
   const contentsUrl = useCoreStore(
     state => state.configuration.contentsUrl || state.configuration.runtimesUrl,
   );
-  return useMutation<
+  return useSessionMutation<
     TransferView,
     Error,
     {
@@ -1073,7 +1074,7 @@ export const useDownloadHomeFolderObject = () => {
   const contentsUrl = useCoreStore(
     state => state.configuration.contentsUrl || state.configuration.runtimesUrl,
   );
-  return useMutation<
+  return useSessionMutation<
     DownloadedObject,
     Error,
     { objectUid: string; versionUid?: string; range?: string }
@@ -1129,7 +1130,7 @@ export const useTestCloudConnection = () => {
     state => state.configuration.contentsUrl || state.configuration.runtimesUrl,
   );
 
-  return useMutation<ConnectionTest, Error, string>({
+  return useSessionMutation<ConnectionTest, Error, string>({
     mutationFn: sourceUid =>
       testCloudConnection(token ?? '', sourceUid, contentsUrl),
   });
@@ -1178,7 +1179,7 @@ export const useMcpHealth = () => {
     state => state.configuration.contentsUrl || state.configuration.runtimesUrl,
   );
 
-  return useMutation<McpHealth, Error, string>({
+  return useSessionMutation<McpHealth, Error, string>({
     mutationFn: sourceUid => testMcpSource(token ?? '', sourceUid, contentsUrl),
   });
 };
@@ -1236,7 +1237,7 @@ export const useCreateMcpSession = () => {
     state => state.configuration.contentsUrl || state.configuration.runtimesUrl,
   );
 
-  return useMutation<
+  return useSessionMutation<
     McpSession,
     Error,
     { request: McpSessionCreate; idempotencyKey: string }
@@ -1258,7 +1259,7 @@ export const useRevokeMcpSession = () => {
     state => state.configuration.contentsUrl || state.configuration.runtimesUrl,
   );
 
-  return useMutation<McpSession, Error, string>({
+  return useSessionMutation<McpSession, Error, string>({
     mutationFn: sessionUid =>
       revokeMcpSession(token ?? '', sessionUid, contentsUrl),
     onSuccess: () => {
@@ -1314,7 +1315,7 @@ export const useCallMcpTool = () => {
     state => state.configuration.contentsUrl || state.configuration.runtimesUrl,
   );
 
-  return useMutation<
+  return useSessionMutation<
     McpCall,
     Error,
     { sessionUid: string; request: McpCallCreate }
@@ -1384,7 +1385,7 @@ export const useDecideMcpApproval = () => {
     state => state.configuration.contentsUrl || state.configuration.runtimesUrl,
   );
 
-  return useMutation<
+  return useSessionMutation<
     McpApproval,
     Error,
     { approvalUid: string; decision: 'approve' | 'reject'; note?: string }
@@ -1452,7 +1453,7 @@ export const useTestDatasource = () => {
     state => state.configuration.contentsUrl || state.configuration.runtimesUrl,
   );
 
-  return useMutation<DatasourceTest, Error, string>({
+  return useSessionMutation<DatasourceTest, Error, string>({
     mutationFn: sourceUid =>
       testDatasource(token ?? '', sourceUid, contentsUrl),
   });
@@ -1466,7 +1467,7 @@ export const useCreateDatasourceQuery = () => {
     state => state.configuration.contentsUrl || state.configuration.runtimesUrl,
   );
 
-  return useMutation<
+  return useSessionMutation<
     DatasourceQuery,
     Error,
     {
@@ -1544,7 +1545,7 @@ export const useCancelDatasourceQuery = () => {
     state => state.configuration.contentsUrl || state.configuration.runtimesUrl,
   );
 
-  return useMutation<DatasourceQuery, Error, string>({
+  return useSessionMutation<DatasourceQuery, Error, string>({
     mutationFn: queryUid =>
       cancelDatasourceQuery(token ?? '', queryUid, contentsUrl),
     onSuccess: query => {
@@ -1563,7 +1564,7 @@ export const useDownloadDatasourceQueryResults = () => {
     state => state.configuration.contentsUrl || state.configuration.runtimesUrl,
   );
 
-  return useMutation<
+  return useSessionMutation<
     DatasourceQueryResultBytes,
     Error,
     { queryUid: string; range?: string }
@@ -1586,7 +1587,7 @@ export const useSaveQueryAsDataset = () => {
     state => state.configuration.contentsUrl || state.configuration.runtimesUrl,
   );
 
-  return useMutation<
+  return useSessionMutation<
     DatasetRevision,
     Error,
     { queryUid: string; datasetUid: string; path: string }
@@ -1616,7 +1617,7 @@ export const useCreateDatasourceQueryTicket = () => {
     state => state.configuration.contentsUrl || state.configuration.runtimesUrl,
   );
 
-  return useMutation<
+  return useSessionMutation<
     CapabilityTicket,
     Error,
     { queryUid: string; request?: CapabilityTicketRequest }
@@ -1673,7 +1674,7 @@ export const useDataserverAction = () => {
     state => state.configuration.contentsUrl || state.configuration.runtimesUrl,
   );
 
-  return useMutation<
+  return useSessionMutation<
     DataServerStatus,
     Error,
     { sourceUid: string; action: DataserverTransition }
@@ -1704,7 +1705,7 @@ export const useTestDataserver = () => {
     state => state.configuration.contentsUrl || state.configuration.runtimesUrl,
   );
 
-  return useMutation<DataServerConnectivity, Error, string>({
+  return useSessionMutation<DataServerConnectivity, Error, string>({
     mutationFn: sourceUid =>
       testDataserver(token ?? '', sourceUid, contentsUrl),
   });
@@ -1718,20 +1719,22 @@ export const useRotateDataserverIdentity = () => {
     state => state.configuration.contentsUrl || state.configuration.runtimesUrl,
   );
 
-  return useMutation<IssuedIdentity, Error, { sourceUid: string; csr: string }>(
-    {
-      mutationFn: ({ sourceUid, csr }) =>
-        rotateDataserverIdentity(token ?? '', sourceUid, { csr }, contentsUrl),
-      onSuccess: (_identity, { sourceUid }) => {
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.contents.dataserverStatus(sourceUid),
-        });
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.contents.source(sourceUid),
-        });
-      },
+  return useSessionMutation<
+    IssuedIdentity,
+    Error,
+    { sourceUid: string; csr: string }
+  >({
+    mutationFn: ({ sourceUid, csr }) =>
+      rotateDataserverIdentity(token ?? '', sourceUid, { csr }, contentsUrl),
+    onSuccess: (_identity, { sourceUid }) => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.contents.dataserverStatus(sourceUid),
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.contents.source(sourceUid),
+      });
     },
-  );
+  });
 };
 
 // --- The folders mounted into a Runtime that is already running -------------
@@ -1771,7 +1774,7 @@ export const useAttachRuntimeMounts = () => {
   const token = useIAMStore(state => state.token);
   const runtimesUrl = useCoreStore(state => state.configuration.runtimesUrl);
   const queryClient = useQueryClient();
-  return useMutation<RuntimeMounts, Error, string>({
+  return useSessionMutation<RuntimeMounts, Error, string>({
     mutationFn: runtimeName =>
       attachRuntimeMounts(token ?? '', runtimeName, runtimesUrl),
     onSuccess: (_data, runtimeName) => {
@@ -1792,7 +1795,7 @@ export const useDetachRuntimeMount = () => {
   const token = useIAMStore(state => state.token);
   const runtimesUrl = useCoreStore(state => state.configuration.runtimesUrl);
   const queryClient = useQueryClient();
-  return useMutation<
+  return useSessionMutation<
     RuntimeMounts,
     Error,
     { runtimeName: string; target: string }
