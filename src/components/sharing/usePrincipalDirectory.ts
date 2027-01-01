@@ -137,7 +137,6 @@ export type PrincipalDirectory = {
 };
 
 export function usePrincipalDirectory({
-  isOpen,
   iamUrl,
   token,
   kinds,
@@ -145,7 +144,6 @@ export function usePrincipalDirectory({
   userUids,
   teamUids,
 }: {
-  isOpen: boolean;
   iamUrl?: string;
   token?: string;
   kinds: readonly PrincipalKind[];
@@ -173,7 +171,7 @@ export function usePrincipalDirectory({
   const askedTeams = useRef<Set<string>>(new Set());
   const searchSerial = useRef(0);
 
-  const enabled = Boolean(isOpen && iamUrl && token);
+  const enabled = Boolean(iamUrl && token);
   const kindsKey = useMemo(() => kinds.join('|'), [kinds]);
   const headers = useMemo(
     () => ({
@@ -208,24 +206,6 @@ export function usePrincipalDirectory({
     },
     [],
   );
-
-  // Closed: nothing is kept for the next resource.
-  useEffect(() => {
-    if (isOpen) {
-      return;
-    }
-    setCache({});
-    setShareable([]);
-    setResults([]);
-    setResultsFor('');
-    setIsSearching(false);
-    setSearchError(null);
-    setReading({});
-    setSettled('');
-    setSuggested(false);
-    askedUsers.current = new Set();
-    askedTeams.current = new Set();
-  }, [isOpen]);
 
   // The principals the person can share with: the suggestions.
   useEffect(() => {

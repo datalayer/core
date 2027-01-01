@@ -101,6 +101,7 @@ import {
   type SharingInvite,
   type SharingLink,
 } from './sharingModel';
+import { useToast } from '../../hooks/useToast';
 import { usePrincipalDirectory } from './usePrincipalDirectory';
 
 export type ShareAccessComponentProps = {
@@ -187,6 +188,33 @@ const SUGGESTIONS_SHOWN = 8;
 const DEFAULT_LINK_DAYS = 30;
 
 type Confirmed = { access: AccessByLevel; public: boolean };
+
+/** Where a sharing is read and saved: an address, or a transport. */
+type SharingSource = string | ShareAccessTransport;
+
+/**
+ * The saves not answered yet, by source. They outlive the panel that sent
+ * them: one opened again on the same resource reads after them, never the
+ * sharing as it was before.
+ */
+const savesInFlight = new Map<SharingSource, Promise<void>>();
+
+const transportKeys = new WeakMap<ShareAccessTransport, string>();
+let transportCount = 0;
+
+/** One key for each resource a panel may be on. */
+const keyOfSource = (source: SharingSource | undefined): string => {
+  if (source === undefined || typeof source === 'string') {
+    return `address:${source ?? ''}`;
+  }
+  let key = transportKeys.get(source);
+  if (!key) {
+    transportCount += 1;
+    key = `transport:${transportCount}`;
+    transportKeys.set(source, key);
+  }
+  return key;
+};
 
 /** Somebody or something picked in the field, not added yet. */
 type Picked =
@@ -298,8 +326,26 @@ function Problem({
   );
 }
 
-export function ShareAccessComponent({
-  isOpen,
+/**
+ * The share panel: one for each resource and each opening. Another resource
+ * is another panel, so nothing read, edited or still being saved for one can
+ * be shown on, or written to, the next.
+ */
+export function ShareAccessComponent(
+  props: ShareAccessComponentProps,
+): JSX.Element | null {
+  const { isOpen, transport, requestUrl, allowInvites, allowLinks } = props;
+  if ((allowInvites || allowLinks) && transport) {
+    throw new Error(
+      'Invites and links are sent to the sharing address: give requestUrl, not a transport.',
+    );
+  }
+  return isOpen ? (
+    <SharePanel key={keyOfSource(transport ?? requestUrl)} {...props} />
+  ) : null;
+}
+
+function SharePanel({
   requestUrl,
   transport,
   resourceLabel,
@@ -320,7 +366,7 @@ export function ShareAccessComponent({
   allowInvites = false,
   allowLinks = false,
   onClose,
-}: ShareAccessComponentProps): JSX.Element | null {
+}: ShareAccessComponentProps): JSX.Element {
   const { token, user } = useIAMStore();
   const { configuration } = useCoreStore();
   const online = useOnline();
@@ -370,10 +416,9 @@ export function ShareAccessComponent({
   const [copied, setCopied] = useState<string | null>(null);
 
   // ----- Refs -----
-  // What the sharing was last asked from (the transport, or the URL): a load
-  // is started once per source, and started again when the source changes or
-  // when the load in flight was dropped before it answered.
-  const loadedSourceRef = useRef<ShareAccessTransport | string | null>(null);
+  // Whether the sharing was asked for: once, and again when the load in
+  // flight was dropped before it answered.
+  const askedRef = useRef(false);
   const levelsRef = useRef(levels);
   levelsRef.current = levels;
   const allowPublicRef = useRef(allowPublic);
@@ -389,6 +434,11 @@ export function ShareAccessComponent({
   const latestRef = useRef<Confirmed>({ access, public: isPublic });
   latestRef.current = { access, public: isPublic };
   const savingRef = useRef(false);
+  // Whether the panel is gone: a refusal is then said elsewhere.
+  const leftRef = useRef(false);
+  const { enqueueToast } = useToast();
+  const toastRef = useRef(enqueueToast);
+  toastRef.current = enqueueToast;
   const inputRef = useRef<HTMLInputElement | null>(null);
   const addRef = useRef<HTMLDivElement | null>(null);
   const timersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
@@ -462,7 +512,6 @@ export function ShareAccessComponent({
     [aclEntries],
   );
   const directory = usePrincipalDirectory({
-    isOpen,
     iamUrl,
     token,
     kinds: principalKinds,
@@ -545,50 +594,21 @@ export function ShareAccessComponent({
     [remember],
   );
 
-  // ----- Read on open, forget on close -----
+  // ----- Read once -----
   useEffect(() => {
-    if (isOpen) {
-      setAddLevel(defaultAccessLevel);
-    }
-  }, [isOpen, defaultAccessLevel]);
+    setAddLevel(defaultAccessLevel);
+  }, [defaultAccessLevel]);
 
   useEffect(() => {
-    if (!isOpen) {
-      loadedSourceRef.current = null;
-      confirmedRef.current = null;
-      sentRef.current = null;
-      setPhase('idle');
-      setLoadError(null);
-      setNotManaged(null);
-      setOwners([]);
-      setIsPublic(false);
-      setBoundary(null);
-      setExternalUserUids([]);
-      setInherited([]);
-      setInvites([]);
-      setLinks([]);
-      setQuery('');
-      setPicked(null);
-      setIsListOpen(false);
-      setConfirming(null);
-      setShowAll(false);
-      setHighlighted(null);
-      setSaveState('idle');
-      setSaveError(null);
-      setInviteError(null);
-      setLinkError(null);
-      setCopied(null);
-      return;
-    }
     if (!canRequest) {
+      askedRef.current = false;
       setPhase('idle');
       return;
     }
-    const source = transport ?? requestUrl ?? null;
-    if (loadedSourceRef.current === source) {
+    if (askedRef.current) {
       return;
     }
-    loadedSourceRef.current = source;
+    askedRef.current = true;
 
     let cancelled = false;
     let settled = false;
@@ -609,6 +629,13 @@ export function ShareAccessComponent({
       setNotManaged(null);
       setLoadError(null);
       try {
+        const unsaved = savesInFlight.get((transport ?? requestUrl)!);
+        if (unsaved) {
+          await unsaved;
+          if (cancelled) {
+            return;
+          }
+        }
         const response = transport
           ? null
           : await fetch(requestUrl!, {
@@ -662,17 +689,16 @@ export function ShareAccessComponent({
     return () => {
       cancelled = true;
       // A load dropped before it answered is thrown away: the next run has
-      // to ask again. The once-per-open guard is reset, or any re-render
+      // to ask again. The ask-once guard is reset, or any re-render
       // that re-runs this effect mid-flight (the resource's name arriving,
       // say) would leave the panel reading for good.
-      if (!settled && loadedSourceRef.current === source) {
-        loadedSourceRef.current = null;
+      if (!settled) {
+        askedRef.current = false;
       }
     };
     // Only what decides the request: the label and the levels are read
     // through refs, so a parent's re-render does not drop a load in flight.
   }, [
-    isOpen,
     canRequest,
     requestUrl,
     transport,
@@ -683,7 +709,7 @@ export function ShareAccessComponent({
   ]);
 
   const readAgain = useCallback(() => {
-    loadedSourceRef.current = null;
+    askedRef.current = false;
     setReloads(count => count + 1);
   }, []);
 
@@ -727,10 +753,7 @@ export function ShareAccessComponent({
   );
 
   /** Send the latest state; a change made meanwhile goes right after. */
-  const flush = useCallback(async () => {
-    if (savingRef.current) {
-      return;
-    }
+  const save = useCallback(async () => {
     savingRef.current = true;
     setSaveState('saving');
     try {
@@ -752,6 +775,13 @@ export function ShareAccessComponent({
         error instanceof Error && error.message
           ? error.message
           : `The sharing of this ${whatRef.current} could not be changed.`;
+      if (leftRef.current) {
+        toastRef.current(
+          `A change to who has access to this ${whatRef.current} was not saved. ${message}`,
+          { variant: 'error' },
+        );
+        return;
+      }
       // Back to what the service last agreed to: the panel never shows a
       // share that is not there.
       const confirmed = confirmedRef.current;
@@ -775,6 +805,19 @@ export function ShareAccessComponent({
     }
   }, [send, forAMoment]);
 
+  const flush = useCallback(() => {
+    if (savingRef.current) {
+      return;
+    }
+    const source = (transport ?? requestUrl)!;
+    const saving = save().finally(() => {
+      if (savesInFlight.get(source) === saving) {
+        savesInFlight.delete(source);
+      }
+    });
+    savesInFlight.set(source, saving);
+  }, [save, transport, requestUrl]);
+
   useEffect(() => {
     if (!canManage || !canRequest || sentRef.current === null) {
       return;
@@ -782,9 +825,30 @@ export function ShareAccessComponent({
     if (JSON.stringify({ access, public: isPublic }) === sentRef.current) {
       return;
     }
-    const timer = setTimeout(() => void flush(), SAVE_SETTLES_MS);
+    const timer = setTimeout(flush, SAVE_SETTLES_MS);
     return () => clearTimeout(timer);
   }, [access, isPublic, canManage, canRequest, flush]);
+
+  // Closed, or moved to another resource, before the change settled: it is
+  // sent now. Access taken away is never given back by closing quickly.
+  const leaveRef = useRef<() => void>(() => undefined);
+  leaveRef.current = () => {
+    if (
+      canManage &&
+      canRequest &&
+      sentRef.current !== null &&
+      JSON.stringify(latestRef.current) !== sentRef.current
+    ) {
+      flush();
+    }
+  };
+  useEffect(() => {
+    leftRef.current = false;
+    return () => {
+      leftRef.current = true;
+      leaveRef.current();
+    };
+  }, []);
 
   // ----- Changes -----
   const highlight = useCallback(
@@ -953,17 +1017,25 @@ export function ShareAccessComponent({
       setLinkError(null);
       setConfirming(null);
       try {
-        for (const id of ids) {
-          const response = await fetch(
-            `${requestUrl}/links/${encodeURIComponent(id)}`,
-            authorized({ method: 'DELETE' }),
-          );
-          if (!response.ok) {
-            throw new Error(
-              await refusalOf(response, 'The link could not be turned off.'),
+        // All at once, and each on its own: one that is refused does not
+        // leave the others open.
+        const turnedOff = await Promise.allSettled(
+          ids.map(async id => {
+            const response = await fetch(
+              `${requestUrl}/links/${encodeURIComponent(id)}`,
+              authorized({ method: 'DELETE' }),
             );
-          }
-          setLinks(previous => previous.filter(link => link.id !== id));
+            if (!response.ok) {
+              throw new Error(
+                await refusalOf(response, 'The link could not be turned off.'),
+              );
+            }
+            setLinks(previous => previous.filter(link => link.id !== id));
+          }),
+        );
+        const refused = turnedOff.find(one => one.status === 'rejected');
+        if (refused) {
+          throw refused.reason;
         }
         setSaveState('saved');
         forAMoment('saved', () => setSaveState('idle'));
@@ -1180,16 +1252,6 @@ export function ShareAccessComponent({
     document.addEventListener('mousedown', outsideOf);
     return () => document.removeEventListener('mousedown', outsideOf);
   }, [isListOpen]);
-
-  if ((allowInvites || allowLinks) && transport) {
-    throw new Error(
-      'Invites and links are sent to the sharing address: give requestUrl, not a transport.',
-    );
-  }
-
-  if (!isOpen) {
-    return null;
-  }
 
   // ----- Drawing -----
   const listId = `${ids}-suggestions`;
@@ -1864,10 +1926,12 @@ export function ShareAccessComponent({
       if (links.length === 0) {
         void createLink(DEFAULT_LINK_DAYS);
       }
-    } else if (isPublic) {
-      setIsPublic(false);
     } else {
-      setConfirming({ what: 'links-off' });
+      setIsPublic(false);
+      // Its links open it too: restricted is asked of them as well.
+      if (links.length > 0) {
+        setConfirming({ what: 'links-off' });
+      }
     }
   };
   const copyButton = (name: string, url: string, primary = false) => (
