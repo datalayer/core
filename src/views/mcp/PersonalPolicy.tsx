@@ -191,7 +191,7 @@ export const PersonalPolicy = ({
     setRefusal('');
     setConflict('');
     save.mutate(
-      { rules, expectedVersion: layer.data?.version },
+      { rules, expectedVersion: layer.data?.version ?? -1 },
       {
         onSuccess: () =>
           enqueueToast('Saved. It applies to your next call.', {
@@ -224,7 +224,7 @@ export const PersonalPolicy = ({
   }
 
   return (
-    <Box display="grid" gap={3} minWidth={0} maxWidth="52rem">
+    <Box display="grid" gap={3} minWidth={0}>
       {showTitle && (
         <Box>
           <Heading as="h2" sx={{ fontSize: 3, mb: 1 }}>

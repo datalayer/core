@@ -74,6 +74,8 @@ export type PrincipalDescriptor = {
   avatarUrl?: string;
   avatarIcon?: string;
   banner?: string;
+  /** A person's one emoji, shown beside their name; empty when unset. */
+  emoji?: string;
 };
 
 export type PrincipalProps = {
@@ -87,6 +89,11 @@ export type PrincipalProps = {
    * display name resolves. Defaults to {@link DEFAULT_PLACEHOLDER_MAX_LENGTH}.
    */
   placeholderMaxLength?: number;
+  /**
+   * The widest the name may be, in pixels: a longer name is cut with an
+   * ellipsis on one line, whole in its tooltip. Unset, it wraps as it needs.
+   */
+  nameMaxWidth?: number;
   sx?: any;
 };
 
@@ -97,6 +104,7 @@ export const Principal: React.FC<PrincipalProps> = ({
   gap = 2,
   square = false,
   placeholderMaxLength = DEFAULT_PLACEHOLDER_MAX_LENGTH,
+  nameMaxWidth,
   sx,
 }) => {
   const {
@@ -211,6 +219,7 @@ export const Principal: React.FC<PrincipalProps> = ({
       avatarUrl: profile.avatar_url,
       avatarIcon: profile.avatar_icon_s || profile.avatar_icon,
       banner: profile.banner_s || profile.banner,
+      emoji: profile.emoji || '',
       origin: profile.origin,
       email: profile.email,
     };
@@ -356,6 +365,12 @@ export const Principal: React.FC<PrincipalProps> = ({
     avatarIcon:
       principal.avatarIcon || (hydratedEntity as any)?.avatarIcon || undefined,
     banner: principal.banner || (hydratedEntity as any)?.banner || undefined,
+    // `''` is an answer: the person has no emoji, or has cleared it. What IAM
+    // says now comes before what the caller holds, which may be older.
+    emoji:
+      (hydratedEntity as any)?.emoji ??
+      principal.emoji ??
+      cachedPrincipal?.emoji,
     firstName:
       principal.firstName ||
       (hydratedEntity as any)?.firstName ||
@@ -405,6 +420,7 @@ export const Principal: React.FC<PrincipalProps> = ({
       avatarUrl: resolvedPrincipal.avatarUrl,
       avatarIcon: resolvedPrincipal.avatarIcon,
       banner: resolvedPrincipal.banner,
+      emoji: resolvedPrincipal.emoji,
       organizationHandle: teamOrganizationHandleResolved,
       organizationName: teamOrganizationNameResolved,
       memberCount: teamMemberCount,
@@ -453,10 +469,12 @@ export const Principal: React.FC<PrincipalProps> = ({
         origin={resolvedPrincipal.origin}
         avatarUrl={resolvedPrincipal.avatarUrl}
         avatar={resolvedPrincipal.avatarIcon}
+        emoji={resolvedPrincipal.emoji}
         organizationName={teamOrganizationNameResolved}
         memberCount={teamMemberCount}
         isPublic={resolvedIsPublic}
         isAdmin={isAdmin}
+        nameMaxWidth={nameMaxWidth}
       />
     </Box>
   );

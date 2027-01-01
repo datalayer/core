@@ -12,8 +12,10 @@ export const newUserMock = (firstName?: string, lastName?: string) => {
     firstName ?? uniqueNamesGenerator({ dictionaries: [names] });
   const mockLastName =
     lastName ?? uniqueNamesGenerator({ dictionaries: [names] });
+  const uid = newUlid();
   const user: IUser = {
-    id: newUlid(),
+    id: uid,
+    uid,
     handle: uniqueNamesGenerator({ dictionaries: [animals] }).toLowerCase(),
     email: mockFistName + '@datalayer.test',
     firstName: mockFistName,

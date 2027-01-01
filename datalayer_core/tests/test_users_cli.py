@@ -134,11 +134,11 @@ def test_create_asks_for_the_password_when_not_given(
     assert "01USER" in answer.stdout and "secret-word-1" not in answer.stdout
 
 
-def test_credits_add_reads_the_balance_and_sets_it_plus_the_amount(
+def test_credits_add_reads_the_balance_and_sends_the_amount(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """
-    --add reads the balance by handle, then sets balance plus amount.
+    add reads the balance by handle, then sends the amount: IAM adds what it is sent.
     """
     calls: list[tuple[str, str, Any]] = []
 
@@ -153,7 +153,7 @@ def test_credits_add_reads_the_balance_and_sets_it_plus_the_amount(
 
     def put(url: str, **kwargs: Any) -> _Response:
         """
-        The balance written.
+        The change sent.
         """
         calls.append(("PUT", url, kwargs["json"]))
         return _Response(200, {"success": True})
@@ -169,7 +169,7 @@ def test_credits_add_reads_the_balance_and_sets_it_plus_the_amount(
     assert calls == [
         ("GET", "https://iam.test/api/iam/v1/users/public/datalayer-demo", None),
         ("GET", credits_url, None),
-        ("PUT", credits_url, {"credits": pytest.approx(4189.14)}),
+        ("PUT", credits_url, {"credits": pytest.approx(500.0)}),
     ]
     assert "now 4,189.14" in answer.stdout
 
@@ -201,6 +201,8 @@ def test_credits_shows_the_balance_by_uid_without_writing(
     [
         ["add", "01M4BDHQWKVGT55RS5AQPC430T", "0"],
         ["add", "01M4BDHQWKVGT55RS5AQPC430T", "--", "-1"],
+        ["remove", "01M4BDHQWKVGT55RS5AQPC430T", "0"],
+        ["remove", "01M4BDHQWKVGT55RS5AQPC430T", "--", "-1"],
         ["set", "01M4BDHQWKVGT55RS5AQPC430T", "--", "-3"],
     ],
 )
@@ -208,7 +210,7 @@ def test_credits_refuses_unclear_amounts(
     monkeypatch: pytest.MonkeyPatch, args: list[str]
 ) -> None:
     """
-    A zero or negative amount to add, or a negative balance, is refused before any call.
+    A zero or negative amount to add or remove, or a negative balance, is refused before any call.
     """
     monkeypatch.setattr(users, "DatalayerClient", _Client)
     monkeypatch.setattr(
@@ -218,9 +220,82 @@ def test_credits_refuses_unclear_amounts(
     assert answer.exit_code == 1
 
 
-def test_credits_set_writes_the_balance(monkeypatch: pytest.MonkeyPatch) -> None:
+def _credits_written(
+    monkeypatch: pytest.MonkeyPatch, args: list[str], balance: float = 12.5
+) -> tuple[Any, list[Any]]:
     """
-    set reads the balance, then writes the one given.
+    The command run against an account of `balance` credits: its answer, and what it sent.
+    """
+    written: list[Any] = []
+    monkeypatch.setattr(users, "DatalayerClient", _Client)
+    monkeypatch.setattr(
+        users.requests,
+        "get",
+        lambda url, **kwargs: _Response(200, {"credits": {"credits": balance}}),
+    )
+
+    def put(url: str, **kwargs: Any) -> _Response:
+        written.append(kwargs["json"])
+        return _Response(200, {})
+
+    monkeypatch.setattr(users.requests, "put", put)
+    answer = CliRunner().invoke(
+        users.app, ["credits", *args[:1], "01M4BDHQWKVGT55RS5AQPC430T", *args[1:]]
+    )
+    return answer, written
+
+
+def test_credits_remove_sends_the_amount_as_a_negative_change(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    remove sends the amount below zero, and says the balance it leaves.
+    """
+    answer, written = _credits_written(monkeypatch, ["remove", "2.5"])
+    assert answer.exit_code == 0, answer.stdout
+    assert written == [{"credits": -2.5}]
+    assert "now 10.00" in " ".join(answer.stdout.split())
+
+
+def test_credits_remove_refuses_more_than_the_balance(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    An account is not left with less than zero: nothing is sent.
+    """
+    answer, written = _credits_written(monkeypatch, ["remove", "13"])
+    assert answer.exit_code == 1
+    assert written == []
+    assert "cannot be removed" in " ".join(answer.stdout.split())
+
+
+def test_credits_set_lower_sends_a_negative_change(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    set to less than the balance removes what separates them.
+    """
+    answer, written = _credits_written(monkeypatch, ["set", "2.5"])
+    assert answer.exit_code == 0, answer.stdout
+    assert written == [{"credits": -10.0}]
+
+
+def test_credits_set_to_the_balance_sends_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    set to the balance it has changes nothing.
+    """
+    answer, written = _credits_written(monkeypatch, ["set", "12.5"])
+    assert answer.exit_code == 0, answer.stdout
+    assert written == []
+
+
+def test_credits_set_sends_what_separates_the_balance_from_the_one_given(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    set reads the balance, then sends the change that reaches the one given.
     """
     written: list[Any] = []
     monkeypatch.setattr(users, "DatalayerClient", _Client)
@@ -239,7 +314,7 @@ def test_credits_set_writes_the_balance(monkeypatch: pytest.MonkeyPatch) -> None
         users.app, ["credits", "set", "01M4BDHQWKVGT55RS5AQPC430T", "1000"]
     )
     assert answer.exit_code == 0, answer.stdout
-    assert written == [{"credits": 1000.0}]
+    assert written == [{"credits": 987.5}]
     assert "now 1,000.00" in " ".join(answer.stdout.split())
 
 
@@ -377,3 +452,196 @@ def test_ls_says_when_nobody_matches(monkeypatch: pytest.MonkeyPatch) -> None:
 
     assert answer.exit_code == 0
     assert "No users." in answer.stdout
+
+
+def test_credits_show_says_what_reservations_hold_by_cluster_and_state(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    The balance, what is held and free, and the open reservations by cluster and state.
+    """
+    answered = {
+        "credits": {"credits": 100.0},
+        "held": 55.0,
+        "available": 45.0,
+        "reservations": [
+            {"uid": "01A", "credits": 30.0, "cluster": "run1", "state": "running"},
+            {"uid": "01B", "credits": 20.0, "cluster": "r1", "state": "running"},
+            {"uid": "01C", "credits": 5.0, "cluster": "r1", "state": "running"},
+        ],
+    }
+    monkeypatch.setattr(users, "DatalayerClient", _Client)
+    monkeypatch.setattr(
+        users.requests, "get", lambda url, **kwargs: _Response(200, answered)
+    )
+    answer = CliRunner().invoke(
+        users.app, ["credits", "show", "01M4BDHQWKVGT55RS5AQPC430T"]
+    )
+    said = " ".join(answer.stdout.split())
+    assert answer.exit_code == 0, answer.stdout
+    assert "100.00 credits" in said
+    assert "55.00 held by 3 open reservations, 45.00 free." in said
+    assert "r1, running: 2 reservations, 25.00 credits" in said
+    assert "run1, running: 1 reservations, 30.00 credits" in said
+    assert "01B" not in said
+    listed = CliRunner().invoke(
+        users.app,
+        ["credits", "show", "01M4BDHQWKVGT55RS5AQPC430T", "--reservations"],
+    )
+    assert "01B" in listed.stdout
+
+
+_TARGET = "01M4BDHQWKVGT55RS5AQPC430T"
+
+
+def _posting(monkeypatch: pytest.MonkeyPatch, response: _Response) -> list[Any]:
+    """
+    Every POST the command sends, answered with `response`.
+    """
+    sent: list[Any] = []
+
+    def post(url: str, **kwargs: Any) -> _Response:
+        sent.append((url, kwargs.get("json")))
+        return response
+
+    monkeypatch.setattr(users, "DatalayerClient", _Client)
+    monkeypatch.setattr(users.requests, "post", post)
+    return sent
+
+
+_SUSPENDED = {
+    "success": True,
+    "message": "The account is suspended.",
+    "suspension": {
+        "uid": _TARGET,
+        "suspended_ts_dt": "2026-12-18T10:00:00Z",
+        "already_suspended": False,
+        "organizations_suspended": ["01ORGALONE"],
+        "organizations_not_suspended": [
+            {"uid": "01ORGSHARED", "why": "Another member owns it too."}
+        ],
+        "revoked": {"api_keys": 3, "oauth_grants": 2, "service_agents": ["01SA"]},
+        "running": [
+            {
+                "account_uid": _TARGET,
+                "resource_uid": "01RUNTIME",
+                "resource_type": "runtime",
+                "resource_given_name": "notebook",
+                "cluster": "run1",
+            }
+        ],
+    },
+}
+
+
+def test_suspend_posts_the_reason_and_says_what_was_done(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sent = _posting(monkeypatch, _Response(200, _SUSPENDED))
+    answer = CliRunner().invoke(
+        users.app,
+        ["suspend", _TARGET, "--reason", "abuse of the free tier", "--yes"],
+        env={"COLUMNS": "160"},
+    )
+    said = " ".join(answer.stdout.split())
+    assert answer.exit_code == 0, answer.stdout
+    assert sent == [
+        (
+            f"https://iam.test/api/iam/v1/users/{_TARGET}/suspend",
+            {"reason": "abuse of the free tier"},
+        )
+    ]
+    assert "is suspended since 2026-12-18T10:00:00Z" in said
+    assert "Revoked: 3 API keys, 2 OAuth grants, 1 service agents." in said
+    assert "Organizations suspended: 01ORGALONE." in said
+    assert "01ORGSHARED" in said and "01RUNTIME" in said
+    assert "terminate them separately" in said
+    assert "token-never-printed" not in said
+
+
+def test_suspend_asks_for_confirmation_and_sends_nothing_when_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sent = _posting(monkeypatch, _Response(200, _SUSPENDED))
+    answer = CliRunner().invoke(
+        users.app, ["suspend", _TARGET, "--reason", "abuse"], input="n\n"
+    )
+    assert answer.exit_code == 0
+    assert sent == []
+
+
+def test_suspend_needs_a_reason(monkeypatch: pytest.MonkeyPatch) -> None:
+    sent = _posting(monkeypatch, _Response(200, _SUSPENDED))
+    missing = CliRunner().invoke(users.app, ["suspend", _TARGET, "--yes"])
+    blank = CliRunner().invoke(
+        users.app, ["suspend", _TARGET, "--reason", "  ", "--yes"]
+    )
+    assert missing.exit_code != 0 and blank.exit_code == 1
+    assert sent == []
+
+
+def test_suspend_prints_iams_refusal_and_exits_1(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _posting(
+        monkeypatch,
+        _Response(
+            400, {"detail": "An administrator does not suspend their own account."}
+        ),
+    )
+    answer = CliRunner().invoke(
+        users.app, ["suspend", _TARGET, "--reason", "abuse", "--yes"]
+    )
+    assert answer.exit_code == 1
+    assert "does not suspend their own account" in answer.stdout
+
+
+def test_unsuspend_says_revoked_credentials_stay_revoked(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sent = _posting(
+        monkeypatch,
+        _Response(
+            200,
+            {
+                "success": True,
+                "suspension": {
+                    "uid": _TARGET,
+                    "organizations_unsuspended": ["01ORGALONE"],
+                },
+            },
+        ),
+    )
+    answer = CliRunner().invoke(users.app, ["unsuspend", _TARGET])
+    said = " ".join(answer.stdout.split())
+    assert answer.exit_code == 0, answer.stdout
+    assert sent == [(f"https://iam.test/api/iam/v1/users/{_TARGET}/unsuspend", None)]
+    assert "is unsuspended" in said and "01ORGALONE" in said
+    assert "Revoked credentials are not restored" in said
+
+
+def test_unsuspend_prints_iams_refusal_and_exits_1(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _posting(monkeypatch, _Response(400, {"detail": "This account is not suspended."}))
+    answer = CliRunner().invoke(users.app, ["unsuspend", _TARGET])
+    assert answer.exit_code == 1
+    assert "This account is not suspended." in answer.stdout
+
+
+def test_ls_shows_a_suspended_account(monkeypatch: pytest.MonkeyPatch) -> None:
+    found = {
+        "data": {
+            "users": [
+                {
+                    "uid": "01ADA",
+                    "handle_s": "ada",
+                    "suspended_ts_dt": "2026-12-18T10:00:00Z",
+                }
+            ]
+        }
+    }
+    _searching(monkeypatch, _Response(200, found))
+    answer = CliRunner().invoke(users.app, ["ls"], env={"COLUMNS": "200"})
+    assert answer.exit_code == 0, answer.stdout
+    assert "suspended since 2026-12-18T10:00:00Z" in " ".join(answer.stdout.split())

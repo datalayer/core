@@ -37,7 +37,7 @@ export const getUserRandomColor = (): string =>
 
 export class User implements IUser {
   id: string;
-  uid?: string;
+  uid: string;
   handle: string;
   email: string;
   firstName: string;
@@ -46,12 +46,16 @@ export class User implements IUser {
   displayName: string;
   friendlyName?: string;
   joinDate?: Date;
+  /** When the account was created (`creation_ts_dt`): in what a platform admin reads. */
+  creationDate?: Date;
   roles: string[];
   credits?: number;
   creditsCustomerId?: string;
   avatarUrl?: string;
   avatarIcon?: string;
   banner?: string;
+  /** The one emoji shown beside the name (`emoji_s`); empty when unset. */
+  emoji?: string;
   /** Whether this account publishes what it orbits, on its public profile. */
   showOrbits?: boolean;
   origin?: string;
@@ -59,15 +63,17 @@ export class User implements IUser {
   iamProviders: Array<IIAMProviderLinked>;
   settings: IUserSettings;
   unsubscribedFromOutbounds: boolean;
-  mfaUrl?: string;
+  /** When the authenticator app was enrolled; absent when it is not. */
+  mfaEnrolledAt?: string;
   onboarding: IUserOnboarding;
   linkedContactId?: string;
   events: Array<IUserEvent>;
   subscription?: IUserSubscription;
 
   constructor(u: any) {
-    this.id = u.uid || u.id;
-    this.uid = u.uid || u.id;
+    // The view model keeps an `id` of its own; both come from the record's uid.
+    this.id = u.uid;
+    this.uid = u.uid;
     this.handle = u.handle_s;
     this.email = u.email_s;
     this.firstName = u.first_name_t;
@@ -80,9 +86,13 @@ export class User implements IUser {
     this.avatarUrl = u.avatar_url_s;
     this.avatarIcon = u.avatar_icon_s ?? u.avatarIcon;
     this.banner = u.banner_s ?? u.banner;
+    this.emoji = u.emoji_s ?? u.emoji ?? '';
     this.showOrbits = Boolean(u.show_orbits_b ?? u.showOrbits ?? false);
     this.origin = u.origin_s;
     this.joinDate = u.join_ts_dt ? new Date(u.join_ts_dt) : undefined;
+    this.creationDate = u.creation_ts_dt
+      ? new Date(u.creation_ts_dt)
+      : undefined;
     this.credits = u.credits_i ? Number(u.credits_i) : 0;
     this.creditsCustomerId = u.stripe_customer_id_s;
     this.roles = u.roles_ss ?? [];
@@ -93,7 +103,7 @@ export class User implements IUser {
     ).map(asIAMProviderLinked);
     this.settings = new UserSettings(u.settings ?? {});
     this.unsubscribedFromOutbounds = u.unsubscribed_from_outbounds_b ?? false;
-    this.mfaUrl = u.mfa_url_s;
+    this.mfaEnrolledAt = u.mfa_enrolled_ts_dt ?? undefined;
     this.onboarding = userOnboardingOf(u.onboarding);
     this.linkedContactId = u.linked_contact_uid;
     this.subscription = u.subscription;
@@ -128,19 +138,23 @@ export type IBaseUser = {
   displayName: string;
   friendlyName?: string;
   joinDate?: Date;
+  /** When the account was created (`creation_ts_dt`): in what a platform admin reads. */
+  creationDate?: Date;
   roles: string[];
   setRoles: (roles: string[]) => void;
 };
 
 export type IUser = IBaseUser & {
   id: string;
-  uid?: string;
+  uid: string;
   handle: string;
   credits?: number;
   creditsCustomerId?: string;
   avatarUrl?: string;
   avatarIcon?: string;
   banner?: string;
+  /** The one emoji shown beside the name (`emoji_s`); empty when unset. */
+  emoji?: string;
   /** Whether this account publishes what it orbits, on its public profile. */
   showOrbits?: boolean;
   origin?: string;
@@ -148,7 +162,8 @@ export type IUser = IBaseUser & {
   iamProviders: Array<IIAMProviderLinked>;
   settings: IUserSettings;
   unsubscribedFromOutbounds: boolean;
-  mfaUrl?: string;
+  /** When the authenticator app was enrolled; absent when it is not. */
+  mfaEnrolledAt?: string;
   onboarding: IUserOnboarding;
   linkedContactId?: string;
   events: Array<IUserEvent>;
@@ -176,3 +191,42 @@ export type IUserSubscription = {
 };
 
 export default IUser;
+
+/** An account's second factor, as IAM answers it: never a secret. */
+export type IMFAStatus = {
+  enrolled: boolean;
+  enrolled_at: string | null;
+  /** A secret was shown and still waits for its confirming code. */
+  pending: boolean;
+  /** Until when codes are refused, after too many wrong ones. */
+  locked_until: string | null;
+  /**
+   * Whether the account has a password of its own, which every change to the
+   * second factor asks for. On the person's own read (`GET /mfa`) alone.
+   */
+  has_password?: boolean;
+};
+
+/** What IAM answers once, when an enrolment starts. */
+export type IMFAEnrolment = {
+  secret: string;
+  otpauth_url: string;
+  expires_in: number;
+};
+
+/** How an account signs in, for its page in the administration. */
+export type IUserSignIn = {
+  origin_provider: string | null;
+  /** The provider origin an administrator unlinked the account from. */
+  origin_unlinked: string | null;
+  providers: Array<{
+    name: string;
+    label: string;
+    signs_in: boolean;
+    is_origin: boolean;
+    unlinkable: boolean;
+  }>;
+  has_password: boolean;
+  has_email: boolean;
+  mfa: IMFAStatus;
+};

@@ -39,6 +39,7 @@
  */
 
 import {
+  useInfiniteQuery,
   useQuery,
   useQueries,
   useMutation,
@@ -53,6 +54,7 @@ import {
   IContact,
   IIAMProviderName,
   IIAMToken,
+  IMFAStatus,
   IOrganization,
   IOrganizationMember,
   ISchool,
@@ -62,6 +64,7 @@ import {
   IUser,
   IUserOnboarding,
   IUserSettings,
+  IUserSignIn,
   asContact,
   asInvite,
   asOrganization,
@@ -81,14 +84,24 @@ type ICell = any;
 type ICourse = any;
 type IDocument = any;
 type IDeck = any;
+type IBoard = any;
 type IEnvironment = any;
 type IExercise = any;
 type ILesson = any;
 type INotebook = any;
 type ISpaceItem = any;
 type IStudentItem = any;
+import {
+  BOARD_SPEC_CONTENT_TYPE,
+  parseBoardSpec,
+  stringifyBoardSpec,
+} from './boardSpec';
 import { asSpace } from './cacheConverters';
-import { parseDeckSpec } from './deckSpec';
+import {
+  DECK_SPEC_CONTENT_TYPE,
+  parseDeckSpec,
+  stringifyDeckSpec,
+} from './deckSpec';
 import { libraryAppFieldsOf } from './libraryApp';
 import { unlinkIAMProvider } from './unlinkIAMProvider';
 import { useCoreStore, useIAMStore, profileStore } from '../state';
@@ -128,6 +141,85 @@ export type SavedDeckVideo = {
   /** The deck has been edited since the video was made. */
   stale: boolean;
   expiresIn: number;
+};
+
+/** How something shared reached the caller. */
+export type SharedVia = 'direct' | 'team' | 'organization' | 'space';
+
+/** What the caller may do with something shared with them. */
+export type SharedRole = 'view' | 'update' | 'execute';
+
+/** The types of item a "shared with me" listing may be asked for. */
+export type SharedItemType =
+  'notebook' | 'document' | 'deck' | 'spreadsheet' | 'board';
+
+/** A notebook, document, deck, spreadsheet or board somebody shared with the caller. */
+export type SharedItem = {
+  uid: string;
+  type: SharedItemType;
+  name: string;
+  /** The space it is in, when that space is shared with the caller. */
+  spaceUid: string | null;
+  spaceName: string | null;
+  /** Where its space's pages are: `/<accountHandle>/<spaceHandle>`. */
+  spaceHandle: string | null;
+  accountHandle: string | null;
+  ownerUid: string;
+  ownerHandle: string;
+  updatedAt: string | null;
+  via: SharedVia;
+  role: SharedRole;
+};
+
+/** A space somebody shared with the caller. */
+export type SharedSpace = {
+  uid: string;
+  type: 'space';
+  name: string;
+  handle: string;
+  variant: string;
+  ownerUid: string;
+  ownerHandle: string;
+  organizationHandle: string;
+  teamHandle: string;
+  /** The account its pages are under: its organization, else its owner. */
+  accountHandle: string;
+  updatedAt: string | null;
+  via: Exclude<SharedVia, 'space'>;
+  role: SharedRole;
+};
+
+/** A page of Spacer's `GET /sharing/shared-with-me`. */
+export type SharedWithMePage = {
+  items: SharedItem[];
+  spaces: SharedSpace[];
+  /** `null` after the last page. */
+  nextCursor: string | null;
+  /** How many there are of each type, whatever the page and the type asked. */
+  counts: Record<SharedItemType | 'space', number>;
+};
+
+/** What a "shared with me" listing is narrowed to. */
+export type SharedWithMeScope = {
+  type?: SharedItemType;
+  /** Only what is named with every one of these words. */
+  text?: string;
+  /** The items of a page (50 when left out). */
+  limit?: number;
+};
+
+/**
+ * The users registered per UTC day, over every user
+ * (`GET /api/iam/v1/users/registrations`, a platform admin's): by their join
+ * date, else their account's creation, counted by Solr.
+ */
+export type UserRegistrations = {
+  /** The days someone registered on, in order; a day with none is absent. */
+  days: { day: string; count: number }[];
+  /** Every user. */
+  total: number;
+  /** The users with neither date, whom no day counts. */
+  undated: number;
 };
 
 export type ISearchOpts = {
@@ -215,6 +307,39 @@ const invalidateEverywhere = (
 export const forgetSession = (client: QueryClient): void => {
   client.removeQueries({ type: 'inactive' });
   client.resetQueries({ type: 'active' });
+};
+
+/**
+ * After an artifact is renamed: show its new name wherever it is read.
+ *
+ * An artifact is named in its own family (its detail, the lists of its type),
+ * in the library (`items`) and in the lists of what a space holds
+ * (`['spaces', …, 'items']`). What is on screen is asked again. What is not
+ * is dropped rather than fetched: `refetchOnMount: false` would show it stale
+ * when its page opens, and fetching every dormant list for a rename is a burst
+ * of requests for pages nobody is on. An artifact's `model` is its content,
+ * which a rename does not change.
+ */
+export const refreshRenamedArtifact = (
+  client: QueryClient,
+  family: readonly unknown[],
+): void => {
+  const namesIt = ({ queryKey }: { queryKey: readonly unknown[] }): boolean => {
+    const last = queryKey[queryKey.length - 1];
+    return (
+      (queryKey[0] === family[0] && last !== 'model') ||
+      queryKey[0] === 'items' ||
+      (queryKey[0] === 'spaces' && last === 'items')
+    );
+  };
+  client.removeQueries({
+    // Mounted or being fetched, a query is still waited for.
+    predicate: query =>
+      namesIt(query) &&
+      query.getObserversCount() === 0 &&
+      query.state.fetchStatus === 'idle',
+  });
+  void client.invalidateQueries({ predicate: namesIt });
 };
 
 // ============================================================================
@@ -474,6 +599,7 @@ export const queryKeys = {
       [...queryKeys.users.all(), 'public-profile', handle] as const,
     search: (pattern: string) =>
       [...queryKeys.users.all(), 'search', pattern] as const,
+    registrations: () => [...queryKeys.users.all(), 'registrations'] as const,
     bulk: (userIdsKey: string) =>
       [...queryKeys.users.all(), 'bulk', userIdsKey] as const,
     settings: (userId: string) =>
@@ -582,6 +708,16 @@ export const queryKeys = {
     /** Under the detail: saving the deck refreshes whether it is stale. */
     video: (deckId: string) =>
       [...queryKeys.decks.detail(deckId), 'video'] as const,
+  },
+  // Boards
+  boards: {
+    all: () => ['boards'] as const,
+    details: () => [...queryKeys.boards.all(), 'detail'] as const,
+    detail: (id: string) => [...queryKeys.boards.details(), id] as const,
+    bySpace: (spaceId: string) =>
+      [...queryKeys.boards.all(), 'space', spaceId] as const,
+    model: (boardId: string) =>
+      [...queryKeys.boards.detail(boardId), 'model'] as const,
   },
 
   // Spreadsheets: `@datalayer/cells` workbooks, kept as items of a space.
@@ -731,6 +867,8 @@ export const queryKeys = {
       [...queryKeys.items.all(), 'space', spaceId] as const,
     search: (opts: ISearchOpts) =>
       [...queryKeys.items.all(), 'search', opts] as const,
+    sharedWithMe: (type: string, text: string) =>
+      [...queryKeys.items.all(), 'shared-with-me', type, text] as const,
     // The library: what the home page, the profile pages and "my orbits"
     // read, each invalidated by the mutation that changes it.
     featured: () => [...queryKeys.items.all(), 'featured'] as const,
@@ -866,6 +1004,16 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
     reset: resetDeckUpload,
   } = useUploadForm(`${coreStore.configuration.spacerUrl}/api/spacer/v1/decks`);
 
+  // Hook for board upload/creation
+  const {
+    isLoading: boardUploadLoading,
+    uploadAndSubmit: uploadBoard,
+    progress: boardUploadProgress,
+    reset: resetBoardUpload,
+  } = useUploadForm(
+    `${coreStore.configuration.spacerUrl}/api/spacer/v1/boards`,
+  );
+
   // ============================================================================
   // Transformation Functions (kept from original useCache)
   // Note: These functions use 'any' because they handle dynamic API responses
@@ -882,7 +1030,11 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
     if (!rawStudent) {
       return undefined;
     }
-    const baseUser = asUser(rawStudent) as IStudent;
+    // A student is an enrolment: its person is named in `user_uid`.
+    const baseUser = asUser({
+      ...rawStudent,
+      uid: rawStudent.user_uid,
+    }) as IStudent;
     const studentItems = new Map<string, IStudentItem>();
     const rawItemsSource =
       rawStudent.student_items ??
@@ -898,14 +1050,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
         : [];
 
     rawItems.forEach((studentItem: any) => {
-      const itemId = String(
-        studentItem.item_uid ??
-          studentItem.item_uid_s ??
-          studentItem.itemId ??
-          studentItem.item_id ??
-          studentItem.item_id_s ??
-          '',
-      ).trim();
+      const itemId = String(studentItem.item_uid ?? '').trim();
       if (!itemId) {
         return;
       }
@@ -930,7 +1075,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
           ? ['true', '1', 'yes'].includes(passRaw.toLowerCase())
           : passRaw;
       const mapped: IStudentItem = {
-        id: studentItem.uid ?? studentItem.id,
+        id: studentItem.uid,
         type: 'student_item',
         itemId,
         itemType:
@@ -1007,7 +1152,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
 
   /**
    * Build a minimal {@link IUser} for an item's owner/creator from the
-   * raw fields returned by spacer (`creator_uid_s`/`creator_handle_s`
+   * raw fields returned by spacer (`creator_uid`/`creator_handle_s`
    * and friends). Returns an empty-but-typed user when no creator info
    * is available so the UI hydration hooks (e.g. `useUsersByUids`) can
    * still fill in display data downstream.
@@ -1083,8 +1228,8 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
       license: raw.license_s,
       fileCount: raw.file_count_i,
       totalSize: raw.total_size_l,
-      publicationId: raw.latest_publication_uid_s,
-      revisionId: raw.revision_uid_s,
+      publicationId: raw.latest_publication_uid,
+      revisionId: raw.revision_uid,
       creationDate: raw.creation_ts_dt
         ? new Date(raw.creation_ts_dt)
         : undefined,
@@ -1116,7 +1261,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
       public: raw.is_public_b ?? true,
       connectors: Array.isArray(raw.connectors_ss) ? raw.connectors_ss : [],
       relations: Array.isArray(raw.relations_ss) ? raw.relations_ss : [],
-      publicationId: raw.latest_publication_uid_s,
+      publicationId: raw.latest_publication_uid,
       creationDate: raw.creation_ts_dt
         ? new Date(raw.creation_ts_dt)
         : undefined,
@@ -1161,7 +1306,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
       state: raw.state_s,
       version: raw.version_i,
       runCount: raw.run_count_i,
-      evalsetId: raw.evalset_uid_s,
+      evalsetId: raw.evalset_uid,
       report: raw.report,
       model_s: raw.model_s,
       creationDate: raw.creation_ts_dt
@@ -1188,7 +1333,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
       public: raw.is_public_b ?? true,
       scope: raw.scope_s,
       status: raw.status_s,
-      evalsetId: raw.evalset_uid_s,
+      evalsetId: raw.evalset_uid,
       investigation: raw.investigation,
       model_s: raw.model_s,
       creationDate: raw.creation_ts_dt
@@ -1269,13 +1414,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
   };
 
   const toItemOwner = (raw: any): IUser => {
-    const uid = String(
-      raw?.creator_uid_s ??
-        raw?.creator_uid ??
-        raw?.owner_uid_s ??
-        raw?.owner_uid ??
-        '',
-    ).trim();
+    const uid = String(raw?.creator_uid ?? raw?.owner_uid ?? '').trim();
     const handle = String(
       raw?.creator_handle_s ?? raw?.owner_handle_s ?? '',
     ).trim();
@@ -1303,6 +1442,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
     ).trim();
     return {
       id: uid,
+      uid,
       handle,
       email,
       firstName,
@@ -1356,7 +1496,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
         handle: cl.handle_s,
       },
       organization: {
-        id: cl.organization_uid_s,
+        id: cl.organization_uid,
         handle: cl.organization_handle_s,
       },
     };
@@ -1387,7 +1527,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
         handle: raw_notebook.handle_s,
       },
       organization: {
-        id: raw_notebook.organization_uid_s,
+        id: raw_notebook.organization_uid,
         handle: raw_notebook.organization_handle_s,
       },
     };
@@ -1433,7 +1573,43 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
         handle: raw.handle_s,
       },
       organization: {
-        id: raw.organization_uid_s,
+        id: raw.organization_uid,
+        handle: raw.organization_handle_s,
+      },
+    };
+  };
+
+  /** A board in the detail cache, only a whole one: with its specification. */
+  const seedBoardDetail = (board: IBoard): void => {
+    if ((board as any)?.spec) {
+      queryClient.setQueryData(queryKeys.boards.detail(board.id), board);
+    }
+  };
+
+  const toBoard = (raw: any): IBoard => {
+    const owner = toItemOwner(raw);
+    return {
+      id: raw.uid,
+      type: 'board',
+      name: raw.name_t,
+      description: raw.description_t,
+      tags: Array.isArray(raw.tags_ss) ? raw.tags_ss : [],
+      // YAML, as Spacer stores it.
+      spec: parseBoardSpec(raw.model_s),
+      public: raw.is_public_b ?? false,
+      creationDate: new Date(raw.creation_ts_dt),
+      lastUpdateDate: raw.last_update_ts_dt
+        ? new Date(raw.last_update_ts_dt)
+        : undefined,
+      lastPublicationDate: raw.creation_ts_dt
+        ? new Date(raw.creation_ts_dt)
+        : undefined,
+      owner,
+      space: {
+        handle: raw.handle_s,
+      },
+      organization: {
+        id: raw.organization_uid,
         handle: raw.organization_handle_s,
       },
     };
@@ -1474,7 +1650,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
         handle: raw.handle_s,
       },
       organization: {
-        id: raw.organization_uid_s,
+        id: raw.organization_uid,
         handle: raw.organization_handle_s,
       },
     };
@@ -1502,7 +1678,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
         handle: doc.handle_s,
       },
       organization: {
-        id: doc.organization_uid_s,
+        id: doc.organization_uid,
         handle: doc.organization_handle_s,
       },
     };
@@ -1530,7 +1706,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
         handle: raw_lesson.handle_s,
       },
       organization: {
-        id: raw_lesson.organization_uid_s,
+        id: raw_lesson.organization_uid,
         handle: raw_lesson.organization_handle_s,
       },
       datasets: [],
@@ -1563,7 +1739,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
         handle: ex.handle_s,
       },
       organization: {
-        id: ex.organization_uid_s,
+        id: ex.organization_uid,
         handle: ex.organization_handle_s,
       },
       datasets: [],
@@ -1610,7 +1786,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
         handle: raw_assignment.handle_s,
       },
       organization: {
-        id: raw_assignment.organization_uid_s,
+        id: raw_assignment.organization_uid,
         handle: raw_assignment.organization_handle_s,
       },
     };
@@ -1633,7 +1809,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
         handle: env.handle_s,
       },
       organization: {
-        id: env.organization_uid_s,
+        id: env.organization_uid,
         handle: env.organization_handle_s,
       },
     };
@@ -1716,7 +1892,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
       tags: Array.isArray(raw.tags_ss) ? raw.tags_ss : [],
       licenses: Array.isArray(raw.tags_ss) ? raw.tags_ss : [],
       public: raw.is_public_b ?? true,
-      environmentUid: raw.environment_uid_s || undefined,
+      environmentUid: raw.environment_uid || undefined,
       sizeClass: raw.size_class_s || undefined,
       variants: Array.isArray(raw.variants_ss) ? raw.variants_ss : [],
       versionNumber: numberOrUndefined(raw.version_number_i),
@@ -1791,6 +1967,8 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
       // read no type and no name, and drew itself as a nameless notebook.
       case 'deck':
         return toDeck(item);
+      case 'board':
+        return toBoard(item);
       case 'spreadsheet':
         return toSpreadsheet(item);
       case 'document':
@@ -1837,7 +2015,8 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
         raw_instructor = raw_instructor[0];
       }
       instructor = {
-        id: raw_instructor.uid,
+        id: raw_instructor.user_uid,
+        uid: raw_instructor.user_uid,
         handle: raw_instructor.handle_s,
         email: raw_instructor.email_s,
         firstName: raw_instructor.first_name_t,
@@ -1938,14 +2117,20 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
       mutationFn: async ({
         handle,
         password,
+        mfaCode,
       }: {
+        /** The account's handle, or its email. */
         handle: string;
         password: string;
+        /** The authenticator app's code, once IAM answered `mfa_required`. */
+        mfaCode?: string;
       }) => {
         return requestDatalayer({
           url: `${configuration.iamUrl}/api/iam/v1/login`,
           method: 'POST',
-          body: { handle, password },
+          body: mfaCode
+            ? { handle, password, mfa_code: mfaCode }
+            : { handle, password },
         });
       },
       onSuccess: async resp => {
@@ -1973,6 +2158,8 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
         return requestDatalayer({
           url: `${configuration.iamUrl}/api/iam/v1/logout`,
           method: 'GET',
+          // The page has signed out already when this is asked.
+          acrossSessions: true,
         });
       },
       onSuccess: () => {
@@ -2023,6 +2210,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
         avatarIcon,
         banner,
         showOrbits,
+        emoji,
       }: {
         email: string;
         firstName: string;
@@ -2030,11 +2218,21 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
         avatarIcon?: string;
         banner?: string;
         showOrbits?: boolean;
+        /** One emoji, `''` to clear it, absent to leave it. */
+        emoji?: string;
       }) => {
         return requestDatalayer({
           url: `${configuration.iamUrl}/api/iam/v1/me`,
           method: 'PUT',
-          body: { email, firstName, lastName, avatarIcon, banner, showOrbits },
+          body: {
+            email,
+            firstName,
+            lastName,
+            avatarIcon,
+            banner,
+            showOrbits,
+            emoji,
+          },
         });
       },
       onSuccess: () => {
@@ -2121,7 +2319,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
           const user = users.find((u: IUser) => u.handle === handle);
           if (user) {
             // Populate ID cache
-            queryClient.setQueryData(queryKeys.users.detail(user.id), user);
+            queryClient.setQueryData(queryKeys.users.detail(user.uid), user);
           }
           return user;
         }
@@ -2154,13 +2352,13 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
           if (profile?.uid && profile?.handle) {
             const mappedUser = toUser({
               uid: profile.uid,
-              id: profile.id,
               handle_s: profile.handle,
               first_name_t: profile.first_name,
               last_name_t: profile.last_name,
               avatar_url_s: profile.avatar_url,
               avatar_icon_s: profile.avatar_icon_s,
               banner_s: profile.banner_s,
+              emoji_s: profile.emoji,
               origin_s: profile.origin,
             });
             // Stale seeding (updatedAt: 0): the public profile is a partial
@@ -2168,7 +2366,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
             // entry and be served as the whole truth for the staleTime.
             if (mappedUser) {
               queryClient.setQueryData(
-                queryKeys.users.detail(mappedUser.id),
+                queryKeys.users.detail(mappedUser.uid),
                 mappedUser,
                 { updatedAt: 0 },
               );
@@ -2210,7 +2408,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
             // settings), and a fresh-marked partial would be served as the
             // whole truth for the staleTime. Stale renders and revalidates.
             if (user) {
-              queryClient.setQueryData(queryKeys.users.detail(user.id), user, {
+              queryClient.setQueryData(queryKeys.users.detail(user.uid), user, {
                 updatedAt: 0,
               });
               queryClient.setQueryData(
@@ -2227,6 +2425,37 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
       },
       ...DEFAULT_QUERY_OPTIONS,
       enabled: namingPattern !== undefined && namingPattern !== null,
+    });
+  };
+
+  /**
+   * The users registered per UTC day, over every user (a platform admin's):
+   * counted by IAM, not drawn from the user search, which answers at most
+   * 2,000 users. A refusal or failure is the query's error.
+   */
+  const useUserRegistrations = () => {
+    return useQuery({
+      queryKey: queryKeys.users.registrations(),
+      queryFn: async (): Promise<UserRegistrations> => {
+        const resp = await requestDatalayer({
+          url: `${configuration.iamUrl}/api/iam/v1/users/registrations`,
+          method: 'GET',
+        });
+        if (!resp.success || !Array.isArray(resp.days)) {
+          throw new Error(
+            resp.message || 'The registrations per day could not be read.',
+          );
+        }
+        return {
+          days: resp.days.map((d: { day: string; count: number }) => ({
+            day: String(d.day),
+            count: Number(d.count),
+          })),
+          total: Number(resp.total),
+          undated: Number(resp.undated),
+        };
+      },
+      ...DEFAULT_QUERY_OPTIONS,
     });
   };
 
@@ -2264,7 +2493,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
               // a partial shape, so it renders but revalidates.
               if (user) {
                 queryClient.setQueryData(
-                  queryKeys.users.detail(user.id),
+                  queryKeys.users.detail(user.uid),
                   user,
                   { updatedAt: 0 },
                 );
@@ -2790,6 +3019,63 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
   };
 
   /**
+   * What other people shared with the caller: the spaces, and the notebooks,
+   * documents, decks and spreadsheets — shared one by one or held by a shared
+   * space — page by page, newest first. Each row says how it reached the
+   * caller and their role, as the service computed them.
+   *
+   * Kept per type and text: a revisit shows what was listed at once, and
+   * asks again behind it.
+   */
+  const useSharedWithMe = (scope: SharedWithMeScope = {}) => {
+    const type = scope.type ?? '';
+    const text = (scope.text ?? '').trim();
+    return useInfiniteQuery({
+      queryKey: queryKeys.items.sharedWithMe(type, text),
+      queryFn: async ({ pageParam }): Promise<SharedWithMePage> => {
+        const params = new URLSearchParams();
+        if (type) {
+          params.set('type', type);
+        }
+        if (text) {
+          params.set('q', text);
+        }
+        if (scope.limit) {
+          params.set('limit', String(scope.limit));
+        }
+        if (pageParam) {
+          params.set('cursor', pageParam);
+        }
+        const query = params.toString();
+        const resp = await requestDatalayer({
+          url: `${configuration.spacerUrl}/api/spacer/v1/sharing/shared-with-me${query ? `?${query}` : ''}`,
+          method: 'GET',
+        });
+        if (!resp.success) {
+          throw new Error(
+            resp.message || 'What is shared with you could not be listed.',
+          );
+        }
+        return {
+          items: resp.items,
+          spaces: resp.spaces,
+          nextCursor: resp.nextCursor ?? null,
+          counts: resp.counts,
+        };
+      },
+      initialPageParam: '',
+      getNextPageParam: (last: SharedWithMePage) =>
+        last.nextCursor ?? undefined,
+      ...DEFAULT_QUERY_OPTIONS,
+      // Somebody may have shared something since: what is kept is shown at
+      // once, and read again behind it.
+      staleTime: 30 * 1000,
+      refetchOnMount: true,
+      enabled: !!user,
+    });
+  };
+
+  /**
    * Create space
    */
   const useCreateSpace = () => {
@@ -2840,13 +3126,15 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
 
         return resp;
       },
-      onSuccess: (resp, _variables) => {
+      onSuccess: async (resp, _variables) => {
         if (resp.space) {
           const space = toSpace(resp.space);
           // Set detail cache
           queryClient.setQueryData(queryKeys.spaces.detail(space.id), space);
-          // Invalidate all space queries
-          queryClient.invalidateQueries({
+          // Refetch every space list, and wait for it: the caller selects the
+          // new space and opens it, and a space picker reading a list without
+          // it would put the space selected before back (the user, 21 December 2026).
+          await queryClient.invalidateQueries({
             queryKey: queryKeys.spaces.all(),
           });
         }
@@ -3046,16 +3334,9 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
           body: { name, description },
         });
       },
-      onSuccess: (resp, notebook) => {
+      onSuccess: resp => {
         if (resp.success) {
-          // Invalidate detail query
-          queryClient.invalidateQueries({
-            queryKey: queryKeys.notebooks.detail(notebook.id),
-          });
-          // Invalidate all notebook lists (including bySpace queries)
-          queryClient.invalidateQueries({
-            queryKey: queryKeys.notebooks.all(),
-          });
+          refreshRenamedArtifact(queryClient, queryKeys.notebooks.all());
         }
       },
     });
@@ -3203,19 +3484,16 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
           body: { name, description },
         });
       },
-      onSuccess: (resp, deck) => {
+      onSuccess: resp => {
         if (resp.success) {
-          queryClient.invalidateQueries({
-            queryKey: queryKeys.decks.detail(deck.id),
-          });
-          queryClient.invalidateQueries({ queryKey: queryKeys.decks.all() });
+          refreshRenamedArtifact(queryClient, queryKeys.decks.all());
         }
       },
     });
   };
 
   /**
-   * Replace a deck's specification, whole.
+   * Replace a deck's specification, whole, sent as YAML.
    */
   const useUpdateDeckModel = () => {
     return useMutation({
@@ -3229,7 +3507,9 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
         return requestDatalayer({
           url: `${configuration.spacerUrl}/api/spacer/v1/decks/${deckId}/model`,
           method: 'PUT',
-          body: { spec },
+          // YAML, as Spacer keeps it: it refuses any other type.
+          body: stringifyDeckSpec(spec),
+          headers: { 'Content-Type': DECK_SPEC_CONTENT_TYPE },
         });
       },
       onSuccess: (_, variables) => {
@@ -3261,6 +3541,181 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
           const deck = toDeck(resp.deck);
           seedDeckDetail(deck);
           queryClient.refetchQueries({ queryKey: queryKeys.decks.all() });
+          queryClient.refetchQueries({ queryKey: queryKeys.items.all() });
+        }
+      },
+    });
+  };
+
+  /**
+   * Get a board by id, its specification inlined as `spec`.
+   */
+  const useBoard = (boardId: string) => {
+    return useQuery({
+      queryKey: queryKeys.boards.detail(boardId),
+      queryFn: async () => {
+        const resp = await requestDatalayer({
+          url: `${configuration.spacerUrl}/api/spacer/v1/boards/${boardId}`,
+          method: 'GET',
+        });
+        if (resp.success && resp.board) {
+          return toBoard(resp.board);
+        }
+        if ((resp as any)?.code === 'FORBIDDEN') {
+          throw new Error(
+            resp.message || 'Not authorized to access this board',
+          );
+        }
+        throw new Error(resp.message || 'Failed to fetch board');
+      },
+      ...DEFAULT_QUERY_OPTIONS,
+      enabled: !!boardId,
+    });
+  };
+
+  /**
+   * Get boards by space
+   */
+  const useBoardsBySpace = (spaceId: string) => {
+    return useQuery({
+      queryKey: queryKeys.boards.bySpace(spaceId),
+      queryFn: async () => {
+        const resp = await requestDatalayer({
+          url: `${configuration.spacerUrl}/api/spacer/v1/spaces/${spaceId}/items/types/board`,
+          method: 'GET',
+        });
+        if (resp.success && resp.items) {
+          return resp.items.map((raw: unknown) => {
+            const board = toBoard(raw);
+            seedBoardDetail(board);
+            return board;
+          });
+        }
+        return [];
+      },
+      ...LIST_QUERY_OPTIONS,
+      enabled: !!spaceId,
+    });
+  };
+
+  /**
+   * Create a board — from an uploaded specification, or the starter one.
+   */
+  const useCreateBoard = () => {
+    return useMutation({
+      mutationFn: async ({
+        spaceId,
+        name,
+        description,
+        boardType = 'board',
+        file,
+      }: {
+        spaceId: string;
+        name: string;
+        description?: string;
+        boardType?: string;
+        file?: File;
+      }) => {
+        const formData = new FormData();
+        formData.append('space_id', spaceId);
+        // The spacer reads `spaceId` on some routes, `space_id` on others.
+        formData.append('spaceId', spaceId);
+        formData.append('boardType', boardType);
+        formData.append('name', name);
+        formData.append('description', description || '');
+        if (file) {
+          formData.append('file', file);
+        }
+        return uploadBoard(formData);
+      },
+      onSuccess: resp => {
+        if (resp.success && resp.board) {
+          const board = toBoard(resp.board);
+          seedBoardDetail(board);
+          queryClient.refetchQueries({ queryKey: queryKeys.boards.all() });
+          queryClient.refetchQueries({ queryKey: queryKeys.items.all() });
+        }
+      },
+    });
+  };
+
+  /**
+   * Update a board's name and description
+   */
+  const useUpdateBoard = () => {
+    return useMutation({
+      mutationFn: async ({
+        id,
+        name,
+        description,
+      }: {
+        id: string;
+        name: string;
+        description: string;
+      }) => {
+        return requestDatalayer({
+          url: `${configuration.spacerUrl}/api/spacer/v1/boards/${id}`,
+          method: 'PUT',
+          body: { name, description },
+        });
+      },
+      onSuccess: resp => {
+        if (resp.success) {
+          refreshRenamedArtifact(queryClient, queryKeys.boards.all());
+        }
+      },
+    });
+  };
+
+  /**
+   * Replace a board's specification, whole, sent as YAML.
+   */
+  const useUpdateBoardModel = () => {
+    return useMutation({
+      mutationFn: async ({
+        boardId,
+        spec,
+      }: {
+        boardId: string;
+        spec: unknown;
+      }) => {
+        return requestDatalayer({
+          url: `${configuration.spacerUrl}/api/spacer/v1/boards/${boardId}/model`,
+          method: 'PUT',
+          // YAML, as Spacer keeps it: it refuses any other type.
+          body: stringifyBoardSpec(spec),
+          headers: { 'Content-Type': BOARD_SPEC_CONTENT_TYPE },
+        });
+      },
+      onSuccess: (_, variables) => {
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.boards.detail(variables.boardId),
+        });
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.boards.model(variables.boardId),
+        });
+        queryClient.invalidateQueries({ queryKey: queryKeys.boards.all() });
+      },
+    });
+  };
+
+  /**
+   * Clone a board into the caller's library (or a space they may change).
+   * The spacer writes the specification again under the new uid.
+   */
+  const useCloneBoard = () => {
+    return useMutation({
+      mutationFn: async (boardId: string) => {
+        return requestDatalayer({
+          url: `${configuration.spacerUrl}/api/spacer/v1/boards/${boardId}/clone`,
+          method: 'POST',
+        });
+      },
+      onSuccess: resp => {
+        if (resp.success && resp.board) {
+          const board = toBoard(resp.board);
+          seedBoardDetail(board);
+          queryClient.refetchQueries({ queryKey: queryKeys.boards.all() });
           queryClient.refetchQueries({ queryKey: queryKeys.items.all() });
         }
       },
@@ -3514,14 +3969,9 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
           body: { name, description },
         });
       },
-      onSuccess: (resp, spreadsheet) => {
+      onSuccess: resp => {
         if (resp.success) {
-          queryClient.invalidateQueries({
-            queryKey: queryKeys.spreadsheets.detail(spreadsheet.id),
-          });
-          queryClient.invalidateQueries({
-            queryKey: queryKeys.spreadsheets.all(),
-          });
+          refreshRenamedArtifact(queryClient, queryKeys.spreadsheets.all());
         }
       },
     });
@@ -3663,16 +4113,9 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
           body: { name, description },
         });
       },
-      onSuccess: (resp, doc) => {
+      onSuccess: resp => {
         if (resp.success) {
-          // Invalidate detail query
-          queryClient.invalidateQueries({
-            queryKey: queryKeys.documents.detail(doc.id),
-          });
-          // Invalidate all document lists (including bySpace queries)
-          queryClient.invalidateQueries({
-            queryKey: queryKeys.documents.all(),
-          });
+          refreshRenamedArtifact(queryClient, queryKeys.documents.all());
         }
       },
     });
@@ -4153,6 +4596,9 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
         });
         queryClient.removeQueries({ queryKey: queryKeys.decks.detail(itemId) });
         queryClient.removeQueries({
+          queryKey: queryKeys.boards.detail(itemId),
+        });
+        queryClient.removeQueries({
           queryKey: queryKeys.spreadsheets.detail(itemId),
         });
         queryClient.removeQueries({ queryKey: queryKeys.cells.detail(itemId) });
@@ -4170,6 +4616,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
         queryClient.invalidateQueries({ queryKey: queryKeys.notebooks.all() });
         queryClient.invalidateQueries({ queryKey: queryKeys.documents.all() });
         queryClient.invalidateQueries({ queryKey: queryKeys.decks.all() });
+        queryClient.invalidateQueries({ queryKey: queryKeys.boards.all() });
         queryClient.invalidateQueries({
           queryKey: queryKeys.spreadsheets.all(),
         });
@@ -4403,7 +4850,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
           method: 'GET',
         });
         if (resp.success && resp.team) {
-          const team = toTeam(resp.team, resp.team.organization?.id || '');
+          const team = toTeam(resp.team, resp.team.organization_uid);
           if (team) {
             queryClient.setQueryData(queryKeys.teams.detail(team.id), team);
           }
@@ -6803,59 +7250,164 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
   // ============================================================================
 
   /**
-   * Enable MFA for current user
+   * The signed-in person's second factor (an authenticator app): whether it
+   * is on and since when. IAM never answers the secret here.
    */
-  const useEnableUserMFA = () => {
-    const queryClient = useQueryClient();
-
-    return useMutation({
-      mutationFn: async () => {
-        return requestDatalayer({
+  const useMFA = () => {
+    return useQuery({
+      queryKey: ['me', 'mfa'],
+      queryFn: async () => {
+        const resp = await requestDatalayer({
           url: `${configuration.iamUrl}/api/iam/v1/mfa`,
-          method: 'PUT',
+          method: 'GET',
         });
-      },
-      onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: ['me'] });
+        return (resp?.mfa ?? null) as IMFAStatus | null;
       },
     });
   };
 
   /**
-   * Disable MFA for current user
+   * Start the enrolment: IAM makes the secret and answers it this once, to
+   * add to the authenticator app. Takes the account's `password`: a session
+   * alone changes nothing on the second factor. An account already enrolled
+   * sends its current `code` as well to replace its authenticator.
    */
-  const useDisableUserMFA = () => {
-    const queryClient = useQueryClient();
-
-    return useMutation({
-      mutationFn: async () => {
-        return requestDatalayer({
-          url: `${configuration.iamUrl}/api/iam/v1/mfa`,
-          method: 'DELETE',
-        });
-      },
-      onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: ['me'] });
-      },
-    });
-  };
-
-  /**
-   * Validate MFA code for a user
-   */
-  const useValidateUserMFACode = () => {
+  const useStartMFAEnrolment = () => {
     return useMutation({
       mutationFn: async ({
-        userUid,
+        password,
         code,
       }: {
-        userUid: string;
+        password: string;
+        code?: string;
+      }) => {
+        return requestDatalayer({
+          url: `${configuration.iamUrl}/api/iam/v1/mfa/enrolment`,
+          method: 'POST',
+          body: { password, code: code ?? '' },
+        });
+      },
+    });
+  };
+
+  /**
+   * Confirm the enrolment with the account's `password` and a code the
+   * authenticator app made from the secret: only then does the secret count
+   * at sign-in.
+   */
+  const useConfirmMFAEnrolment = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+      mutationFn: async ({
+        password,
+        code,
+      }: {
+        password: string;
         code: string;
       }) => {
         return requestDatalayer({
-          url: `${configuration.iamUrl}/api/iam/v1/mfa`,
+          url: `${configuration.iamUrl}/api/iam/v1/mfa/enrolment/confirm`,
           method: 'POST',
-          body: { userUid, code },
+          body: { password, code },
+        });
+      },
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: ['me', 'mfa'] });
+      },
+    });
+  };
+
+  /**
+   * How an account signs in, for its page in the administration: its
+   * providers, whether it has a password of its own, its second factor.
+   * A platform administrator's.
+   */
+  const useUserSignIn = (userUid: string | undefined) => {
+    return useQuery({
+      queryKey: ['users', userUid, 'sign-in'],
+      enabled: Boolean(userUid),
+      queryFn: async () => {
+        const resp = await requestDatalayer({
+          url: `${configuration.iamUrl}/api/iam/v1/users/${userUid}/sign-in`,
+          method: 'GET',
+        });
+        return (resp?.signIn ?? null) as IUserSignIn | null;
+      },
+    });
+  };
+
+  /**
+   * The person turns their own second factor off, on the account's
+   * `password` and a code of it: the password alone signs in again.
+   */
+  const useRemoveMFA = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+      mutationFn: async ({
+        password,
+        code,
+      }: {
+        password: string;
+        code: string;
+      }) => {
+        return requestDatalayer({
+          url: `${configuration.iamUrl}/api/iam/v1/mfa/removal`,
+          method: 'POST',
+          body: { password, code },
+        });
+      },
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: ['me', 'mfa'] });
+      },
+    });
+  };
+
+  /**
+   * A platform administrator turns an account's second factor off (a lost
+   * phone): the password alone signs in, and the person turns it on again in
+   * Settings.
+   */
+  const useTurnOffUserMFA = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+      mutationFn: async ({ userUid }: { userUid: string }) => {
+        return requestDatalayer({
+          url: `${configuration.iamUrl}/api/iam/v1/users/${userUid}/mfa`,
+          method: 'DELETE',
+        });
+      },
+      onSuccess: (_resp, { userUid }) => {
+        queryClient.invalidateQueries({
+          queryKey: ['users', userUid, 'sign-in'],
+        });
+      },
+    });
+  };
+
+  /**
+   * A platform administrator unlinks a provider from somebody's account, the
+   * one it was created with included. IAM refuses (409) when nothing would be
+   * left to sign in with, and mails the link to choose a password to an
+   * account left with none of its own.
+   */
+  const useUnlinkUserProvider = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+      mutationFn: async ({
+        userUid,
+        provider,
+      }: {
+        userUid: string;
+        provider: string;
+      }) => {
+        return requestDatalayer({
+          url: `${configuration.iamUrl}/api/iam/v1/users/${userUid}/providers/${provider}`,
+          method: 'DELETE',
+        });
+      },
+      onSuccess: (_resp, { userUid }) => {
+        queryClient.invalidateQueries({
+          queryKey: ['users', userUid, 'sign-in'],
         });
       },
     });
@@ -7484,21 +8036,30 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
   /**
    * Confirm password change with the token the reset email carried. The
    * handle and token travel in the body, never in the URL: paths are written
-   * to access logs.
+   * to access logs. `password` and `passwordConfirm`: only for a link that
+   * asks to choose the password (`choose=1`), which a reset IAM started at
+   * sign-in mails.
    */
   const useConfirmPasswordWithToken = () => {
     return useMutation({
       mutationFn: async ({
         userHandle,
         token,
+        password,
+        passwordConfirm,
       }: {
         userHandle: string;
         token: string;
+        password?: string;
+        passwordConfirm?: string;
       }) => {
         return requestDatalayer({
           url: `${configuration.iamUrl}/api/iam/v1/password-reset/confirm`,
           method: 'POST',
-          body: { handle: userHandle, token },
+          body:
+            password === undefined
+              ? { handle: userHandle, token }
+              : { handle: userHandle, token, password, passwordConfirm },
         });
       },
     });
@@ -8892,6 +9453,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
       queryKeys.notebooks.all(),
       queryKeys.documents.all(),
       queryKeys.decks.all(),
+      queryKeys.boards.all(),
       queryKeys.cells.all(),
       queryKeys.lessons.all(),
       queryKeys.exercises.all(),
@@ -11009,6 +11571,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
     useUserByHandle,
     useUserPublicProfileByHandle,
     useSearchUsers,
+    useUserRegistrations,
     useUsersByUids,
     useUpdateUserOnboarding,
     useUpdateUserSettings,
@@ -11072,6 +11635,7 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
     useUserSpace,
     useUserSpaceByHandle,
     useUserSpaces,
+    useSharedWithMe,
     useCreateSpace,
     useUpdateSpace,
     useDeleteSpace,
@@ -11123,6 +11687,14 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
     useSavedDeckVideo,
     useSaveDeckVideo,
     useDeleteDeckVideo,
+
+    // Boards
+    useBoard,
+    useBoardsBySpace,
+    useCreateBoard,
+    useUpdateBoard,
+    useUpdateBoardModel,
+    useCloneBoard,
 
     // Spreadsheets
     useSpreadsheet,
@@ -11286,9 +11858,13 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
     useRefreshOutbound,
 
     // MFA
-    useEnableUserMFA,
-    useDisableUserMFA,
-    useValidateUserMFACode,
+    useMFA,
+    useStartMFAEnrolment,
+    useConfirmMFAEnrolment,
+    useUserSignIn,
+    useRemoveMFA,
+    useTurnOffUserMFA,
+    useUnlinkUserProvider,
 
     // Checkout & Credits
     useCreateTopUpPaymentIntent,
@@ -11335,6 +11911,9 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
     deckUploadLoading,
     deckUploadProgress,
     resetDeckUpload,
+    boardUploadLoading,
+    boardUploadProgress,
+    resetBoardUpload,
   };
 };
 

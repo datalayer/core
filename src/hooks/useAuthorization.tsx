@@ -80,7 +80,7 @@ export const useAuthorization = () => {
     organization: IAnyOrganization,
   ) => {
     for (let i = 0; i < organization.members.length; i++) {
-      if (organization.members[i].id === user.id) {
+      if (organization.members[i].uid === user.uid) {
         if (checkIsOrganizationOwner(organization.members[i])) {
           return true;
         }
@@ -98,7 +98,7 @@ export const useAuthorization = () => {
     organization: IAnyOrganization,
   ) => {
     for (let i = 0; i < organization.members.length; i++) {
-      if (organization.members[i].id === user.id) {
+      if (organization.members[i].uid === user.uid) {
         return true;
       }
     }
@@ -129,7 +129,7 @@ export const useAuthorization = () => {
 
   const checkUserIsTeamOwer = (user: IUser, team: IAnyTeam) => {
     for (let i = 0; i < team.members.length; i++) {
-      if (team.members[i].id === user.id) {
+      if (team.members[i].uid === user.uid) {
         if (checkIsTeamOwer(team.members[i])) {
           return true;
         }
@@ -144,7 +144,7 @@ export const useAuthorization = () => {
 
   const checkIsTeamMember = (user: IUser, team: ITeam) => {
     for (let i = 0; i < team.members.length; i++) {
-      if (team.members[i].id === user.id) {
+      if (team.members[i].uid === user.uid) {
         return true;
       }
     }

@@ -113,6 +113,7 @@ export type {
   FetchMetricTotalOptions,
   FetchTokenUsageOptions,
   OtelTokenUsage,
+  OtelTokenUsageModel,
   OtelLastReceived,
   OtelAccountLastReceived,
 } from './client';

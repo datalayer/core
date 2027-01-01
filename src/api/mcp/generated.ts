@@ -60,59 +60,10 @@ export const MCP_GATEWAY_ROUTES: ReadonlyArray<McpGatewayRoute> = [
     parameters: [],
   },
   {
-    method: 'GET',
-    path: '/api/mcp/v1/activity',
-    operationId: 'activity_endpoint_api_mcp_v1_activity_get',
-    parameters: [{ name: 'org', in: 'query' }],
-  },
-  {
-    method: 'GET',
-    path: '/api/mcp/v1/alerts',
-    operationId: 'alerts_endpoint_api_mcp_v1_alerts_get',
-    parameters: [
-      { name: 'org', in: 'query' },
-      { name: 'scope', in: 'query' },
-      { name: 'unacknowledged', in: 'query' },
-    ],
-  },
-  {
     method: 'POST',
     path: '/api/mcp/v1/alerts/test',
     operationId: 'test_alert_rule_endpoint_api_mcp_v1_alerts_test_post',
     parameters: [],
-  },
-  {
-    method: 'POST',
-    path: '/api/mcp/v1/alerts/{alert_uid}/acknowledge',
-    operationId:
-      'acknowledge_alert_endpoint_api_mcp_v1_alerts__alert_uid__acknowledge_post',
-    parameters: [{ name: 'alert_uid', in: 'path' }],
-  },
-  {
-    method: 'GET',
-    path: '/api/mcp/v1/audit',
-    operationId: 'audit_endpoint_api_mcp_v1_audit_get',
-    parameters: [
-      { name: 'org', in: 'query' },
-      { name: 'team', in: 'query' },
-      { name: 'user', in: 'query' },
-      { name: 'client', in: 'query' },
-      { name: 'credential', in: 'query' },
-      { name: 'agent', in: 'query' },
-      { name: 'tool', in: 'query' },
-      { name: 'method', in: 'query' },
-      { name: 'decision', in: 'query' },
-      { name: 'outcome', in: 'query' },
-      { name: 'notebook', in: 'query' },
-      { name: 'source', in: 'query' },
-      { name: 'task', in: 'query' },
-      { name: 'trace_id', in: 'query' },
-      { name: 'since', in: 'query' },
-      { name: 'until', in: 'query' },
-      { name: 'cursor', in: 'query' },
-      { name: 'limit', in: 'query' },
-      { name: 'export', in: 'query' },
-    ],
   },
   {
     method: 'GET',
@@ -172,40 +123,10 @@ export const MCP_GATEWAY_ROUTES: ReadonlyArray<McpGatewayRoute> = [
     parameters: [],
   },
   {
-    method: 'GET',
-    path: '/api/mcp/v1/organizations/{org_uid}/overview',
-    operationId:
-      'organization_overview_endpoint_api_mcp_v1_organizations__org_uid__overview_get',
-    parameters: [
-      { name: 'org_uid', in: 'path' },
-      { name: 'team', in: 'query' },
-    ],
-  },
-  {
-    method: 'GET',
-    path: '/api/mcp/v1/organizations/{org_uid}/usage',
-    operationId:
-      'organization_usage_endpoint_api_mcp_v1_organizations__org_uid__usage_get',
-    parameters: [
-      { name: 'org_uid', in: 'path' },
-      { name: 'team', in: 'query' },
-    ],
-  },
-  {
     method: 'POST',
     path: '/api/mcp/v1/pap/checks',
     operationId: 'pap_signed_checks_endpoint_api_mcp_v1_pap_checks_post',
     parameters: [],
-  },
-  {
-    method: 'GET',
-    path: '/api/mcp/v1/policy',
-    operationId: 'policy_endpoint_api_mcp_v1_policy_get',
-    parameters: [
-      { name: 'agent', in: 'query' },
-      { name: 'org', in: 'query' },
-      { name: 'team', in: 'query' },
-    ],
   },
   {
     method: 'GET',

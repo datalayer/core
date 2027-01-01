@@ -13,8 +13,8 @@
  * row. A space is found, in order:
  *
  * 1. among the spaces the account has already loaded (`useUserSpaces`, the
- *    query the item tables already run, children included — which is how a
- *    row that knows only its item still finds its space);
+ *    query the item tables already run), by the uid a row carries: an item
+ *    names its space in `space_uid`;
  * 2. in the in-memory {@link useSpaceCacheStore}, which paints a space that
  *    any earlier view resolved;
  * 3. over the network by uid (`useSpace`) — only once the loaded list has
@@ -65,7 +65,7 @@ export const SpaceDisplay: React.FC<SpaceDisplayProps> = ({
   onNavigate,
   sx,
 }) => {
-  const { uid, rootId, itemUid, handle, accountHandle, displayName } = space;
+  const { uid, handle, accountHandle, displayName } = space;
   const { useUserSpaces, useSpace } = useCache();
   const { user } = useIAMStore();
 
@@ -76,21 +76,14 @@ export const SpaceDisplay: React.FC<SpaceDisplayProps> = ({
     [spacesQuery.data],
   );
   const listed = React.useMemo(
-    () =>
-      toCachedSpace(
-        findSpace(index, { uid, rootId, itemUid, handle, accountHandle }),
-      ),
-    [index, uid, rootId, itemUid, handle, accountHandle],
+    () => toCachedSpace(findSpace(index, { uid, handle, accountHandle })),
+    [index, uid, handle, accountHandle],
   );
 
   // 2. A snapshot some earlier view resolved.
   const givenUid = String(uid || '').trim();
-  const givenRootId = String(rootId || '').trim();
   const cached = useSpaceCacheStore(state => {
-    const key =
-      givenUid ||
-      listed?.uid ||
-      (givenRootId ? state.uidByRootId[givenRootId] : '');
+    const key = givenUid || listed?.uid;
     return key ? state.spaces[key] : undefined;
   });
   const upsertSpace = useSpaceCacheStore(state => state.upsertSpace);
@@ -130,13 +123,7 @@ export const SpaceDisplay: React.FC<SpaceDisplayProps> = ({
     resolved.uid || resolved.handle || String(displayName || '').trim(),
   );
   if (!canName) {
-    const waiting =
-      Boolean(user) &&
-      spacesQuery.isLoading &&
-      Boolean(givenRootId || String(itemUid || '').trim());
-    return (
-      <Text sx={{ color: 'fg.muted', ...sx }}>{waiting ? '…' : emptyText}</Text>
-    );
+    return <Text sx={{ color: 'fg.muted', ...sx }}>{emptyText}</Text>;
   }
 
   return (

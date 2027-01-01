@@ -36,7 +36,7 @@ describe('service principals API', () => {
         principals: [
           {
             uid: '01AP',
-            name: 'Web Research',
+            name: 'Web Investigator',
             kind: 'app',
             app_uid: 'app-1',
             account_uid: '01USER',

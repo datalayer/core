@@ -56,6 +56,22 @@ def test_an_explicit_contents_url_still_wins(monkeypatch: pytest.MonkeyPatch) ->
     assert DatalayerURLs.from_environment().contents_url == "https://contents.example"
 
 
+def test_scheduler_follows_runtimes_not_iam(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The scheduler runs on the runtimes plane: the IAM host answers it 404."""
+    monkeypatch.setenv("DATALAYER_IAM_URL", "https://iam.example")
+    monkeypatch.setenv("DATALAYER_RUNTIMES_URL", "https://runtimes.example")
+    monkeypatch.delenv("DATALAYER_SCHEDULER_URL", raising=False)
+
+    assert DatalayerURLs.from_environment().scheduler_url == "https://runtimes.example"
+
+
+def test_an_explicit_scheduler_url_still_wins(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATALAYER_RUNTIMES_URL", "https://runtimes.example")
+    monkeypatch.setenv("DATALAYER_SCHEDULER_URL", "https://scheduler.example")
+
+    assert DatalayerURLs.from_environment().scheduler_url == "https://scheduler.example"
+
+
 def test_ai_and_mcp_services_default_to_the_runtimes_plane(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -70,3 +86,26 @@ def test_ai_and_mcp_services_default_to_the_runtimes_plane(
     assert urls.ai_agents_url == "https://run1.datalayer.run"
     assert urls.ai_inference_url == "https://run1.datalayer.run"
     assert urls.datalayer_mcp_server_url == "https://mcp.datalayer.run/mcp"
+
+
+def test_service_urls_names_every_service_and_its_source(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`datalayer config` lists each service URL once, with where it comes from."""
+    from datalayer_core.utils import urls as urls_module
+
+    for _, variable in urls_module.SERVICE_URL_VARIABLES:
+        monkeypatch.delenv(variable, raising=False)
+    monkeypatch.setattr(urls_module, "_get_config_iam_url", lambda: None)
+    monkeypatch.setattr(urls_module, "_get_config_runtimes_url", lambda: None)
+    monkeypatch.setenv("DATALAYER_AI_AGENTS_URL", "https://agents.example")
+
+    rows = {
+        variable: (url, source) for variable, url, source in urls_module.service_urls()
+    }
+
+    assert len(rows) == len(urls_module.SERVICE_URL_VARIABLES)
+    assert rows["DATALAYER_AI_AGENTS_URL"] == ("https://agents.example", "environment")
+    assert rows["DATALAYER_IAM_URL"][1] == "default"
+    assert rows["DATALAYER_SCHEDULER_URL"][1] == "runtimes"
+    assert rows["DATALAYER_DURABLE_URL"][1] == "runtimes"

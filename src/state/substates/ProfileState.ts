@@ -38,6 +38,8 @@ export type IProfile = {
   avatarUrl?: string;
   avatarIcon?: string;
   banner?: string;
+  /** The one emoji shown beside the name; empty when unset. */
+  emoji?: string;
   showOrbits?: boolean;
   origin?: string;
   roles?: string[];
@@ -58,7 +60,8 @@ export type ProfileState = {
 const userToProfile = (user?: IUser): IProfile | undefined =>
   user
     ? {
-        id: user.id,
+        // The profile keeps an `id` of its own, fed from the user's uid.
+        id: user.uid,
         uid: user.uid,
         handle: user.handle,
         email: user.email,
@@ -69,6 +72,7 @@ const userToProfile = (user?: IUser): IProfile | undefined =>
         avatarUrl: user.avatarUrl,
         avatarIcon: (user as any).avatarIcon,
         banner: (user as any).banner,
+        emoji: user.emoji,
         showOrbits: (user as any).showOrbits,
         origin: user.origin,
         roles: user.roles,

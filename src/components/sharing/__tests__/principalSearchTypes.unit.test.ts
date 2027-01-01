@@ -10,7 +10,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { iamPrincipalTypesOf } from '../ShareAccessComponent';
+import { iamPrincipalTypesOf } from '../sharingModel';
 
 describe('the principal types the share search sends', () => {
   it('asks IAM for users, teams and organizations, never for "personal"', () => {

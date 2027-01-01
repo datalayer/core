@@ -98,7 +98,7 @@ export function PrincipalSwitcherMenu({
     selectedTeamParentOrganizationHandle,
   } = useSelectedPrincipal();
 
-  const personalUid = user?.uid || user?.id || '';
+  const personalUid = user?.uid || '';
   const personalHandle = user?.handle || '';
 
   const selectUser = (uid: string, handle: string) => {
@@ -129,7 +129,8 @@ export function PrincipalSwitcherMenu({
   };
 
   const getOrganizationUid = (organization: any): string =>
-    String(organization?.uid || organization?.id || '');
+    // The organization view model keeps the record's uid as its `id`.
+    String(organization?.id || '');
 
   const selectedOrganization = useMemo(
     () =>
@@ -161,7 +162,7 @@ export function PrincipalSwitcherMenu({
         const mappedTeams = rawMemberships
           .filter((membership: any) => membership?.type === 'team')
           .map((membership: any) => ({
-            uid: String(membership?.uid || membership?.id || '').trim(),
+            uid: String(membership?.uid || '').trim(),
             handle: String(membership?.handle || '').trim(),
             name: String(membership?.name || '').trim() || undefined,
             displayName:

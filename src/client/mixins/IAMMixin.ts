@@ -54,7 +54,6 @@ export function IAMMixin<TBase extends Constructor>(Base: TBase) {
         // Transform the API response to match the User model's expected data structure
         // Note: whoami returns fields with suffixes like _s, _t
         userData = {
-          id: response.profile.id,
           uid: response.profile.uid,
           // User model expects fields with suffixes from API types
           handle_s: response.profile.handle_s || response.profile.handle,
@@ -66,6 +65,12 @@ export function IAMMixin<TBase extends Constructor>(Base: TBase) {
           // The avatar's URL when the profile has one; without, the user's avatarUrl is ''.
           avatar_url_s:
             response.profile.avatar_url_s || response.profile.avatar_url,
+          // The avatar the person chose (an icon or an emoji), drawn before the picture.
+          ...(response.profile.avatar_icon_s
+            ? { avatar_icon_s: response.profile.avatar_icon_s }
+            : {}),
+          // The emoji shown beside the name.
+          emoji_s: response.profile.emoji_s,
         };
       }
       // Fallback for unexpected format

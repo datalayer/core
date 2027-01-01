@@ -14,12 +14,11 @@
  * Policy is layered and each layer only narrows: platform ∩ organization ∩
  * team for an organization-scope token, platform ∩ personal for a
  * personal-scope one. The organization's and the person's layers are IAM
- * settings; the gateway answers the **effective** policy for a token with,
- * per rule, which layer decided — what the Policies page renders as
- * "Datalayer default", "required by your organization" or "you asked".
- *
- * Until milestone 3 adds the layers, `GET /api/mcp/v1/policy` answers the
- * platform defaults from `tool_policy.py` and the token's scopes.
+ * settings; Agent Server (`GET /api/ai-agents/v1/server/policy`) answers the
+ * **effective** policy for a token with, per rule, which layer decided, with
+ * the functions the MCP gateway decides every call with — what the Policies
+ * page renders as "Datalayer default", "required by your organization" or
+ * "you asked".
  *
  * @module models/McpPolicy
  */

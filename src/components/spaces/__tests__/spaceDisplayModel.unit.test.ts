@@ -13,10 +13,9 @@ import {
   toCachedSpace,
 } from '../spaceDisplayModel';
 
-// Two spaces as `/spaces/users/me` answers: raw Solr fields, the owner spacer
-// hydrates, and the items nested under each.
+// Two spaces as `/spaces/users/me` answers: raw Solr fields and the owner
+// spacer hydrates.
 const library = {
-  id: 'solr-library',
   uid: 'space-library',
   handle_s: 'library',
   name_t: 'Library',
@@ -24,17 +23,14 @@ const library = {
   variant_s: 'default',
   public_b: false,
   owner: { handle: 'eric' },
-  items: [{ uid: 'nb-1' }, { uid: 'nb-2' }],
 };
 const research = {
-  id: 'solr-research',
   uid: 'space-research',
   handle_s: 'research',
   name_t: 'Research',
   public_b: true,
   organization: { handle: 'datalayer' },
   owner: { handle: 'eric' },
-  items: [{ uid: 'doc-1' }],
 };
 const spaces = [library, research];
 
@@ -56,12 +52,9 @@ describe('findSpace', () => {
     expect(findSpace(index, { uid: 'space-research' })).toBe(research);
   });
 
-  it('finds a cross-space row by the Solr id its item is nested under', () => {
-    expect(findSpace(index, { rootId: 'solr-library' })).toBe(library);
-  });
-
-  it('finds a row that kept nothing but its own uid, among the children', () => {
-    expect(findSpace(index, { itemUid: 'doc-1' })).toBe(research);
+  it('finds a cross-space row by the space uid its item carries', () => {
+    const item = { uid: 'nb-1', space_uid: 'space-library' };
+    expect(findSpace(index, { uid: item.space_uid })).toBe(library);
   });
 
   it('matches a handle only together with its account', () => {
@@ -112,7 +105,7 @@ describe('resolveSpace', () => {
   it('shows a found space under its own name, with where it is', () => {
     expect(
       resolveSpace({
-        descriptor: { rootId: 'solr-research' },
+        descriptor: { uid: 'space-research' },
         found: toCachedSpace(research),
       }),
     ).toMatchObject({

@@ -20,12 +20,16 @@
  *
  * `?team=` narrows every part of it to one team.
  *
+ * The overview and the usage are answered by Agent Server (ai-agents,
+ * `/api/ai-agents/v1/server/organizations/{uid}/overview` and `.../usage`)
+ * from what the MCP gateway writes, IAM's ledger and the policy layers.
+ *
  * @module api/mcp/organizations
  */
 
 import { requestDatalayerAPI } from '../DatalayerApi';
 import { DEFAULT_SERVICE_URLS } from '../constants';
-import { fromWire, mcpUrl } from './gateway';
+import { fromWire, serverUrl } from './gateway';
 
 /** One line of the compliance strip: green, or naming what is missing. */
 export interface McpComplianceCheck {
@@ -86,13 +90,15 @@ export const getOrganizationMcpOverview = async (
   token: string,
   orgUid: string,
   filters: McpOrganizationOverviewFilters = {},
-  baseUrl: string = DEFAULT_SERVICE_URLS.JUPYTER_MCP_SERVER,
+  aiAgentsUrl: string = DEFAULT_SERVICE_URLS.AI_AGENTS,
 ): Promise<McpOrganizationOverview> =>
   fromWire<McpOrganizationOverview>(
     await requestDatalayerAPI({
-      url: mcpUrl(baseUrl, `/organizations/${encodeURIComponent(orgUid)}/overview`, {
-        team: filters.team,
-      }),
+      url: serverUrl(
+        aiAgentsUrl,
+        `/organizations/${encodeURIComponent(orgUid)}/overview`,
+        { team: filters.team },
+      ),
       method: 'GET',
       token,
     }),
@@ -155,13 +161,15 @@ export const getOrganizationMcpUsage = async (
   token: string,
   orgUid: string,
   filters: McpOrganizationOverviewFilters = {},
-  baseUrl: string = DEFAULT_SERVICE_URLS.JUPYTER_MCP_SERVER,
+  aiAgentsUrl: string = DEFAULT_SERVICE_URLS.AI_AGENTS,
 ): Promise<McpOrganizationUsage> =>
   fromWire<McpOrganizationUsage>(
     await requestDatalayerAPI({
-      url: mcpUrl(baseUrl, `/organizations/${encodeURIComponent(orgUid)}/usage`, {
-        team: filters.team,
-      }),
+      url: serverUrl(
+        aiAgentsUrl,
+        `/organizations/${encodeURIComponent(orgUid)}/usage`,
+        { team: filters.team },
+      ),
       method: 'GET',
       token,
     }),

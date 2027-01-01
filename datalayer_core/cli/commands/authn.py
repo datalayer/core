@@ -69,7 +69,7 @@ def _fetch_memberships(
 
 
 def _refusal(error: Exception) -> str:
-    """IAM's answer to a refused key, in a few words (e.g. 401 Unauthorized)."""
+    """Say IAM's answer to a refused key in a few words (e.g. 401 Unauthorized)."""
     response = getattr(error, "response", None)
     if response is not None and getattr(response, "status_code", None):
         return f"{response.status_code} {response.reason_phrase}"
@@ -473,41 +473,10 @@ def whoami(
         "--details",
         help="Show detailed user information",
     ),
-    urls_only: bool = typer.Option(
-        False,
-        "--urls",
-        help="Show only resolved Datalayer service URLs",
-    ),
 ) -> None:
     """Show the authenticated user."""
     try:
         urls = DatalayerURLs.from_environment()
-
-        if urls_only:
-            url_items = [
-                ("DATALAYER_IAM_URL", urls.iam_url),
-                ("DATALAYER_RUNTIMES_URL", urls.runtimes_url),
-                ("DATALAYER_SPACER_URL", urls.spacer_url),
-                ("DATALAYER_LIBRARY_URL", urls.library_url),
-                ("DATALAYER_CONTENTS_URL", urls.contents_url),
-                ("DATALAYER_MANAGER_URL", urls.manager_url),
-                ("DATALAYER_AI_AGENTS_URL", urls.ai_agents_url),
-                ("DATALAYER_AI_INFERENCE_URL", urls.ai_inference_url),
-                ("DATALAYER_OTEL_URL", urls.otel_url),
-                ("DATALAYER_GROWTH_URL", urls.growth_url),
-                ("DATALAYER_SUCCESS_URL", urls.success_url),
-                ("DATALAYER_STATUS_URL", urls.status_url),
-                ("DATALAYER_SUPPORT_URL", urls.support_url),
-                (
-                    "DATALAYER_MCP_SERVER_URL",
-                    urls.datalayer_mcp_server_url,
-                ),
-                ("DATALAYER_SCHEDULER_URL", urls.scheduler_url),
-            ]
-            console.print("[bold]🌐 Defined URLs:[/bold]")
-            for env_name, value in url_items:
-                console.print(f"  🌐 {env_name}: [green]{value}[/green]")
-            return
 
         auth = AuthenticationManager(urls.iam_url)
 
@@ -581,6 +550,10 @@ def whoami(
                 console.print(f"📝 Last Name: {last_name}")
             if display_name:
                 console.print(f"🏷️  Display Name: {display_name}")
+            # The one emoji set on the profile (Settings › Profile).
+            emoji = str(user.get("emoji_s") or "").strip()
+            if emoji:
+                console.print(f"😀 Emoji: {emoji}")
             if email:
                 console.print(f"📧 Email: {email}")
             if user.get("uid"):
@@ -611,31 +584,6 @@ def whoami(
 
             if details:
                 console.print("\n[bold]📋 Detailed Information:[/bold]")
-
-                url_items = [
-                    ("DATALAYER_IAM_URL", urls.iam_url),
-                    ("DATALAYER_RUNTIMES_URL", urls.runtimes_url),
-                    ("DATALAYER_SPACER_URL", urls.spacer_url),
-                    ("DATALAYER_LIBRARY_URL", urls.library_url),
-                    ("DATALAYER_CONTENTS_URL", urls.contents_url),
-                    ("DATALAYER_MANAGER_URL", urls.manager_url),
-                    ("DATALAYER_AI_AGENTS_URL", urls.ai_agents_url),
-                    ("DATALAYER_AI_INFERENCE_URL", urls.ai_inference_url),
-                    ("DATALAYER_OTEL_URL", urls.otel_url),
-                    ("DATALAYER_GROWTH_URL", urls.growth_url),
-                    ("DATALAYER_SUCCESS_URL", urls.success_url),
-                    ("DATALAYER_STATUS_URL", urls.status_url),
-                    ("DATALAYER_SUPPORT_URL", urls.support_url),
-                    (
-                        "DATALAYER_MCP_SERVER_URL",
-                        urls.datalayer_mcp_server_url,
-                    ),
-                    ("DATALAYER_SCHEDULER_URL", urls.scheduler_url),
-                ]
-
-                # The record's own id
-                if user.get("id"):
-                    console.print(f"🔑 ID: {user.get('id')}")
 
                 # Avatar
                 if user.get("avatar_url_s"):
@@ -748,7 +696,13 @@ def whoami(
                     # One line per account: the record can link the same
                     # account twice (a provider signed in with again).
                     shown_accounts: set[tuple[str, str, str]] = set()
-                    for provider in iam_providers:
+                    # Sorted by provider name, so the list reads the same each time.
+                    for provider in sorted(
+                        iam_providers,
+                        key=lambda p: str(
+                            p.get("iam_provider_name_s", "unknown")
+                        ).lower(),
+                    ):
                         provider_name = provider.get("iam_provider_name_s", "unknown")
                         linked_id = provider.get("linked_account_id_s", "")
                         linked_url = provider.get("linked_account_url_s", "")
@@ -768,9 +722,6 @@ def whoami(
                         else:
                             console.print(f"  🔗 {provider_name.capitalize()}")
 
-                console.print("\n[bold]🌐 Defined URLs:[/bold]")
-                for env_name, value in url_items:
-                    console.print(f"  🌐 {env_name}: [green]{value}[/green]")
         else:
             console.print("[yellow]Not authenticated[/yellow]")
             console.print("Run 'datalayer sign in' to authenticate")
@@ -832,15 +783,9 @@ def whoami_root(
         "--details",
         help="Show detailed user information",
     ),
-    urls_only: bool = typer.Option(
-        False,
-        "--urls",
-        help="Show only resolved Datalayer service URLs",
-    ),
 ) -> None:
     """Show the authenticated user."""
     whoami(
         token=token,
         details=details,
-        urls_only=urls_only,
     )

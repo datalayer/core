@@ -24,7 +24,7 @@ class MemoryKeyring(KeyringBackend):
     """A keyring in memory: the tests never touch the person's own keyring
     (a test once saved and then deleted the real sign-in's entry)."""
 
-    priority = 1  # type: ignore[assignment]
+    priority = 1
 
     def __init__(self) -> None:
         super().__init__()

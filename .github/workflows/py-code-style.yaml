@@ -36,6 +36,7 @@ concurrency:
 jobs:
   check-code-style:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       - name: Checkout
@@ -49,11 +50,15 @@ jobs:
           python-version: 3.11
           activate-environment: true
 
+      # The build hook bundles the CLI login page with npm, two minutes of it,
+      # when the page is not there. No hook below reads it: an empty one does.
+      # Py Tests builds the real one.
       - name: Install dependencies
         run: |
-          uv pip install .
-          uv pip install pre-commit
+          mkdir -p datalayer_core/static
+          touch datalayer_core/static/cli.datalayer-core.js
+          uv pip install . pre-commit
 
       - name: Run pre-commit
         run: |
-          pre-commit run --all-files    
+          pre-commit run --all-files

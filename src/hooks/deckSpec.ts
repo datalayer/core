@@ -6,15 +6,17 @@
 /**
  * A deck's specification, as Spacer serves it: YAML.
  *
- * `GET /decks/{id}` inlines the specification as `model_s`, the text Spacer
- * stored — YAML, or JSON for a deck stored before the specification was
- * YAML, which the same parser reads (JSON is YAML). Saving sends the parsed
- * value back (`PUT /decks/{id}/model`), and Spacer writes it as YAML.
+ * `GET /decks/{id}` inlines the specification as `model_s`, the YAML Spacer
+ * stored. Saving sends it back as YAML too (`PUT /decks/{id}/model`, with
+ * `Content-Type: application/yaml`): Spacer refuses any other type.
  *
  * @module hooks/deckSpec
  */
 
-import { parse } from 'yaml';
+import { parse, stringify } from 'yaml';
+
+/** What a deck's specification is sent as. */
+export const DECK_SPEC_CONTENT_TYPE = 'application/yaml';
 
 /** The value a deck's `model_s` holds, or `undefined` when it holds none. */
 export const parseDeckSpec = (text: unknown): unknown => {
@@ -23,3 +25,7 @@ export const parseDeckSpec = (text: unknown): unknown => {
   }
   return parse(text);
 };
+
+/** A deck's specification as the YAML it is saved as: block style, keys in their order. */
+export const stringifyDeckSpec = (spec: unknown): string =>
+  stringify(spec, { lineWidth: 0 });

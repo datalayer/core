@@ -13,15 +13,17 @@
  * joined with their last call, the bound sandboxes with their state, the
  * tasks in `working`/`input_required`, the last calls and today's counts.
  *
- * Read from `mcp-gateway`, `mcp-tasks` and `mcp-audit` with bounded
- * queries, cached for five seconds per caller. An owner adds `?org=`.
+ * Answered by Agent Server (ai-agents, `/api/ai-agents/v1/server/activity`)
+ * from what the MCP gateway writes to `mcp-gateway`, `mcp-tasks` and
+ * `mcp-audit`, with bounded queries, cached for five seconds per caller.
+ * An owner or a security auditor adds `?org=`.
  *
  * @module api/mcp/activity
  */
 
 import { requestDatalayerAPI } from '../DatalayerApi';
 import { DEFAULT_SERVICE_URLS } from '../constants';
-import { fromWire, mcpUrl } from './gateway';
+import { fromWire, serverUrl } from './gateway';
 import type { McpAuditEvent } from '../../models/McpAuditEvent';
 import type { McpBinding } from '../../models/McpBinding';
 import type { McpTask } from '../../models/McpTask';
@@ -66,11 +68,11 @@ export interface McpActivityFilters {
 export const getMcpActivity = async (
   token: string,
   filters: McpActivityFilters = {},
-  baseUrl: string = DEFAULT_SERVICE_URLS.JUPYTER_MCP_SERVER,
+  aiAgentsUrl: string = DEFAULT_SERVICE_URLS.AI_AGENTS,
 ): Promise<McpActivity> =>
   fromWire<McpActivity>(
     await requestDatalayerAPI({
-      url: mcpUrl(baseUrl, '/activity', { ...filters }),
+      url: serverUrl(aiAgentsUrl, '/activity', { ...filters }),
       method: 'GET',
       token,
     }),

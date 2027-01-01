@@ -19,8 +19,12 @@ export {
   RunResponseError,
   NetworkError,
   TokenExpiredError,
+  onTokenExpired,
 } from './DatalayerApi';
-export type { IRequestDatalayerAPIOptions } from './DatalayerApi';
+export type {
+  IRequestDatalayerAPIOptions,
+  TokenExpiredListener,
+} from './DatalayerApi';
 export type {
   IDatalayerAPIResponse,
   DatalayerAPIResponseType,

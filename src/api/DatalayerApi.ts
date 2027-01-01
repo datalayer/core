@@ -235,7 +235,29 @@ function throwIfTokenExpired(
   if (status !== 401 || !token || !isJwtExpired(token)) {
     return;
   }
-  throw new TokenExpiredError(url, getJwtExpiryMs(token) ?? Date.now());
+  const error = new TokenExpiredError(url, getJwtExpiryMs(token) ?? Date.now());
+  for (const listener of [...tokenExpiredListeners]) {
+    listener(error);
+  }
+  throw error;
+}
+
+/** Told of every `TokenExpiredError`, before it is thrown to its caller. */
+export type TokenExpiredListener = (error: TokenExpiredError) => void;
+
+const tokenExpiredListeners = new Set<TokenExpiredListener>();
+
+/**
+ * Be told when a request is refused because its token has expired, whoever
+ * made the request: the application ends the session in one place (signs the
+ * person out, opens the anonymous home page) instead of every caller showing
+ * the error. Returns the function that stops the listening.
+ */
+export function onTokenExpired(listener: TokenExpiredListener): () => void {
+  tokenExpiredListeners.add(listener);
+  return () => {
+    tokenExpiredListeners.delete(listener);
+  };
 }
 
 /**

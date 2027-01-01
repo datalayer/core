@@ -22,6 +22,7 @@ export function isBillingEntityEligible({
   isAwsBilled,
   hasPositiveWallet,
   listedEligible,
+  billedToOrganization = false,
 }: {
   accountType: string;
   /** `is_eligible` from IAM's account details, when it answered one. */
@@ -30,9 +31,41 @@ export function isBillingEntityEligible({
   hasPositiveWallet: boolean;
   /** Whether IAM's eligible-accounts listing named the entity. */
   listedEligible: boolean;
+  /**
+   * A team with no credits of its own, billed to its organization: it runs
+   * for the team and the organization pays, so it is always offered.
+   */
+  billedToOrganization?: boolean;
 }): boolean {
+  if (accountType === 'team' && billedToOrganization) {
+    return true;
+  }
   if (typeof iamEligible === 'boolean') {
     return iamEligible || (!isAwsBilled && hasPositiveWallet);
   }
   return accountType === 'team' ? hasPositiveWallet : listedEligible;
+}
+
+/** Who pays for an entry of IAM's eligible-accounts listing. */
+export type BillingPayer = {
+  type: 'organization' | 'team' | 'user';
+  uid: string;
+};
+
+/**
+ * Who pays for an eligible-accounts entry other than the entry itself: the
+ * organization a team with no credits of its own is billed to. `null` when
+ * the entry pays for itself. The one place the field IAM names it is read.
+ */
+export function payerOf(entry: unknown): BillingPayer | null {
+  const record = (entry ?? {}) as Record<string, unknown>;
+  const uid = String(record.billed_to_account_uid ?? '').trim();
+  if (!uid || uid === String(record.account_uid ?? '').trim()) {
+    return null;
+  }
+  const type = String(record.billed_to_account_type ?? 'organization').trim();
+  return {
+    type: type === 'team' || type === 'user' ? type : 'organization',
+    uid,
+  };
 }

@@ -9,8 +9,8 @@
  * One store for navigation, in core, so every surface reads and writes the
  * same thing. It answers five questions:
  *
- * - **the shell** — Home, Agent, the Studio, Sessions, Spaces, Agentify,
- *   Research or Admin;
+ * - **the shell** — Home, Agent Ready, Agent Studio, Agent Server, Seed
+ *   Agents, Spaces, Agentify, Research or Admin;
  * - **the page each shell was left on**, so switching shells returns the
  *   reader to their work rather than to a landing page;
  *   {@link useNavigate} records it on every navigation;
@@ -37,46 +37,55 @@ import { registerSessionState } from '../sessionEnd';
 /**
  * The shells of the signed-in application.
  *
- * `agents` is the person's own space, shown as *Home*, at `/home`: where a
- * reader lands after signing in, what the root opens, and the default for
- * somebody who has not chosen. Its pages are `/home` and what is under it
- * (`/home/integrations`), and the categories with their agents at the public
- * landing's addresses (`/agents/personal/shopper`).
+ * `overview` is *Home*, at `/home`: where a reader lands after signing in,
+ * what the root opens, and the default for somebody who has not chosen. It
+ * sums up the three products beside it: `ready` is *Agent Ready*, the audits
+ * of a website's readiness for agents, at `/agent-ready`, and the benchmarks,
+ * their runs, reports, investigations and evals, which say how ready an
+ * agent is, at their own addresses (`/benchmarks`, `/benchmark/runs`); `studio` is *Agent
+ * Studio*; `server` is *Agent Server*, the business's agent and the ways it is
+ * reached, at `/agent-server`, and what runs behind it: every address no
+ * other shell claims is its own, the platform's pages at their own addresses
+ * among them (the compute at `/compute`, the protocols at `/agents/protocols`,
+ * the teams at `/agent-teams`, the policies at `/agents/policies`, the
+ * monitoring at `/agents/monitoring`).
  *
- * `apps` is the Agent shell: the agents built by spec, by drag and drop or in
- * Python, under the Agent sidebar. It opens at `/agents`; its pages are the
- * sidebar's (`/agents/<page>`, {@link AGENT_SHELL_PAGES}), a hosted agent at
- * `/agents/<slug>`, the app pages under `/studio/…` that are not the Studio
- * shell's own, and the benchmarks.
+ * `agents` is the seed agents, shown as *Seed Agents*, at `/seed-agents`: the
+ * agents put in front of a person. Its pages are `/seed-agents` and what is
+ * under it (`/seed-agents/integrations`), and the categories with their
+ * agents at the public landing's addresses (`/agents/personal/shopper`).
  *
- * `studio` is where scenes, battles and stages are composed, at `/studio`.
- * `home` is the platform, shown as *Sessions*, at `/sessions`: every address
- * no other shell claims, the running agents at `/agents/runtimes/<runtime>`
- * among them. `spaces` is the spaces and what they hold; `agentify` is the
+ * `studio` is where agents are built and scenes are composed, at `/studio`
+ * (the stages, the battles and their rankings run in `server`); the pages that build an agent are its own under
+ * `/agents` too (`/agents/catalog`, `/agents/context`). The reader's agents, a new one and a running one
+ * (`/agents/my`, `/agents/new`, `/agents/runtimes`) are `server`'s.
+ * `spaces` is the spaces and what they hold; `agentify` is the
  * business cases; `research` is the research areas, each one a space of the
  * `datalayer-research` organization, at `/research`; `admin` is the
  * platform's administration.
  */
 export type NavigationView =
+  | 'overview'
+  | 'ready'
+  | 'server'
   | 'agents'
   | 'studio'
-  | 'home'
   | 'spaces'
   | 'agentify'
   | 'research'
-  | 'admin'
-  | 'apps';
+  | 'admin';
 
 /** The shells, and where each one opens when it has not been visited. */
 export const NAVIGATION_VIEW_HOMES: Record<NavigationView, string> = {
-  agents: '/home',
+  overview: '/home',
+  ready: '/agent-ready',
+  server: '/agent-server',
+  agents: '/seed-agents',
   studio: '/studio',
-  home: '/sessions',
   spaces: '/spaces',
   agentify: '/agentify',
   research: '/research',
   admin: '/admin',
-  apps: '/agents',
 };
 
 /** Well-known view identifiers for {@link NavigationState.tabsByView}. */
@@ -99,7 +108,7 @@ export type NavigationState = {
   view: NavigationView;
   /** State which shell is being shown. */
   setView: (view: NavigationView) => void;
-  /** Swap the platform and the business cases. */
+  /** Swap Agent Server and the business cases. */
   toggleView: () => void;
   /** The page each shell was last on. */
   lastRouteByView: Partial<Record<NavigationView, string>>;
@@ -140,14 +149,15 @@ type Persisted = {
 };
 
 const isView = (value: unknown): value is NavigationView =>
+  value === 'overview' ||
+  value === 'ready' ||
+  value === 'server' ||
   value === 'agents' ||
   value === 'studio' ||
-  value === 'home' ||
   value === 'spaces' ||
   value === 'agentify' ||
   value === 'research' ||
-  value === 'admin' ||
-  value === 'apps';
+  value === 'admin';
 
 function readCookie(name: string): string | undefined {
   if (typeof document === 'undefined') {
@@ -164,7 +174,9 @@ function writeCookie(name: string, value: string): void {
     return;
   }
   const maxAge = COOKIE_MAX_AGE_DAYS * 24 * 60 * 60;
-  document.cookie = `${name}=${encodeURIComponent(value)}; path=/; max-age=${maxAge}; SameSite=Lax`;
+  document.cookie = `${name}=${encodeURIComponent(
+    value,
+  )}; path=/; max-age=${maxAge}; SameSite=Lax`;
 }
 
 function readLocal(name: string): string | null {
@@ -190,12 +202,20 @@ function restore(): Persisted {
   const shell = readCookie(SHELL_COOKIE);
   if (isView(shell)) {
     persisted.view = shell;
+  } else if (!isView(persisted.view)) {
+    // A shell that is not one: the reader has not chosen.
+    persisted.view = undefined;
   }
   persisted.lastRouteByView = restoredRoutes(persisted.lastRouteByView);
   return persisted;
 }
 
-/** The shells' pages as they were written down, each kept only while it is still its shell's. */
+/**
+ * The shells' pages as they were written down, each kept only while it is
+ * still its shell's. A page at the platform's own address (`/compute`,
+ * `/agents/monitoring`) is Agent Server's, so it is kept as the page Agent
+ * Server returns to.
+ */
 function restoredRoutes(
   stored: unknown,
 ): Partial<Record<NavigationView, string>> {
@@ -264,16 +284,17 @@ export function isRememberableRoute(route: string): boolean {
 }
 
 /**
- * The Agent sidebar's own pages under `/agents`, from `/agents/home` to
- * `/agents/usage`.
+ * The pages under `/agents` that are about the reader's own agents: the
+ * Studio's, where they are built, and Agent Server's, where they run
+ * ({@link viewForRoute}).
  */
 export const AGENT_SHELL_PAGES: readonly string[] = [
-  'home',
   'playground',
   // My Agents (`/agents/my`) and New Agent (`/agents/new`).
   'my',
   'new',
-  'examples',
+  // Catalog (`/agents/catalog`): the agents to start from (was `/agents/examples`).
+  'catalog',
   'shared',
   'ui-components',
   'connections',
@@ -281,19 +302,30 @@ export const AGENT_SHELL_PAGES: readonly string[] = [
   'models',
   'contents',
   'context',
+  // Agent Flows (`/agents/flows`, `/agents/flows/<flow>`): a DAG of agents, after Agent Teams.
+  'flows',
   'readiness',
   'conformance',
   'evalsets',
   'runs',
   'reports',
+  'policies',
   'rules',
   'deployments',
-  'plays',
+  // The Permissions page (`/agents/permissions`): tools, skills and guards by level.
+  'permissions',
+  // Agent Server's Sessions (`/agents/sessions`) and Agent Audits (`/agents/audits`).
+  'sessions',
+  'audits',
+  'interactions',
+  // The running agents and each agent's page (`/agents/runtimes/<runtime>/<tab>`):
+  // Agent Server's, with My Agents and New Agent.
+  'runtimes',
   'shields',
   'usage',
 ];
 
-/** The Home shell's categories, each with its agents beneath: `/agents/personal/shopper`. */
+/** The Seed Agents shell's categories, each with its agents beneath: `/agents/personal/shopper`. */
 export const AGENTS_SHELL_CATEGORIES = [
   'personal',
   'business',
@@ -302,8 +334,8 @@ export const AGENTS_SHELL_CATEGORIES = [
 
 /**
  * Every segment `/agents` holds for a page of its own, which a hosted agent's
- * `/agents/<slug>` can therefore never be: the Agent sidebar's pages, the
- * Home shell's categories, the platform's other `/agents/…` pages, and the
+ * `/agents/<slug>` can therefore never be: the agents' own pages, the
+ * Seed Agents shell's categories, the platform's other `/agents/…` pages, and the
  * site's pages read signed in under `/agents` (`/agents/about`…).
  * ai-agents reserves the same addresses (`datalayer_common.reserved.agent_addresses`).
  */
@@ -317,9 +349,9 @@ export const AGENTS_RESERVED_SLUGS: readonly string[] = [
   'approvals',
   'durables',
   'events',
-  'flows',
   'guardrails',
-  'interactions',
+  // The former home of the agents' shell: never a hosted agent's address.
+  'home',
   'launching',
   'memories',
   'monitoring',
@@ -327,10 +359,14 @@ export const AGENTS_RESERVED_SLUGS: readonly string[] = [
   'orchestration-protocols',
   'outputs',
   'paused',
+  // Protocols (`/agents/protocols`), in Agent Server's Channels group.
+  'protocols',
   'runtimes',
   'scorecards',
   'specs',
   'storage',
+  // Telemetry (`/agents/telemetry`), in Agent Server's Observability group.
+  'telemetry',
   'tool-approvals',
   'about',
   'careers',
@@ -355,7 +391,7 @@ const AGENT_SLUG = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 /**
  * Whether a page is a hosted agent, run at its address — `/agents/<slug>` or
  * `/agents/<slug>/preview/<version>` — rather than a page of `/agents`. It is
- * visited, not returned to: the Agent shell never reopens on one.
+ * visited, not returned to: no shell reopens on one.
  */
 export function isHostedAgentRoute(route: string): boolean {
   const match = /^\/agents\/([^/]+)(?:\/preview\/[^/]+)?\/?$/.exec(
@@ -380,12 +416,12 @@ export function isHostedAgentRoute(route: string): boolean {
  * The presentations are `/visitors/decks` and every one under it,
  * `/decks/<collection>/<slug>` and their list, `/presentations`. Bare
  * `/decks` is not one of them: it is the selected space's decks table, a
- * page of the Spaces shell.
+ * page of the Spaces shell, and neither is `/decks/new`, its new deck.
  */
 export function isShellNeutralRoute(route: string): boolean {
   const path = pathOf(route);
   return (
-    path.startsWith('/decks/') ||
+    (path.startsWith('/decks/') && !SPACES_SHELL_EXACT_ROUTES.includes(path)) ||
     [
       '/settings',
       '/docs',
@@ -396,12 +432,45 @@ export function isShellNeutralRoute(route: string): boolean {
   );
 }
 
+/** Whether a path is the Home shell's: the root, `/home` and what is under it. */
+export function isOverviewShellPath(path: string): boolean {
+  return path === '/' || path === '/home' || path.startsWith('/home/');
+}
+
 /**
- * Whether a path is the Home shell's: the root, `/home` and what is under it,
- * and each category with its agents (`/agents/<category>[/<agent>]`).
+ * Agent Ready's addresses: its own, and those of what says how ready an agent
+ * is (the benchmarks with their runs, reports, investigations and evals).
+ */
+const READY_ROUTES = [
+  '/agent-ready',
+  '/benchmarks',
+  '/benchmark/runs',
+  // Who wins the Battles: how ready an agent is against another.
+  '/rankings',
+];
+
+/** Whether a path is the Agent Ready shell's: one of `READY_ROUTES`, or under it. */
+export function isReadyShellPath(path: string): boolean {
+  return READY_ROUTES.some(
+    route => path === route || path.startsWith(`${route}/`),
+  );
+}
+
+/**
+ * Whether a path is under Agent Server's own address: `/agent-server` and
+ * what is under it. The shell also holds every address no other shell claims
+ * ({@link viewForRoute}).
+ */
+export function isServerShellPath(path: string): boolean {
+  return path === '/agent-server' || path.startsWith('/agent-server/');
+}
+
+/**
+ * Whether a path is the Seed Agents shell's: `/seed-agents` and what is under
+ * it, and each category with its agents (`/agents/<category>[/<agent>]`).
  */
 export function isAgentsShellPath(path: string): boolean {
-  if (path === '/' || path === '/home' || path.startsWith('/home/')) {
+  if (path === '/seed-agents' || path.startsWith('/seed-agents/')) {
     return true;
   }
   const rest = path.startsWith('/agents/') ? path.slice('/agents/'.length) : '';
@@ -409,55 +478,30 @@ export function isAgentsShellPath(path: string): boolean {
   return (AGENTS_SHELL_CATEGORIES as readonly string[]).includes(first);
 }
 
-/** The Studio shell's own pages: `/studio` (its Home), `/studio/agents`, and its entries. */
-const STUDIO_SHELL_ENTRIES = [
-  '/studio/scenes',
-  '/studio/battles',
-  '/studio/stages',
-];
-
-/** Whether a path is one of the Studio shell's own pages; the other `/studio/…` are the Agent shell's. */
-export function isStudioShellPath(path: string): boolean {
-  return (
-    path === '/studio' ||
-    path === '/studio/' ||
-    path === '/studio/agents' ||
-    STUDIO_SHELL_ENTRIES.some(
-      entry => path === entry || path.startsWith(`${entry}/`),
-    )
-  );
-}
-
-/** The benchmarks, beside the Agent sidebar. */
-const BENCHMARK_ROUTES = [
-  '/benchmarks',
-  '/evals',
-  '/benchmark/runs',
-  '/benchmarks/investigations',
-];
-
 /**
- * Whether a path is the Agent shell's: `/agents`, the Agent sidebar's pages
- * (`/agents/<page>…`), a hosted agent, the app pages under `/studio/…` that
- * are not the Studio shell's own, and the benchmarks.
+ * The Studio's pages under `/agents`: the agents to start from, what an agent
+ * knows, and what an agent is built from and tried with. The reader's agents
+ * (`/agents/my`), a new one (`/agents/new`), a launch and a running one
+ * (`/agents/runtimes`) are Agent Server's (the user, 22 December 2026).
  */
-export function isAgentShellPath(path: string): boolean {
-  if (path === '/agents' || path === '/agents/') {
+const STUDIO_SHELL_AGENT_PAGES: readonly string[] = [
+  'catalog',
+  'context',
+  'shared',
+  'skills',
+  'contents',
+  'evalsets',
+  'runs',
+  'reports',
+];
+
+/** Whether a path is the Studio shell's: `/studio` and what is under it, and the pages under `/agents` that build an agent. */
+export function isStudioShellPath(path: string): boolean {
+  if (path === '/studio' || path.startsWith('/studio/')) {
     return true;
   }
   const page = /^\/agents\/([^/]+)/.exec(path)?.[1];
-  if (page && AGENT_SHELL_PAGES.includes(page)) {
-    return true;
-  }
-  if (isHostedAgentRoute(path)) {
-    return true;
-  }
-  if (path.startsWith('/studio/') && !isStudioShellPath(path)) {
-    return true;
-  }
-  return BENCHMARK_ROUTES.some(
-    route => path === route || path.startsWith(`${route}/`),
-  );
+  return Boolean(page && STUDIO_SHELL_AGENT_PAGES.includes(page));
 }
 
 /**
@@ -475,11 +519,17 @@ export function viewForRoute(
   if (current && isShellNeutralRoute(route)) {
     return current;
   }
+  if (isOverviewShellPath(path)) {
+    return 'overview';
+  }
+  if (isReadyShellPath(path)) {
+    return 'ready';
+  }
+  if (isServerShellPath(path)) {
+    return 'server';
+  }
   if (isAgentsShellPath(path)) {
     return 'agents';
-  }
-  if (isAgentShellPath(path)) {
-    return 'apps';
   }
   // The Studio. The settings and the agentspecs catalogue are read from it,
   // with its sidebar beside them, when no shell is current.
@@ -516,17 +566,27 @@ export function viewForRoute(
   ) {
     return 'admin';
   }
-  // A space's decks and teaching pages are drawn beside the Agentify sidebar.
+  // The work a space holds, opened at its own address: beside the Spaces
+  // sidebar, as the tables that list it.
+  if (SPACES_SPACE_PAGE.test(path)) {
+    return 'spaces';
+  }
+  // A space's teaching pages are drawn beside the Agentify sidebar.
   if (AGENTIFY_SPACE_PAGE.test(path) || AGENTIFY_ACCOUNT_PAGE.test(path)) {
     return 'agentify';
   }
-  return 'home';
+  // Every address no other shell claims is Agent Server's: what runs behind
+  // it, at the platform's own addresses.
+  return 'server';
 }
 
 /** The Spaces shell's pages: the spaces, then the work they hold. */
 const SPACES_SHELL_ROUTES = [
   '/spaces',
-  '/items',
+  // Search, right after Spaces in the Spaces sidebar: the Spaces shell's, so
+  // the Spaces button comes back to it.
+  '/search',
+  '/artifacts',
   // The Library, public and private.
   '/library',
   '/shared',
@@ -535,24 +595,33 @@ const SPACES_SHELL_ROUTES = [
   '/cells',
   // The selected space's spreadsheets.
   '/spreadsheets',
+  // The selected space's boards.
+  '/boards',
   '/datasets',
   '/contents',
 ];
 
 /**
- * The selected space's decks, `/decks` itself only: `/decks/<collection>/<slug>`
- * are presentations, drawn by their own page, not the Spaces shell's.
+ * The selected space's decks, `/decks` itself, and its new deck, `/decks/new`:
+ * `/decks/<collection>/<slug>` are presentations, drawn by their own page, not
+ * the Spaces shell's.
  */
-const SPACES_SHELL_EXACT_ROUTES = ['/decks'];
+const SPACES_SHELL_EXACT_ROUTES = ['/decks', '/decks/new'];
+
+/**
+ * `/<account>/<space>/<kind>[/…]` for the work a space holds: notebooks,
+ * documents, cells, spreadsheets, boards and decks, beside the Spaces sidebar. The
+ * documentation (`/docs/…`) is never an account.
+ */
+const SPACES_SPACE_PAGE =
+  /^\/(?!docs\/)[^/]+\/[^/]+\/(?:notebooks|documents|cells|spreadsheets|boards|decks)(?:\/|$)/;
 
 /**
  * `/<account>/<space>/<kind>[/…]` for the kinds a space shows beside the
- * Agentify sidebar — decks, spreadsheets (Cells), courses and what a course
- * is made of. The
- * documentation (`/docs/…`) is never an account.
+ * Agentify sidebar: courses and what a course is made of.
  */
 const AGENTIFY_SPACE_PAGE =
-  /^\/(?!docs\/)[^/]+\/[^/]+\/(?:decks|spreadsheets|courses|course|lessons|exercises|assignments)(?:\/|$)/;
+  /^\/(?!docs\/)[^/]+\/[^/]+\/(?:courses|course|lessons|exercises|assignments)(?:\/|$)/;
 
 /** `/<account>/courses`: an account's courses, beside the Agentify sidebar. */
 const AGENTIFY_ACCOUNT_PAGE = /^\/(?!docs\/)[^/]+\/courses$/;
@@ -571,7 +640,7 @@ const initial = restore();
 export const navigationStore = createStore<NavigationState>((set, get) => ({
   // The Home shell, for a reader who never chose: a cookie that names
   // another shell is honoured.
-  view: initial.view ?? 'agents',
+  view: initial.view ?? 'overview',
   lastRouteByView: initial.lastRouteByView ?? {},
   tabsByView: initial.tabsByView ?? {},
   requestedRoute: undefined,
@@ -581,7 +650,7 @@ export const navigationStore = createStore<NavigationState>((set, get) => ({
     persist(get());
   },
   toggleView: () => {
-    set(state => ({ view: state.view === 'home' ? 'agentify' : 'home' }));
+    set(state => ({ view: state.view === 'server' ? 'agentify' : 'server' }));
     persist(get());
   },
   rememberRoute: (route, view) => {

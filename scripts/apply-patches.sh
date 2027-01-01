@@ -26,11 +26,11 @@ if [ "$NETLIFY" = "true" ] || [ "$CI" = "true" ]; then
   echo -e "${YELLOW}🔄 CI detected - force reinstalling packages that need patches...${NC}"
 
   # Remove the specific packages that need patches
-  rm -rf node_modules/@datalayer/jupyter-lexical
+  rm -rf node_modules/@datalayer/docs
   rm -rf node_modules/@datalayer/jupyter-react
 
   # Reinstall them fresh from npm (with --ignore-scripts to prevent infinite loop)
-  npm install @datalayer/jupyter-lexical @datalayer/jupyter-react --no-save --ignore-scripts
+  npm install @datalayer/docs @datalayer/jupyter-react --no-save --ignore-scripts
 fi
 
 echo -e "${BLUE}📝 Applying patches...${NC}"

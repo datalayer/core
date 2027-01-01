@@ -40,7 +40,6 @@ abstract class BaseAuthStrategy implements AuthStrategy {
     }
 
     const userData = {
-      id: response.profile.id,
       uid: response.profile.uid,
       handle_s: response.profile.handle_s || response.profile.handle,
       email_s: response.profile.email_s || response.profile.email,
@@ -52,6 +51,7 @@ abstract class BaseAuthStrategy implements AuthStrategy {
         response.profile.avatar_url_s || response.profile.avatar_url,
       avatar_icon_s: response.profile.avatar_icon_s,
       banner_s: response.profile.banner_s,
+      emoji_s: response.profile.emoji_s,
     };
 
     return new UserDTO(userData);

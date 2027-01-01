@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { asAwsMarketplaceLicenses, asOrganization } from '../Organization';
+import { asTeam } from '../Team';
 
 const ARN_A = 'arn:aws:license-manager::111122223333:license:l-aaaa';
 const ARN_B = 'arn:aws:license-manager::111122223333:license:l-bbbb';
@@ -122,5 +123,38 @@ describe('asOrganization', () => {
   it('leaves a native organization without a subscription', () => {
     const organization = asOrganization({ uid: 'org-2', handle_s: 'native' });
     expect(organization.awsMarketplace).toBeUndefined();
+  });
+});
+
+describe('the members of an organization or a team', () => {
+  const member = {
+    uid: 'member-1',
+    user_uid: 'user-1',
+    organization_uid: 'org-3',
+    handle_s: 'ada',
+    first_name_t: 'Ada',
+    last_name_t: 'Lovelace',
+    roles_ss: ['organization_owner'],
+  };
+
+  it('are the users they name: the member record keeps a uid of its own', () => {
+    const organization = asOrganization({ uid: 'org-3', members: [member] });
+    expect(organization.members[0]).toMatchObject({
+      id: 'user-1',
+      uid: 'user-1',
+      memberUid: 'member-1',
+      handle: 'ada',
+      roles: ['organization_owner'],
+    });
+  });
+
+  it('are read the same way in a team', () => {
+    const team = asTeam({ uid: 'team-1', members: [member] }, 'org-3');
+    expect(team.members[0]).toMatchObject({
+      id: 'user-1',
+      uid: 'user-1',
+      memberUid: 'member-1',
+    });
+    expect(team.organization.id).toBe('org-3');
   });
 });

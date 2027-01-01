@@ -165,8 +165,8 @@ def create_secret(
         raise typer.Exit(1)
 
 
-@app.command(name="delete")
-def delete_secret(
+@app.command(name="rm")
+def rm_secret(
     secret: str = typer.Argument(..., help="UID or name of the secret to delete"),
     api_key: Optional[str] = typer.Option(
         None,
@@ -174,7 +174,7 @@ def delete_secret(
         help="Datalayer API key.",
     ),
 ) -> None:
-    """Delete a secret, named by its UID or by its name."""
+    """Remove a secret, named by its UID or by its name."""
     try:
         client = DatalayerClient(api_key=api_key)
 

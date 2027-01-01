@@ -64,6 +64,9 @@ function Probe() {
       >
         legacy
       </button>
+      <a id="made" {...navigate.link('/made')}>
+        made
+      </a>
       <span id="where">{location.pathname}</span>
     </>
   );
@@ -142,6 +145,18 @@ describe('useNavigate with the click event', () => {
       '_blank',
       'noopener,noreferrer',
     );
+  });
+
+  it('makes a link with navigate.link: a real address, a plain click in place, a modifier click to the browser', () => {
+    expect(container.querySelector('#made')?.getAttribute('href')).toBe(
+      '/made',
+    );
+    click('#made');
+    expect(where()).toBe('/made');
+    expect(leftToBrowser).toBe(false);
+    click('#made', { ctrlKey: true });
+    expect(leftToBrowser).toBe(true);
+    expect(openSpy).not.toHaveBeenCalled();
   });
 
   it('opens a new tab when asked for one in the options', () => {

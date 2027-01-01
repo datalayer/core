@@ -44,8 +44,8 @@ export interface SecretData {
   name_s: string;
   /** Secret description */
   description_t: string;
-  /** Base64-encoded secret value */
-  value_s: string;
+  /** The secret's value, as its owner wrote it: on one secret read by its id, never in the list. */
+  value_s?: string;
 }
 
 /**
@@ -60,8 +60,11 @@ export interface SecretJSON {
   name: string;
   /** Secret description */
   description: string;
-  /** Decoded secret value (plain text) */
-  value: string;
+  /**
+   * The secret's value, as its owner wrote it. Present on one secret read by
+   * its id; the list of secrets never carries a value.
+   */
+  value?: string;
 }
 
 /**
@@ -213,7 +216,7 @@ export class SecretDTO {
   }
 
   /** The value as its owner wrote it (E3-05). */
-  get value(): string {
+  get value(): string | undefined {
     this._checkDeleted();
     return this._data.value_s;
   }
@@ -251,13 +254,18 @@ export class SecretDTO {
    */
   toJSON(): SecretJSON {
     this._checkDeleted();
-    const obj = {
+    const obj: SecretJSON = {
       uid: this.uid,
       variant: this.variant,
       name: this.name,
       description: this.description,
-      value: this.value, // Returns decoded value
     };
+    // A secret read from the list has no value: the service gives one only
+    // for a secret read by its id.
+    const value = this.value;
+    if (value !== undefined) {
+      obj.value = value;
+    }
     validateJSON(obj, 'Secret');
     return obj;
   }

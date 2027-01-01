@@ -3,156 +3,149 @@
  * Distributed under the terms of the Modified BSD License.
  */
 
+/**
+ * The share panel of a resource, as a dialog or inside a page.
+ *
+ * It answers three questions, in this order:
+ *
+ * 1. **How to add someone** — one field: a name, a handle or an email finds
+ *    people, teams and organizations; a role is picked; Enter adds. An
+ *    address nobody has an account for becomes an email invitation, said
+ *    before it is sent.
+ * 2. **Who has access now** — one list: the owner, everyone the space it is
+ *    in gives access to, then the people, teams, organizations and agents
+ *    named on it and the invitations not yet accepted. Each row says how
+ *    the access came, and carries the role and the removal.
+ * 3. **General access** — restricted to that list, open to anyone who has a
+ *    link, or public.
+ *
+ * A change is applied at once, saved behind it, and undone with the reason
+ * when the service refuses it. Somebody who may open the resource but not
+ * share it sees the same panel, read-only, with one sentence saying who can.
+ *
+ * @module components/sharing/ShareAccessComponent
+ */
+
 import type { JSX } from 'react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
-  ChevronDownIcon,
-  ChevronUpIcon,
+  AlertIcon,
+  CheckIcon,
+  CopyIcon,
   GlobeIcon,
-  KeyIcon,
+  LinkIcon,
   LockIcon,
-  PersonIcon,
-  OrganizationIcon,
+  MailIcon,
   PeopleIcon,
+  SearchIcon,
+  SyncIcon,
+  XIcon,
 } from '@primer/octicons-react';
-import { Box } from '@datalayer/primer-addons';
-import {
-  ActionList,
-  ActionMenu,
-  Button,
-  Dialog,
-  FormControl,
-  Label,
-  Radio,
-  RadioGroup,
-  Spinner,
-  Text,
-  TextInput,
-} from '@primer/react';
-import { useToast } from '../../hooks';
+import { Box, Card } from '@datalayer/primer-addons';
+import { Button, Dialog, IconButton, Link, Spinner, Text } from '@primer/react';
 import { useCoreStore, useIAMStore } from '../../state';
-import { PrincipalAvatar } from '../principal/PrincipalAvatar';
-import { PrincipalBadge } from '../principal/PrincipalBadge';
-
-// ---------------------------------------------------------------------------
-// Public types (do not break callers).
-// ---------------------------------------------------------------------------
-
-export type ItemAccessLevel = 'view' | 'update' | 'execute';
-/**
- * Who a resource can be shared with. `agent` is a service agent: sharing with
- * one grants that agent alone — the grant is matched on the agent's own uid,
- * never on the people who can act through it — so it is a principal in its own
- * right rather than a shorthand for its organization.
- */
-type PrincipalKind = 'personal' | 'team' | 'organization' | 'agent';
-
-/**
- * The kinds the dialog searches, in IAM's words (`/principals/search` takes
- * `user`, `team`, `organization`). The dialog's `personal` is IAM's `user`:
- * sent as `personal`, IAM drops it and answers no user at all, only teams
- * and organizations. An agent is not searched there.
- */
-export function iamPrincipalTypesOf(kinds: readonly PrincipalKind[]): string[] {
-  const types = kinds
-    .map(kind => (kind === 'personal' ? 'user' : kind))
-    .filter(
-      type => type === 'user' || type === 'team' || type === 'organization',
-    );
-  return Array.from(new Set(types));
-}
-
-/**
- * One level the dialog offers, and what it is called. A resource whose
- * service grants other levels than view, update and execute names its own —
- * a benchmark's Reviewer and Runner, for one.
- */
-export type AccessLevelOption = {
-  level: string;
-  label: string;
-};
-
-type SharingLevelPayload = {
-  userUids?: string[];
-  teamUids?: string[];
-  organizationUids?: string[];
-  agentUids?: string[];
-};
-
-type SharingPayload = {
-  access?: Partial<Record<string, SharingLevelPayload>>;
-  /**
-   * Anyone may access it, signed-out visitors included. Read and sent only
-   * when the component is given `allowPublic`; it sits beside the shares,
-   * which are kept as they are while it is public, and are what is left when
-   * it is made private again.
-   */
-  public?: boolean;
-};
-
-/**
- * Whether a sharing document says the resource is public: `public: true`
- * and nothing else (a missing or non-boolean value is not public).
- */
-export function isPublicSharing(
-  sharing: { public?: unknown } | null | undefined,
-): boolean {
-  return sharing?.public === true;
-}
-
-/**
- * The sharing document sent on a save: the shares by level and, only when
- * the resource can be made public, `public`. A resource that cannot (a
- * notebook) is sent exactly what it was sent before.
- */
-export function sharingPayloadOf(
-  snapshot: Record<
-    string,
-    {
-      userUids: string[];
-      teamUids: string[];
-      organizationUids: string[];
-      agentUids: string[];
-    }
-  >,
-  publicAccess: boolean | undefined,
-): SharingPayload {
-  const body: SharingPayload = {
-    access: Object.fromEntries(
-      Object.entries(snapshot).map(([level, principals]) => [
-        level,
-        {
-          userUids: principals.userUids,
-          teamUids: principals.teamUids,
-          organizationUids: principals.organizationUids,
-          agentUids: principals.agentUids,
-        },
-      ]),
-    ),
-  };
-  if (publicAccess !== undefined) {
-    body.public = publicAccess;
-  }
-  return body;
-}
-
-export type ShareAccessTransport = {
-  load: () => Promise<Record<string, any>>;
-  save: (sharing: SharingPayload) => Promise<void>;
-};
+import {
+  AccessRow,
+  ConfirmInPlace,
+  Face,
+  IconFace,
+  RemoveButton,
+  RoleMenu,
+  RoleText,
+  RowsSkeleton,
+  faceOf,
+} from './ShareAccessRows';
+import {
+  DEFAULT_ACCESS_LEVELS,
+  DEFAULT_PRINCIPAL_KINDS,
+  INVITE_LEVELS,
+  LINK_EXPIRY_OPTIONS,
+  SHARING_NOT_MANAGED,
+  buildAclEntries,
+  canManageSharing,
+  emptyAccessByLevel,
+  expiryLabelOf,
+  extractOwnerPrincipals,
+  hydrateAccessFromSharing,
+  inheritedLabelOf,
+  isInvitableEmail,
+  isPublicSharing,
+  isSharingAuthorizationMessage,
+  outsideRefusalOf,
+  parseSharingInvite,
+  parseSharingLink,
+  pickFirstString,
+  principalKey,
+  refusalOf,
+  sharingBeyondAccountsOf,
+  sharingInheritedOf,
+  sharingPayloadOf,
+  withPrincipalLevel,
+  withPrincipalRemoved,
+  type ACLPrincipalEntry,
+  type AccessByLevel,
+  type AccessLevelOption,
+  type OwnerPrincipal,
+  type PrincipalKind,
+  type ShareAccessTransport,
+  type SharingBoundary,
+  type SharingExposure,
+  type SharingInherited,
+  type SharingInvite,
+  type SharingLink,
+} from './sharingModel';
+import { useToast } from '../../hooks/useToast';
+import { usePrincipalDirectory } from './usePrincipalDirectory';
 
 export type ShareAccessComponentProps = {
   isOpen: boolean;
   requestUrl?: string;
   transport?: ShareAccessTransport;
+  /** What it is: “Document”, “Space”. */
   resourceLabel: string;
+  /** Its name, said in the title. */
   resourceName?: string;
+  /** One sentence under the title, when the resource needs one. */
   resourceDescription?: string;
-  expanded?: boolean;
+  /**
+   * The space it lives in, by name: “in the space Finance”. Left out, it is
+   * the space the sharing answer names.
+   */
+  resourceLocation?: string;
+  /**
+   * Its address. *Copy link* copies it while access is restricted — the
+   * link then opens it for the people who have access, nobody else.
+   */
+  resourceUrl?: string;
+  /**
+   * The role the person holds, when the caller knows it: shown to somebody
+   * who cannot change the sharing, on a row of their own.
+   */
+  viewerLevel?: string;
+  /**
+   * Where the sharing of a space is changed: the row of what a space gives
+   * links there. Return nothing for a space that has no page to go to.
+   */
+  inheritedLink?: (
+    inherited: SharingInherited,
+  ) =>
+    { href: string; onClick?: (event: React.MouseEvent) => void } | undefined;
   onSharingAccessRestrictedChange?: (
     restricted: boolean,
     message?: string,
   ) => void;
+  /**
+   * How far it is shared, each time the panel reads or changes it: what a
+   * Share button says, without a request of its own.
+   */
+  onExposureChange?: (exposure: SharingExposure) => void;
   defaultAccessLevel?: string;
   /** The levels offered, lowest first; view, update and execute when not named. */
   levels?: readonly AccessLevelOption[];
@@ -167,955 +160,482 @@ export type ShareAccessComponentProps = {
   allowPublic?: boolean;
   /** What *Public* means for this resource, said under the choice. */
   publicDescription?: string;
+  /**
+   * Offer an email invitation to an address that has no account: a pending
+   * share that becomes theirs when they sign up. Its service answers
+   * `invites` and takes `POST/DELETE {requestUrl}/invites`; it needs
+   * `requestUrl`.
+   */
+  allowInvites?: boolean;
+  /**
+   * Offer view-only links: anyone who has one opens the resource without an
+   * account. Its service answers `links` and takes
+   * `POST/DELETE {requestUrl}/links`; it needs `requestUrl`.
+   */
+  allowLinks?: boolean;
   onClose: () => void;
 };
 
-// ---------------------------------------------------------------------------
-// Internal types.
-// ---------------------------------------------------------------------------
+/** How long after a change it is sent: quick changes go as one. */
+export const SAVE_SETTLES_MS = 200;
+/** How long “Saved” and “Copied” stay. */
+const CONFIRMED_MS = 2500;
+/** The rows drawn before “Show all”: a long list opens as fast as a short one. */
+const ROWS_SHOWN = 50;
+/** The suggestions drawn under the field. */
+const SUGGESTIONS_SHOWN = 8;
+/** How long a new link opens for, unless another duration is asked. */
+const DEFAULT_LINK_DAYS = 30;
 
-type AccessByLevel = Record<
-  string,
-  {
-    userUids: string[];
-    teamUids: string[];
-    organizationUids: string[];
-    agentUids: string[];
-  }
->;
+type Confirmed = { access: AccessByLevel; public: boolean };
 
-type ACLPrincipalEntry = {
-  kind: PrincipalKind;
-  uid: string;
-  levels: string[];
-};
-
-type OwnerPrincipal = {
-  kind: PrincipalKind;
-  uid: string;
-  handle: string;
-  displayName: string;
-  avatarUrl?: string;
-  origin?: string;
-  accountHandle?: string;
-};
-
-type ShareablePrincipal = {
-  kind: PrincipalKind;
-  uid: string;
-  handle: string;
-  name?: string | null;
-  email?: string | null;
-  avatarUrl?: string | null;
-  organizationUid?: string | null;
-  organizationHandle?: string | null;
-};
-
-type PrincipalSearchItem = {
-  kind: PrincipalKind;
-  uid: string;
-  handle: string;
-  displayName: string;
-  avatarUrl?: string;
-  origin?: string;
-  accountHandle?: string;
-};
-
-type PrincipalCacheEntry = {
-  displayName?: string;
-  avatarUrl?: string;
-  origin?: string;
-  handle?: string;
-  accountHandle?: string;
-};
-
-type PrincipalCache = Record<string, PrincipalCacheEntry>;
-
-// ---------------------------------------------------------------------------
-// Constants.
-// ---------------------------------------------------------------------------
-
-const DEFAULT_ACCESS_LEVELS: readonly AccessLevelOption[] = [
-  { level: 'view', label: 'Viewer' },
-  { level: 'update', label: 'Editor' },
-  { level: 'execute', label: 'Executor' },
-];
-const DEFAULT_PRINCIPAL_KINDS: readonly PrincipalKind[] = [
-  'personal',
-  'team',
-  'organization',
-  'agent',
-];
-
-// ---------------------------------------------------------------------------
-// String / payload helpers.
-// ---------------------------------------------------------------------------
-
-function pickFirstString(...values: unknown[]): string {
-  for (const value of values) {
-    if (typeof value === 'string' && value.trim()) {
-      return value.trim();
-    }
-  }
-  return '';
-}
-
-function normalizePrincipalKind(kindRaw?: string): PrincipalKind {
-  const kind = (kindRaw || '').trim().toLowerCase();
-  if (kind === 'team') {
-    return 'team';
-  }
-  if (kind === 'organization' || kind === 'org') {
-    return 'organization';
-  }
-  if (kind === 'agent') {
-    return 'agent';
-  }
-  return 'personal';
-}
-
-function toTitleCase(value: string): string {
-  if (!value) {
-    return value;
-  }
-  return value.charAt(0).toUpperCase() + value.slice(1);
-}
-
-function normalizeUserOrigin(originRaw?: string): string | undefined {
-  const value = (originRaw || '').trim();
-  if (!value) {
-    return undefined;
-  }
-  const lower = value.toLowerCase();
-  if (lower === 'datalayer') {
-    return 'Datalayer';
-  }
-  const extPrefix = 'urn:dla:iam:ext::';
-  if (lower.startsWith(extPrefix)) {
-    const suffix = value.slice(extPrefix.length);
-    const provider = suffix.split(':')[0]?.trim();
-    if (!provider) {
-      return 'External';
-    }
-    return toTitleCase(provider.toLowerCase());
-  }
-  return toTitleCase(lower);
-}
-
-function ensurePrincipalDisplayName(
-  kind: PrincipalKind,
-  ...candidates: Array<string | undefined>
-): string {
-  for (const candidate of candidates) {
-    if (typeof candidate === 'string' && candidate.trim()) {
-      return candidate.trim();
-    }
-  }
-  if (kind === 'organization') {
-    return 'Organization';
-  }
-  if (kind === 'team') {
-    return 'Team';
-  }
-  if (kind === 'agent') {
-    return 'Agent';
-  }
-  return 'Principal';
-}
-
-function formatPrincipalHandle(
-  kind: PrincipalKind,
-  handle?: string,
-  accountHandle?: string,
-): string {
-  const normalizedHandle = String(handle || '').trim();
-  const normalizedAccountHandle = String(accountHandle || '').trim();
-  if (!normalizedHandle) {
-    return '';
-  }
-  if (kind === 'team') {
-    if (normalizedHandle.includes('/')) {
-      return `@${normalizedHandle}`;
-    }
-    if (normalizedAccountHandle) {
-      return `@${normalizedAccountHandle}/${normalizedHandle}`;
-    }
-    return `@${normalizedHandle}`;
-  }
-  return `@${normalizedHandle}`;
-}
-
-function isSharingAuthorizationMessage(message?: string): boolean {
-  const normalized = (message || '').trim().toLowerCase();
-  return normalized.includes('not authorized');
-}
-
-function principalKey(kind: PrincipalKind, uid: string): string {
-  return `${kind}:${uid.toLowerCase()}`;
-}
-
-// ---------------------------------------------------------------------------
-// Owner extraction (preserves all current fallbacks).
-// ---------------------------------------------------------------------------
-
-export function extractOwnerPrincipals(payload: any): OwnerPrincipal[] {
-  const ownersFromSharing = Array.isArray(payload?.sharing?.owners)
-    ? payload.sharing.owners
-    : [];
-  const ownersFromSpaceField = [
-    ...(Array.isArray(payload?.space?.shared_owner_user_uids_ss)
-      ? payload.space.shared_owner_user_uids_ss
-      : []),
-    ...(Array.isArray(payload?.space?.shared_ower_user_uids_ss)
-      ? payload.space.shared_ower_user_uids_ss
-      : []),
-  ];
-
-  const ownerPayload =
-    payload?.owner ||
-    payload?.data?.owner ||
-    payload?.item?.owner ||
-    payload?.space?.owner ||
-    payload?.notebook?.owner ||
-    payload?.lexical?.owner ||
-    payload?.document?.owner ||
-    payload?.cell?.owner ||
-    payload?.resource?.owner ||
-    payload?.sharing?.owner ||
-    {};
-
-  const ownerUid = pickFirstString(
-    ownerPayload?.uid,
-    ownerPayload?.owner_uid,
-    ownerPayload?.ownerUid,
-    ownerPayload?.id,
-    payload?.owner_uid,
-    payload?.ownerUid,
-    // Runtimes names a sandbox's owner inside its `sharing` document rather
-    // than beside it. Without this the dialog draws no owner at all, which
-    // reads as a resource nobody owns.
-    payload?.sharing?.owner_uid,
-    payload?.sharing?.ownerUid,
-  );
-  const ownerHandle = pickFirstString(
-    ownerPayload?.handle_s,
-    ownerPayload?.handle,
-    ownerPayload?.owner_handle,
-    ownerPayload?.ownerHandle,
-    payload?.owner_handle,
-    payload?.ownerHandle,
-  );
-  const kindFromOwnerPayload = normalizePrincipalKind(
-    pickFirstString(
-      ownerPayload?.kind,
-      ownerPayload?.type,
-      ownerPayload?.principal_kind,
-      ownerPayload?.principalKind,
-      payload?.owner_kind,
-      payload?.ownerKind,
-      payload?.owner_type,
-      payload?.ownerType,
-    ),
-  );
-  const accountHandle = pickFirstString(
-    ownerPayload?.organization_handle_s,
-    ownerPayload?.organizationHandle,
-    ownerPayload?.organization_handle,
-    payload?.space?.organization_handle_s,
-    payload?.space?.organizationHandle,
-    payload?.space?.organization_handle,
-  );
-  const firstName = pickFirstString(
-    ownerPayload?.first_name_t,
-    ownerPayload?.firstName,
-  );
-  const lastName = pickFirstString(
-    ownerPayload?.last_name_t,
-    ownerPayload?.lastName,
-  );
-  const fullName = `${firstName} ${lastName}`.trim();
-  const displayName =
-    fullName ||
-    pickFirstString(
-      ownerPayload?.display_name_t,
-      ownerPayload?.display_name,
-      ownerPayload?.name_t,
-      ownerPayload?.name,
-      ownerHandle,
-      ownerUid,
-    );
-  const origin = normalizeUserOrigin(
-    pickFirstString(
-      ownerPayload?.origin,
-      ownerPayload?.origin_s,
-      ownerPayload?.origin_t,
-    ),
-  );
-
-  const fallbackOwner =
-    ownerUid || ownerHandle
-      ? {
-          kind: kindFromOwnerPayload,
-          uid: ownerUid || ownerHandle,
-          handle: ownerHandle || accountHandle || ownerUid,
-          displayName,
-          avatarUrl:
-            pickFirstString(
-              ownerPayload?.avatar_url_s,
-              ownerPayload?.avatarUrl,
-              ownerPayload?.avatar_url,
-              payload?.owner_avatar_url,
-              payload?.owner_avatar_url_s,
-              payload?.ownerAvatarUrl,
-            ) || undefined,
-          origin,
-          accountHandle: accountHandle || undefined,
-        }
-      : null;
-
-  const ownersFromSharingMapped = ownersFromSharing
-    .map((entry: any): OwnerPrincipal | null => {
-      if (typeof entry === 'string') {
-        const uid = entry.trim();
-        return uid
-          ? { kind: 'personal', uid, handle: uid, displayName: uid }
-          : null;
-      }
-      const uid = pickFirstString(entry?.uid, entry?.owner_uid, entry?.id);
-      if (!uid) {
-        return null;
-      }
-      const handle = pickFirstString(entry?.handle_s, entry?.handle, uid);
-      const ownerKind = normalizePrincipalKind(
-        pickFirstString(entry?.kind, entry?.type, entry?.principal_kind),
-      );
-      const ownerOrigin = normalizeUserOrigin(
-        pickFirstString(entry?.origin, entry?.origin_s, entry?.origin_t),
-      );
-      const ownerDisplayName =
-        pickFirstString(
-          entry?.display_name_t,
-          entry?.display_name,
-          entry?.name_t,
-          entry?.name,
-          handle,
-          uid,
-        ) || uid;
-      const ownerAvatarUrl =
-        pickFirstString(
-          entry?.avatar_url_s,
-          entry?.avatarUrl,
-          entry?.avatar_url,
-        ) || undefined;
-      return {
-        kind: ownerKind,
-        uid,
-        handle,
-        displayName: ownerDisplayName,
-        avatarUrl: ownerAvatarUrl,
-        origin: ownerOrigin,
-        accountHandle:
-          pickFirstString(
-            entry?.organization_handle_s,
-            entry?.organization_handle,
-            entry?.organizationHandle,
-          ) || undefined,
-      };
-    })
-    .filter(Boolean) as OwnerPrincipal[];
-
-  const ownersFromSpaceMapped = ownersFromSpaceField
-    .map((uid: unknown): OwnerPrincipal | null => {
-      if (typeof uid !== 'string' || !uid.trim()) {
-        return null;
-      }
-      const normalizedUid = uid.trim();
-      return {
-        kind: 'personal',
-        uid: normalizedUid,
-        handle: normalizedUid,
-        displayName: normalizedUid,
-      };
-    })
-    .filter(Boolean) as OwnerPrincipal[];
-
-  const allOwners = [
-    ...ownersFromSharingMapped,
-    ...ownersFromSpaceMapped,
-    ...(fallbackOwner ? [fallbackOwner] : []),
-  ];
-
-  const deduped = new Map<string, OwnerPrincipal>();
-  allOwners.forEach(owner => {
-    const key = principalKey(owner.kind, owner.uid);
-    if (!deduped.has(key)) {
-      deduped.set(key, owner);
-    }
-  });
-  return Array.from(deduped.values());
-}
-
-// ---------------------------------------------------------------------------
-// AccessByLevel helpers.
-// ---------------------------------------------------------------------------
-
-function emptyAccessByLevel(
-  levels: readonly AccessLevelOption[],
-): AccessByLevel {
-  return Object.fromEntries(
-    levels.map(({ level }) => [
-      level,
-      { userUids: [], teamUids: [], organizationUids: [], agentUids: [] },
-    ]),
-  );
-}
-
-function bucketFor(
-  kind: PrincipalKind,
-): 'userUids' | 'teamUids' | 'organizationUids' | 'agentUids' {
-  return kind === 'personal'
-    ? 'userUids'
-    : kind === 'team'
-      ? 'teamUids'
-      : kind === 'agent'
-        ? 'agentUids'
-        : 'organizationUids';
-}
-
-function hasPrincipal(
-  state: AccessByLevel,
-  level: string,
-  kind: PrincipalKind,
-  uid: string,
-): boolean {
-  const lower = uid.toLowerCase();
-  return state[level][bucketFor(kind)].some(
-    value => value.toLowerCase() === lower,
-  );
-}
-
-function withPrincipalAdded(
-  state: AccessByLevel,
-  level: string,
-  kind: PrincipalKind,
-  uid: string,
-): AccessByLevel {
-  if (hasPrincipal(state, level, kind, uid)) {
-    return state;
-  }
-  const bucket = bucketFor(kind);
-  return {
-    ...state,
-    [level]: {
-      ...state[level],
-      [bucket]: [...state[level][bucket], uid],
-    },
-  };
-}
-
-function withPrincipalRemoved(
-  state: AccessByLevel,
-  kind: PrincipalKind,
-  uid: string,
-): AccessByLevel {
-  const lower = uid.toLowerCase();
-  const bucket = bucketFor(kind);
-  return Object.fromEntries(
-    Object.entries(state).map(([level, principals]) => [
-      level,
-      {
-        ...principals,
-        [bucket]: principals[bucket].filter(
-          value => value.toLowerCase() !== lower,
-        ),
-      },
-    ]),
-  );
-}
-
-export function buildAclEntries(
-  state: AccessByLevel,
-  principalKinds: readonly PrincipalKind[],
-): ACLPrincipalEntry[] {
-  const allowed = new Set(principalKinds);
-  const byPrincipal = new Map<string, ACLPrincipalEntry>();
-  const upsert = (kind: PrincipalKind, uid: string, level: string) => {
-    if (!allowed.has(kind)) {
-      return;
-    }
-    const key = principalKey(kind, uid);
-    const existing = byPrincipal.get(key);
-    if (!existing) {
-      byPrincipal.set(key, { kind, uid, levels: [level] });
-      return;
-    }
-    if (!existing.levels.includes(level)) {
-      existing.levels.push(level);
-    }
-  };
-  for (const level of Object.keys(state)) {
-    state[level].userUids.forEach(uid => upsert('personal', uid, level));
-    state[level].teamUids.forEach(uid => upsert('team', uid, level));
-    state[level].organizationUids.forEach(uid =>
-      upsert('organization', uid, level),
-    );
-    state[level].agentUids.forEach(uid => upsert('agent', uid, level));
-  }
-  return Array.from(byPrincipal.values()).sort((a, b) => {
-    if (a.kind !== b.kind) {
-      return a.kind.localeCompare(b.kind);
-    }
-    return a.uid.localeCompare(b.uid);
-  });
-}
-
-export function hydrateAccessFromSharing(
-  sharing: SharingPayload,
-  levels: readonly AccessLevelOption[],
-): AccessByLevel {
-  const access = sharing.access || {};
-  return Object.fromEntries(
-    levels.map(({ level }) => {
-      const given = access[level] || {};
-      return [
-        level,
-        {
-          userUids: [...(given.userUids || [])],
-          teamUids: [...(given.teamUids || [])],
-          organizationUids: [...(given.organizationUids || [])],
-          agentUids: [...(given.agentUids || [])],
-        },
-      ];
-    }),
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Avatar shimmer (used while a user row is being hydrated).
-// ---------------------------------------------------------------------------
-
-function AvatarShimmer({ size = 20 }: { size?: number }): JSX.Element {
-  return (
-    <Box
-      width={size}
-      height={size}
-      borderRadius="50%"
-      backgroundImage="linear-gradient(90deg, var(--bgColor-muted, #d0d7de) 25%, var(--bgColor-default, #ffffff) 50%, var(--bgColor-muted, #d0d7de) 75%)"
-      backgroundSize="220% 100%"
-      animation="avatarShimmerAcl 1.2s ease-in-out infinite"
-      sx={{
-        '@keyframes avatarShimmerAcl': {
-          '0%': { backgroundPosition: '100% 0' },
-          '100%': { backgroundPosition: '-100% 0' },
-        },
-      }}
-    />
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Row components.
-// ---------------------------------------------------------------------------
+/** Where a sharing is read and saved: an address, or a transport. */
+type SharingSource = string | ShareAccessTransport;
 
 /**
- * An agent's avatar. A service agent has no picture, handle or banner of its
- * own — it is a credential, not a person — so it is drawn as a key rather than
- * pushed through the personal/team/organization avatar system.
+ * The saves not answered yet, by source. They outlive the panel that sent
+ * them: one opened again on the same resource reads after them, never the
+ * sharing as it was before.
  */
-function AgentAvatar({ size = 20 }: { size?: number }): JSX.Element {
-  return (
-    <Box
-      display="inline-flex"
-      alignItems="center"
-      justifyContent="center"
-      width={size}
-      height={size}
-      borderRadius={2}
-      bg="canvas.subtle"
-      color="fg.muted"
-      flexShrink={0}
-      aria-label="Agent"
-    >
-      <KeyIcon size={Math.max(12, Math.round(size * 0.6))} />
-    </Box>
+const savesInFlight = new Map<SharingSource, Promise<void>>();
+
+const transportKeys = new WeakMap<ShareAccessTransport, string>();
+let transportCount = 0;
+
+/** One key for each resource a panel may be on. */
+const keyOfSource = (source: SharingSource | undefined): string => {
+  if (source === undefined || typeof source === 'string') {
+    return `address:${source ?? ''}`;
+  }
+  let key = transportKeys.get(source);
+  if (!key) {
+    transportCount += 1;
+    key = `transport:${transportCount}`;
+    transportKeys.set(source, key);
+  }
+  return key;
+};
+
+/** Somebody or something picked in the field, not added yet. */
+type Picked =
+  | {
+      type: 'principal';
+      kind: PrincipalKind;
+      uid: string;
+      name: string;
+      avatarUrl?: string;
+    }
+  | { type: 'email'; email: string };
+
+type Suggestion =
+  | {
+      type: 'principal';
+      key: string;
+      kind: PrincipalKind;
+      uid: string;
+      name: string;
+      detail: string;
+      avatarUrl?: string;
+      /** The role held already, in words. */
+      held?: string;
+    }
+  | { type: 'email'; key: string; email: string };
+
+type Confirming =
+  | { what: 'remove-self'; key: string }
+  | { what: 'links-off' }
+  | { what: 'link-off'; id: string }
+  | null;
+
+const KIND_WORD: Record<PrincipalKind, string> = {
+  personal: 'Person',
+  team: 'Team',
+  organization: 'Organization',
+  agent: 'Agent',
+};
+
+function useOnline(): boolean {
+  const [online, setOnline] = useState(
+    typeof navigator === 'undefined' ? true : navigator.onLine !== false,
   );
+  useEffect(() => {
+    const on = () => setOnline(true);
+    const off = () => setOnline(false);
+    window.addEventListener('online', on);
+    window.addEventListener('offline', off);
+    return () => {
+      window.removeEventListener('online', on);
+      window.removeEventListener('offline', off);
+    };
+  }, []);
+  return online;
 }
 
-/** An agent as it appears in a row of principals: key, name, and the label
- * that says what it is, so an agent is never mistaken for a person. */
-function AgentPrincipalChip({
-  displayName,
-  size = 20,
+const SECTION_TITLE = { fontSize: 1, fontWeight: 600, m: 0 } as const;
+
+/** Something that went wrong, said where it happened, quietly. */
+function Problem({
+  title,
+  detail,
+  action,
+  onDismiss,
+  ...rest
 }: {
-  displayName: string;
-  size?: number;
+  title: string;
+  detail?: string | null;
+  action?: React.ReactNode;
+  onDismiss?: () => void;
+  [data: string]: unknown;
 }): JSX.Element {
   return (
-    <Box
-      display="inline-flex"
+    <Card
+      role="alert"
+      variant="danger"
+      border
+      shadow="none"
+      px={3}
+      py={2}
+      display="flex"
+      flexDirection="row"
       alignItems="center"
-      gap={1}
-      minWidth={0}
-      flexWrap="wrap"
+      gap={2}
+      {...rest}
     >
-      <AgentAvatar size={size} />
-      <Text sx={{ minWidth: 0 }}>{displayName}</Text>
-      <Label size="small">Agent</Label>
-    </Box>
-  );
-}
-
-type OwnerPrincipalRowProps = {
-  ownerPrincipal: OwnerPrincipal;
-  cache: PrincipalCache;
-  showAvatarSkeleton?: boolean;
-  isPlatformAdmin: boolean;
-};
-
-function OwnerPrincipalRow({
-  ownerPrincipal,
-  cache,
-  showAvatarSkeleton = false,
-  isPlatformAdmin,
-}: OwnerPrincipalRowProps): JSX.Element {
-  const entry =
-    cache[principalKey(ownerPrincipal.kind, ownerPrincipal.uid)] || {};
-  const cachedHandle = entry.handle;
-  const safeCachedHandle =
-    cachedHandle && cachedHandle !== ownerPrincipal.uid ? cachedHandle : '';
-  const safeOwnerHandle =
-    ownerPrincipal.handle && ownerPrincipal.handle !== ownerPrincipal.uid
-      ? ownerPrincipal.handle
-      : '';
-  const resolvedHandle =
-    safeCachedHandle || safeOwnerHandle || ownerPrincipal.accountHandle;
-  const resolvedAccountHandle =
-    entry.accountHandle || ownerPrincipal.accountHandle;
-  const resolvedDisplayName = ensurePrincipalDisplayName(
-    ownerPrincipal.kind,
-    ownerPrincipal.displayName,
-    entry.displayName,
-    formatPrincipalHandle(
-      ownerPrincipal.kind,
-      resolvedHandle,
-      resolvedAccountHandle,
-    ),
-    resolvedHandle,
-    ownerPrincipal.handle,
-    ownerPrincipal.accountHandle,
-    ownerPrincipal.uid,
-  );
-  const resolvedAvatarUrl = ownerPrincipal.avatarUrl || entry.avatarUrl;
-  const resolvedOrigin =
-    ownerPrincipal.origin ||
-    entry.origin ||
-    (ownerPrincipal.kind === 'personal' ? 'Datalayer' : undefined);
-
-  return (
-    <Box display="inline-flex" alignItems="center" gap={1} flexWrap="wrap">
-      {showAvatarSkeleton ? (
-        <>
-          <AvatarShimmer size={20} />
-          <Text sx={{ fontWeight: 'semibold' }}>{resolvedDisplayName}</Text>
-        </>
-      ) : (
-        <PrincipalBadge
-          principal={{
-            kind: ownerPrincipal.kind as 'personal' | 'team' | 'organization',
-            uid: ownerPrincipal.uid,
-            displayName: resolvedDisplayName,
-            handle: resolvedHandle,
-            accountHandle: resolvedAccountHandle,
-            avatarUrl: resolvedAvatarUrl,
-            origin: resolvedOrigin,
-          }}
-          showPrincipalLabel={false}
-          showApplyingToText={false}
-          showOriginLabel={ownerPrincipal.kind === 'personal'}
-          isAdmin={isPlatformAdmin}
-          sx={{ px: 0, py: 0, border: 'none', bg: 'transparent' }}
+      <Box color="danger.fg" display="inline-flex" flexShrink={0}>
+        <AlertIcon size={16} />
+      </Box>
+      <Box display="grid" flex={1} minWidth={0}>
+        <Text sx={{ fontSize: 1, fontWeight: 600, lineHeight: '20px' }}>
+          {title}
+        </Text>
+        {detail && (
+          <Text sx={{ fontSize: 1, color: 'fg.muted' }}>{detail}</Text>
+        )}
+      </Box>
+      {action}
+      {onDismiss && (
+        <IconButton
+          icon={XIcon}
+          aria-label="Dismiss"
+          size="small"
+          variant="invisible"
+          onClick={onDismiss}
         />
       )}
-    </Box>
+    </Card>
   );
 }
 
-type AccessPrincipalRowProps = {
-  entry: ACLPrincipalEntry;
-  cache: PrincipalCache;
-  showAvatarSkeleton?: boolean;
-  isPlatformAdmin: boolean;
-};
-
-function AccessPrincipalRow({
-  entry,
-  cache,
-  showAvatarSkeleton = false,
-  isPlatformAdmin,
-}: AccessPrincipalRowProps): JSX.Element {
-  const cached = cache[principalKey(entry.kind, entry.uid)] || {};
-  const cachedHandle = cached.handle;
-  const safeCachedHandle =
-    cachedHandle && cachedHandle !== entry.uid ? cachedHandle : '';
-  const resolvedHandle = safeCachedHandle || cached.accountHandle;
-  const resolvedDisplayName = ensurePrincipalDisplayName(
-    entry.kind,
-    cached.displayName,
-    formatPrincipalHandle(entry.kind, resolvedHandle, cached.accountHandle),
-    resolvedHandle,
-    entry.uid,
-  );
-
-  return (
-    <Box display="inline-flex" alignItems="center" gap={1} flexWrap="wrap">
-      {showAvatarSkeleton ? (
-        <>
-          <AvatarShimmer size={20} />
-          <Text>{resolvedDisplayName}</Text>
-        </>
-      ) : entry.kind === 'agent' ? (
-        <AgentPrincipalChip displayName={resolvedDisplayName} />
-      ) : (
-        <PrincipalBadge
-          principal={{
-            kind: entry.kind,
-            uid: entry.uid,
-            displayName: resolvedDisplayName,
-            handle: resolvedHandle,
-            accountHandle: cached.accountHandle,
-            avatarUrl: cached.avatarUrl,
-            origin: cached.origin || 'Datalayer',
-          }}
-          showPrincipalLabel={false}
-          showApplyingToText={false}
-          showOriginLabel={entry.kind === 'personal'}
-          isAdmin={isPlatformAdmin}
-          sx={{ px: 0, py: 0, border: 'none', bg: 'transparent' }}
-        />
-      )}
-    </Box>
-  );
+/**
+ * The share panel: one for each resource and each opening. Another resource
+ * is another panel, so nothing read, edited or still being saved for one can
+ * be shown on, or written to, the next.
+ */
+export function ShareAccessComponent(
+  props: ShareAccessComponentProps,
+): JSX.Element | null {
+  const { isOpen, transport, requestUrl, allowInvites, allowLinks } = props;
+  if ((allowInvites || allowLinks) && transport) {
+    throw new Error(
+      'Invites and links are sent to the sharing address: give requestUrl, not a transport.',
+    );
+  }
+  return isOpen ? (
+    <SharePanel key={keyOfSource(transport ?? requestUrl)} {...props} />
+  ) : null;
 }
 
-// ---------------------------------------------------------------------------
-// Main component.
-// ---------------------------------------------------------------------------
-
-export function ShareAccessComponent({
-  isOpen,
+function SharePanel({
   requestUrl,
   transport,
   resourceLabel,
   resourceName,
-  resourceDescription: _resourceDescription,
-  expanded = false,
+  resourceDescription,
+  resourceLocation,
+  resourceUrl,
+  viewerLevel,
+  inheritedLink,
   onSharingAccessRestrictedChange,
+  onExposureChange,
   defaultAccessLevel = 'view',
   levels = DEFAULT_ACCESS_LEVELS,
   principalKinds = DEFAULT_PRINCIPAL_KINDS,
   displayMode = 'dialog',
   allowPublic = false,
   publicDescription,
+  allowInvites = false,
+  allowLinks = false,
   onClose,
-}: ShareAccessComponentProps): JSX.Element | null {
-  void _resourceDescription;
+}: ShareAccessComponentProps): JSX.Element {
   const { token, user } = useIAMStore();
   const { configuration } = useCoreStore();
-  const { enqueueToast } = useToast();
-  const isPlatformAdmin = Boolean(
-    Array.isArray(user?.roles) && user.roles.includes('platform_admin'),
-  );
+  const online = useOnline();
+  const ids = useId();
+  const what = resourceLabel.toLowerCase();
+  const selfUid = pickFirstString(user?.uid);
 
-  // ----- State -----
-  const [isLoading, setIsLoading] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
-  const [isExpanded, setIsExpanded] = useState(expanded);
-  const [selectedAccessLevel, setSelectedAccessLevel] =
-    useState<string>(defaultAccessLevel);
-  const levelLabels = useMemo<Record<string, string>>(
-    () => Object.fromEntries(levels.map(({ level, label }) => [level, label])),
-    [levels],
+  // ----- What the service says -----
+  const [phase, setPhase] = useState<'idle' | 'reading' | 'ready' | 'failed'>(
+    'idle',
   );
-
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloads, setReloads] = useState(0);
+  // Why the person cannot change the sharing; `null` when they can.
+  const [notManaged, setNotManaged] = useState<string | null>(null);
   const [access, setAccess] = useState<AccessByLevel>(() =>
     emptyAccessByLevel(levels),
   );
   // Public, beside the shares: only ever true when `allowPublic`.
   const [isPublic, setIsPublic] = useState(false);
-  const allowPublicRef = useRef(allowPublic);
-  allowPublicRef.current = allowPublic;
-  const [ownerPrincipals, setOwnerPrincipals] = useState<OwnerPrincipal[]>([]);
-  const [shareablePrincipals, setShareablePrincipals] = useState<
-    ShareablePrincipal[]
-  >([]);
-  const [isLoadingShareable, setIsLoadingShareable] = useState(false);
+  const [owners, setOwners] = useState<OwnerPrincipal[]>([]);
+  const [boundary, setBoundary] = useState<SharingBoundary | null>(null);
+  const [externalUserUids, setExternalUserUids] = useState<string[]>([]);
+  // What the resource inherits from its space: shown, never edited here.
+  const [inherited, setInherited] = useState<SharingInherited[]>([]);
+  const [invites, setInvites] = useState<SharingInvite[]>([]);
+  const [links, setLinks] = useState<SharingLink[]>([]);
 
-  const [principalCache, setPrincipalCache] = useState<PrincipalCache>({});
-  const [hydratingUserUids, setHydratingUserUids] = useState<
-    Record<string, true>
-  >({});
-
-  const [searchQuery, setSearchQuery] = useState('');
-  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState<PrincipalSearchItem[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
-  const [isSearchOverlayOpen, setIsSearchOverlayOpen] = useState(false);
-
-  const [sharingAccessMessage, setSharingAccessMessage] = useState<
-    string | null
-  >(null);
-  const [isSharingAccessConfirmed, setIsSharingAccessConfirmed] =
-    useState(false);
-  // Why the sharing could not be read, said where the sharing would be: a
-  // toast is gone in a few seconds and leaves the form disabled, unexplained.
-  const [sharingLoadError, setSharingLoadError] = useState<string | null>(null);
+  // ----- What the person is doing -----
+  const [query, setQuery] = useState('');
+  const [picked, setPicked] = useState<Picked | null>(null);
+  const [addLevel, setAddLevel] = useState<string>(defaultAccessLevel);
+  const [isListOpen, setIsListOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [confirming, setConfirming] = useState<Confirming>(null);
+  const [showAll, setShowAll] = useState(false);
+  const [highlighted, setHighlighted] = useState<string | null>(null);
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>(
+    'idle',
+  );
+  // A change the service refused: said on the page, the change undone.
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [inviteBusy, setInviteBusy] = useState<string | null>(null);
+  const [inviteError, setInviteError] = useState<string | null>(null);
+  const [linkBusy, setLinkBusy] = useState<string | null>(null);
+  const [linkError, setLinkError] = useState<string | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
 
   // ----- Refs -----
-  // What the sharing was last asked from (the transport, or the URL): a load
-  // is started once per source, and started again when the source changes or
-  // when the load in flight was dropped before it answered.
-  const loadedSourceRef = useRef<ShareAccessTransport | string | null>(null);
+  // Whether the sharing was asked for: once, and again when the load in
+  // flight was dropped before it answered.
+  const askedRef = useRef(false);
   const levelsRef = useRef(levels);
   levelsRef.current = levels;
-  const resourceLabelRef = useRef(resourceLabel);
-  resourceLabelRef.current = resourceLabel;
-  const hasHydratedSharingRef = useRef(false);
-  const lastSavedSharingRef = useRef<string | null>(null);
-  const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const activeSearchRequestRef = useRef(0);
-  const searchContainerRef = useRef<HTMLDivElement | null>(null);
-  const searchInputRef = useRef<HTMLInputElement | null>(null);
-  const userHydrationMissesRef = useRef<Set<string>>(new Set());
-  const enqueueToastRef = useRef(enqueueToast);
+  const allowPublicRef = useRef(allowPublic);
+  allowPublicRef.current = allowPublic;
+  const wantedRef = useRef({ invites: allowInvites, links: allowLinks });
+  wantedRef.current = { invites: allowInvites, links: allowLinks };
+  const whatRef = useRef(what);
+  whatRef.current = what;
+  // What the service last agreed to: the panel returns to it on a refusal.
+  const confirmedRef = useRef<Confirmed | null>(null);
+  // What was last sent (or read): a state equal to it is not sent again.
+  const sentRef = useRef<string | null>(null);
+  const latestRef = useRef<Confirmed>({ access, public: isPublic });
+  latestRef.current = { access, public: isPublic };
+  const savingRef = useRef(false);
+  // Whether the panel is gone: a refusal is then said elsewhere.
+  const leftRef = useRef(false);
+  const { enqueueToast } = useToast();
+  const toastRef = useRef(enqueueToast);
+  toastRef.current = enqueueToast;
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const addRef = useRef<HTMLDivElement | null>(null);
+  const timersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const exposureRef = useRef(onExposureChange);
+  exposureRef.current = onExposureChange;
 
-  useEffect(() => {
-    enqueueToastRef.current = enqueueToast;
-  }, [enqueueToast]);
-
-  // ----- Notify caller about restricted access state -----
-  useEffect(() => {
-    if (!onSharingAccessRestrictedChange) {
-      return;
-    }
-    const restricted =
-      !isSharingAccessConfirmed || Boolean(sharingAccessMessage);
-    onSharingAccessRestrictedChange(
-      restricted,
-      sharingAccessMessage || undefined,
-    );
-  }, [
-    isSharingAccessConfirmed,
-    sharingAccessMessage,
-    onSharingAccessRestrictedChange,
-  ]);
+  /** Something said for a moment (“Saved”, “Copied”, a tinted row), then taken back. */
+  const forAMoment = useCallback((name: string, clear: () => void) => {
+    clearTimeout(timersRef.current[name]);
+    timersRef.current[name] = setTimeout(clear, CONFIRMED_MS);
+  }, []);
+  useEffect(
+    () => () => Object.values(timersRef.current).forEach(clearTimeout),
+    [],
+  );
 
   // ----- Derived -----
   const canRequest = Boolean(token && (requestUrl || transport));
-  const canSearchPrincipals = Boolean(configuration?.iamUrl && token);
+  const canManage = phase === 'ready' && notManaged === null;
+  const canEdit = canManage && online;
   const iamUrl = configuration?.iamUrl;
-
-  const principalKindsSet = useMemo(
-    () => new Set(principalKinds),
-    [principalKinds],
+  const levelLabels = useMemo<Record<string, string>>(
+    () => Object.fromEntries(levels.map(({ level, label }) => [level, label])),
+    [levels],
   );
-  const principalKindsKey = useMemo(
-    () => [...principalKinds].sort().join('|'),
-    [principalKinds],
+  const labelOf = useCallback(
+    (held: readonly string[]) =>
+      held.map(level => levelLabels[level] || level).join(', '),
+    [levelLabels],
   );
-
   const aclEntries = useMemo(
     () => buildAclEntries(access, principalKinds),
     [access, principalKinds],
   );
+  const entryByKey = useMemo(
+    () =>
+      new Map(
+        aclEntries.map(entry => [principalKey(entry.kind, entry.uid), entry]),
+      ),
+    [aclEntries],
+  );
+  const outside = useMemo(
+    () =>
+      new Set(
+        boundary && boundary.kind !== 'personal'
+          ? externalUserUids.map(uid => uid.toLowerCase())
+          : [],
+      ),
+    [boundary, externalUserUids],
+  );
+  const outsideRefusal = outsideRefusalOf(boundary);
+  const inviteLevels = useMemo(
+    () => levels.filter(({ level }) => INVITE_LEVELS.includes(level)),
+    [levels],
+  );
+  const offersInvites =
+    allowInvites && inviteLevels.length > 0 && !outsideRefusal;
 
-  const normalizedSearch = searchQuery.trim();
-  const normalizedDebouncedSearch = debouncedSearchQuery.trim();
-  const canShowSearchResults =
-    isSearchOverlayOpen && normalizedSearch.length > 0;
+  const userUids = useMemo(
+    () =>
+      Array.from(
+        new Set([
+          ...aclEntries.filter(e => e.kind === 'personal').map(e => e.uid),
+          ...owners.filter(o => o.kind === 'personal').map(o => o.uid),
+        ]),
+      ),
+    [aclEntries, owners],
+  );
+  const teamUids = useMemo(
+    () => aclEntries.filter(e => e.kind === 'team').map(e => e.uid),
+    [aclEntries],
+  );
+  const directory = usePrincipalDirectory({
+    iamUrl,
+    token,
+    kinds: principalKinds,
+    query: picked ? '' : query,
+    userUids,
+    teamUids,
+  });
+  const { cache, remember } = directory;
 
-  // ----- Cache mutators (single consolidated record) -----
-  const mergePrincipalCacheEntry = useCallback(
-    (kind: PrincipalKind, uid: string, patch: PrincipalCacheEntry) => {
-      if (!uid) {
-        return;
-      }
-      const key = principalKey(kind, uid);
-      setPrincipalCache(prev => {
-        const existing = prev[key] || {};
-        const merged: PrincipalCacheEntry = { ...existing };
-        let changed = false;
-        (Object.keys(patch) as Array<keyof PrincipalCacheEntry>).forEach(
-          field => {
-            const value = patch[field];
-            if (typeof value === 'string') {
-              const trimmed = value.trim();
-              if (trimmed && existing[field] !== trimmed) {
-                merged[field] = trimmed;
-                changed = true;
-              }
-            }
-          },
-        );
-        return changed ? { ...prev, [key]: merged } : prev;
+  // ----- Tell the caller -----
+  useEffect(() => {
+    onSharingAccessRestrictedChange?.(!canManage, notManaged || undefined);
+  }, [canManage, notManaged, onSharingAccessRestrictedChange]);
+
+  const exposure = useMemo<SharingExposure | null>(
+    () =>
+      phase === 'ready'
+        ? {
+            canManage: notManaged === null,
+            shares: aclEntries.length + invites.length,
+            link: links.length > 0,
+            public: isPublic,
+            inherited: inherited.length > 0,
+          }
+        : null,
+    [
+      phase,
+      notManaged,
+      aclEntries.length,
+      invites.length,
+      links.length,
+      isPublic,
+      inherited.length,
+    ],
+  );
+  useEffect(() => {
+    if (exposure) {
+      exposureRef.current?.(exposure);
+    }
+  }, [exposure]);
+
+  /**
+   * A sharing answer, taken as the panel's state: the shares, public, the
+   * boundary and who is outside it, the invites and the links. What it
+   * says is what was saved, so nothing is sent back.
+   */
+  const applySharing = useCallback((sharing: Record<string, any>) => {
+    const beyond = sharingBeyondAccountsOf(sharing, wantedRef.current);
+    const hydrated = hydrateAccessFromSharing(sharing, levelsRef.current);
+    const hydratedPublic = allowPublicRef.current
+      ? isPublicSharing(sharing)
+      : false;
+    setAccess(hydrated);
+    setIsPublic(hydratedPublic);
+    setBoundary(beyond.boundary);
+    setExternalUserUids(beyond.externalUserUids);
+    setInherited(sharingInheritedOf(sharing));
+    setInvites(beyond.invites);
+    setLinks(beyond.links);
+    confirmedRef.current = { access: hydrated, public: hydratedPublic };
+    sentRef.current = JSON.stringify(confirmedRef.current);
+  }, []);
+
+  const rememberOwners = useCallback(
+    (found: OwnerPrincipal[]) => {
+      setOwners(found);
+      found.forEach(owner => {
+        // A name that is only the identifier is no name: IAM is asked.
+        const named = (value?: string) =>
+          value && value !== owner.uid ? value : undefined;
+        remember(owner.kind, owner.uid, {
+          displayName: named(owner.displayName),
+          handle: named(owner.handle),
+          avatarUrl: owner.avatarUrl,
+          accountHandle: owner.accountHandle,
+          origin: owner.kind === 'personal' ? owner.origin : undefined,
+        });
       });
     },
-    [],
+    [remember],
   );
 
-  // ----- Reset on close / load on open -----
+  // ----- Read once -----
   useEffect(() => {
-    if (isOpen) {
-      setSelectedAccessLevel(defaultAccessLevel);
-    }
-  }, [isOpen, defaultAccessLevel]);
+    setAddLevel(defaultAccessLevel);
+  }, [defaultAccessLevel]);
 
   useEffect(() => {
-    if (!isOpen) {
-      loadedSourceRef.current = null;
-      setSharingLoadError(null);
-      hasHydratedSharingRef.current = false;
-      lastSavedSharingRef.current = null;
-      if (autoSaveTimerRef.current) {
-        clearTimeout(autoSaveTimerRef.current);
-        autoSaveTimerRef.current = null;
-      }
-      setSearchQuery('');
-      setIsSearchOverlayOpen(false);
-      setSearchResults([]);
-      setIsSearching(false);
-      setSharingAccessMessage(null);
-      setIsSharingAccessConfirmed(false);
-      setPrincipalCache({});
-      setOwnerPrincipals([]);
-      setShareablePrincipals([]);
-      setIsPublic(false);
-      setHydratingUserUids({});
-      userHydrationMissesRef.current = new Set();
-      return;
-    }
-
     if (!canRequest) {
-      setIsLoading(false);
-      setIsSharingAccessConfirmed(false);
+      askedRef.current = false;
+      setPhase('idle');
       return;
     }
-
-    const source = transport ?? requestUrl ?? null;
-    if (loadedSourceRef.current === source) {
+    if (askedRef.current) {
       return;
     }
-    loadedSourceRef.current = source;
+    askedRef.current = true;
 
     let cancelled = false;
     let settled = false;
-    const levels = levelsRef.current;
-    const resourceLabel = resourceLabelRef.current;
-    const run = async () => {
-      setIsLoading(true);
-      setIsSharingAccessConfirmed(false);
-      setSharingAccessMessage(null);
-      setSharingLoadError(null);
+    const restricted = (message: string, payload?: any) => {
+      // The person may open it, not share it: said, and nothing to edit.
+      setNotManaged(message);
+      setAccess(emptyAccessByLevel(levelsRef.current));
+      rememberOwners(payload ? extractOwnerPrincipals(payload) : []);
       try {
+        setInherited(sharingInheritedOf(payload?.sharing));
+      } catch {
+        setInherited([]);
+      }
+      setPhase('ready');
+    };
+    const run = async () => {
+      setPhase('reading');
+      setNotManaged(null);
+      setLoadError(null);
+      try {
+        const unsaved = savesInFlight.get((transport ?? requestUrl)!);
+        if (unsaved) {
+          await unsaved;
+          if (cancelled) {
+            return;
+          }
+        }
         const response = transport
           ? null
           : await fetch(requestUrl!, {
@@ -1128,1479 +648,1554 @@ export function ShareAccessComponent({
         const payload = transport
           ? await transport.load()
           : await response!.json();
-        const message =
-          payload?.detail ||
-          payload?.message ||
-          `Unable to load ${resourceLabel.toLowerCase()} sharing.`;
-
-        if (payload?.success === false) {
-          if (!cancelled && isSharingAuthorizationMessage(message)) {
-            setSharingAccessMessage(message);
-            setIsSharingAccessConfirmed(true);
-            setAccess(emptyAccessByLevel(levels));
-            setOwnerPrincipals([]);
-            return;
-          }
-          throw new Error(message);
-        }
-        if (response && !response.ok) {
-          if (
-            response.status === 403 ||
-            isSharingAuthorizationMessage(message)
-          ) {
-            if (!cancelled) {
-              setSharingAccessMessage(message);
-              setIsSharingAccessConfirmed(true);
-              setAccess(emptyAccessByLevel(levels));
-              setOwnerPrincipals([]);
-            }
-            return;
-          }
-          throw new Error(message);
-        }
         if (cancelled) {
           return;
         }
-
-        const sharing = (payload?.sharing || {}) as SharingPayload;
-        const owners = extractOwnerPrincipals(payload);
-        const hydrated = hydrateAccessFromSharing(sharing, levels);
-        const hydratedPublic = allowPublicRef.current
-          ? isPublicSharing(sharing)
-          : false;
-
-        setOwnerPrincipals(owners);
-        owners.forEach(owner => {
-          mergePrincipalCacheEntry(owner.kind, owner.uid, {
-            displayName: owner.displayName || owner.handle || owner.uid,
-            handle: owner.handle || owner.uid,
-            avatarUrl: owner.avatarUrl,
-            accountHandle: owner.accountHandle,
-            origin: owner.kind === 'personal' ? owner.origin : undefined,
-          });
-        });
-        setAccess(hydrated);
-        setIsPublic(hydratedPublic);
-        lastSavedSharingRef.current = JSON.stringify({
-          access: hydrated,
-          public: hydratedPublic,
-        });
-        hasHydratedSharingRef.current = true;
-        setIsSharingAccessConfirmed(true);
+        const message =
+          pickFirstString(payload?.detail, payload?.message) ||
+          `The sharing of this ${whatRef.current} could not be read.`;
+        if (!canManageSharing(payload?.sharing)) {
+          restricted(SHARING_NOT_MANAGED, payload);
+          return;
+        }
+        if (
+          (payload?.success === false || (response && !response.ok)) &&
+          (response?.status === 403 || isSharingAuthorizationMessage(message))
+        ) {
+          restricted(message);
+          return;
+        }
+        if (payload?.success === false || (response && !response.ok)) {
+          throw new Error(message);
+        }
+        applySharing((payload?.sharing || {}) as Record<string, any>);
+        rememberOwners(extractOwnerPrincipals(payload));
+        setPhase('ready');
       } catch (error) {
         if (cancelled) {
           return;
         }
-        const message =
-          error instanceof Error
+        setLoadError(
+          error instanceof Error && error.message
             ? error.message
-            : `Unable to load ${resourceLabel.toLowerCase()} sharing.`;
-        setSharingLoadError(message);
-        enqueueToastRef.current(message, { variant: 'error' });
+            : `The sharing of this ${whatRef.current} could not be read.`,
+        );
+        setPhase('failed');
       } finally {
         settled = true;
-        if (!cancelled) {
-          setIsLoading(false);
-        }
       }
     };
     void run();
     return () => {
       cancelled = true;
-      // A load dropped before it answered never clears "Loading…" by itself
-      // and its answer is thrown away: the next run has to ask again. The
-      // once-per-open guard is reset, or any re-render that re-runs this
-      // effect mid-flight (the space's name arriving, say) would leave the
-      // form disabled on "Loading current sharing settings…" for good.
-      if (!settled && loadedSourceRef.current === source) {
-        loadedSourceRef.current = null;
+      // A load dropped before it answered is thrown away: the next run has
+      // to ask again. The ask-once guard is reset, or any re-render
+      // that re-runs this effect mid-flight (the resource's name arriving,
+      // say) would leave the panel reading for good.
+      if (!settled) {
+        askedRef.current = false;
       }
     };
     // Only what decides the request: the label and the levels are read
     // through refs, so a parent's re-render does not drop a load in flight.
   }, [
-    isOpen,
     canRequest,
     requestUrl,
     transport,
     token,
-    mergePrincipalCacheEntry,
+    reloads,
+    applySharing,
+    rememberOwners,
   ]);
 
-  // ----- Fetch shareable principals on open -----
-  useEffect(() => {
-    if (!isOpen || !canSearchPrincipals || !iamUrl || !token) {
-      return;
-    }
-    let cancelled = false;
-    const run = async () => {
-      setIsLoadingShareable(true);
-      try {
-        const response = await fetch(
-          `${iamUrl}/api/iam/v1/principals/shareable`,
-          {
-            method: 'GET',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${token}`,
-            },
-          },
-        );
-        const payload = await response.json();
-        if (!response.ok || payload?.success === false) {
-          const message =
-            payload?.detail ||
-            payload?.message ||
-            'Unable to load shareable principals.';
-          throw new Error(message);
-        }
-        if (cancelled) {
-          return;
-        }
-        const raw = Array.isArray(payload?.principals)
-          ? payload.principals
-          : [];
-        const mapped: ShareablePrincipal[] = raw
-          .map((entry: any): ShareablePrincipal | null => {
-            const uid = pickFirstString(entry?.uid);
-            const handle = pickFirstString(entry?.handle, entry?.handle_s);
-            if (!uid) {
-              return null;
-            }
-            const kind = normalizePrincipalKind(pickFirstString(entry?.kind));
-            return {
-              kind,
-              uid,
-              handle: handle || uid,
-              name: pickFirstString(entry?.name) || null,
-              email: pickFirstString(entry?.email) || null,
-              avatarUrl:
-                pickFirstString(entry?.avatar_url, entry?.avatarUrl) || null,
-              organizationUid:
-                pickFirstString(
-                  entry?.organization_uid,
-                  entry?.organizationUid,
-                ) || null,
-              organizationHandle:
-                pickFirstString(
-                  entry?.organization_handle,
-                  entry?.organizationHandle,
-                ) || null,
-            };
-          })
-          .filter(Boolean) as ShareablePrincipal[];
-        setShareablePrincipals(mapped);
-        mapped.forEach(principal => {
-          mergePrincipalCacheEntry(principal.kind, principal.uid, {
-            displayName:
-              principal.name ||
-              formatPrincipalHandle(
-                principal.kind,
-                principal.handle,
-                principal.organizationHandle || undefined,
-              ) ||
-              principal.handle,
-            handle: principal.handle,
-            avatarUrl: principal.avatarUrl || undefined,
-            accountHandle: principal.organizationHandle || undefined,
-            origin: principal.kind === 'personal' ? 'Datalayer' : undefined,
-          });
-        });
-      } catch (error) {
-        if (cancelled) {
-          return;
-        }
-        const message =
-          error instanceof Error
-            ? error.message
-            : 'Unable to load shareable principals.';
-        enqueueToastRef.current(message, { variant: 'error' });
-      } finally {
-        if (!cancelled) {
-          setIsLoadingShareable(false);
-        }
-      }
-    };
-    void run();
-    return () => {
-      cancelled = true;
-    };
-  }, [isOpen, canSearchPrincipals, iamUrl, token, mergePrincipalCacheEntry]);
-
-  // ----- Debounce search query -----
-  useEffect(() => {
-    const timeout = window.setTimeout(() => {
-      setDebouncedSearchQuery(searchQuery);
-    }, 350);
-    return () => {
-      window.clearTimeout(timeout);
-    };
-  }, [searchQuery]);
-
-  // ----- Run search against /principals/search -----
-  useEffect(() => {
-    if (!isOpen || !canSearchPrincipals || !iamUrl || !token) {
-      setSearchResults([]);
-      return;
-    }
-    const query = normalizedDebouncedSearch;
-    if (!query || query.length < 2) {
-      setSearchResults([]);
-      setIsSearching(false);
-      return;
-    }
-    let cancelled = false;
-    const requestId = activeSearchRequestRef.current + 1;
-    activeSearchRequestRef.current = requestId;
-    const run = async () => {
-      setIsSearching(true);
-      try {
-        const controller = new AbortController();
-        const timeoutId = window.setTimeout(() => controller.abort(), 8000);
-        let response: Response;
-        let payload: any;
-        try {
-          response = await fetch(`${iamUrl}/api/iam/v1/principals/search`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${token}`,
-            },
-            body: JSON.stringify({
-              query,
-              principalTypes: iamPrincipalTypesOf(principalKinds),
-            }),
-            signal: controller.signal,
-          });
-          payload = await response.json();
-        } finally {
-          window.clearTimeout(timeoutId);
-        }
-        if (requestId !== activeSearchRequestRef.current || cancelled) {
-          return;
-        }
-        if (!response.ok || !payload?.success) {
-          const message =
-            payload?.detail ||
-            payload?.message ||
-            'Unable to search principals.';
-          throw new Error(message);
-        }
-        const data =
-          payload?.data && typeof payload.data === 'object'
-            ? payload.data
-            : payload;
-        const users: any[] = Array.isArray(data?.users) ? data.users : [];
-        const teams: any[] = Array.isArray(data?.teams) ? data.teams : [];
-        const organizations: any[] = Array.isArray(data?.organizations)
-          ? data.organizations
-          : [];
-
-        const mappedUsers: PrincipalSearchItem[] = users
-          .map((entry: any): PrincipalSearchItem | null => {
-            const uid = pickFirstString(entry?.uid);
-            const handle = pickFirstString(entry?.handle_s, entry?.handle);
-            if (!uid) {
-              return null;
-            }
-            const firstName = pickFirstString(
-              entry?.first_name_t,
-              entry?.firstName,
-            );
-            const lastName = pickFirstString(
-              entry?.last_name_t,
-              entry?.lastName,
-            );
-            const displayName =
-              `${firstName} ${lastName}`.trim() ||
-              pickFirstString(
-                entry?.display_name_t,
-                entry?.display_name,
-                handle,
-              );
-            const origin = normalizeUserOrigin(
-              pickFirstString(entry?.origin, entry?.origin_s, entry?.origin_t),
-            );
-            const avatarUrl = pickFirstString(
-              entry?.avatar_url_s,
-              entry?.avatarUrl,
-              entry?.avatar_url,
-            );
-            return {
-              kind: 'personal',
-              uid,
-              handle: handle || uid,
-              displayName: displayName || handle || uid,
-              avatarUrl: avatarUrl || undefined,
-              origin,
-            };
-          })
-          .filter(Boolean) as PrincipalSearchItem[];
-
-        const mappedTeams: PrincipalSearchItem[] = teams
-          .map((entry: any): PrincipalSearchItem | null => {
-            const uid = pickFirstString(entry?.uid);
-            const handle = pickFirstString(entry?.handle_s, entry?.handle);
-            if (!uid) {
-              return null;
-            }
-            return {
-              kind: 'team',
-              uid,
-              handle: handle || uid,
-              displayName:
-                pickFirstString(entry?.name_t, entry?.name) ||
-                formatPrincipalHandle(
-                  'team',
-                  handle || uid,
-                  pickFirstString(
-                    entry?.organization_handle_s,
-                    entry?.organizationHandle,
-                    entry?.organization_handle,
-                  ) || undefined,
-                ) ||
-                handle ||
-                uid,
-              accountHandle:
-                pickFirstString(
-                  entry?.organization_handle_s,
-                  entry?.organizationHandle,
-                  entry?.organization_handle,
-                ) || undefined,
-            };
-          })
-          .filter(Boolean) as PrincipalSearchItem[];
-
-        const mappedOrganizations: PrincipalSearchItem[] = organizations
-          .map((entry: any): PrincipalSearchItem | null => {
-            const uid = pickFirstString(entry?.uid);
-            const handle = pickFirstString(entry?.handle_s, entry?.handle);
-            if (!uid) {
-              return null;
-            }
-            return {
-              kind: 'organization',
-              uid,
-              handle: handle || uid,
-              displayName:
-                pickFirstString(entry?.name_t, entry?.name) ||
-                formatPrincipalHandle('organization', handle || uid) ||
-                handle ||
-                uid,
-            };
-          })
-          .filter(Boolean) as PrincipalSearchItem[];
-
-        const filtered = [
-          ...mappedUsers,
-          ...mappedTeams,
-          ...mappedOrganizations,
-        ].filter(result => principalKindsSet.has(result.kind));
-
-        filtered.forEach(result => {
-          mergePrincipalCacheEntry(result.kind, result.uid, {
-            displayName: result.displayName || result.handle,
-            handle: result.handle,
-            avatarUrl: result.avatarUrl,
-            accountHandle: result.accountHandle,
-            origin: result.kind === 'personal' ? result.origin : undefined,
-          });
-        });
-
-        setSearchResults(filtered);
-      } catch (error) {
-        if (cancelled || requestId !== activeSearchRequestRef.current) {
-          return;
-        }
-        setSearchResults([]);
-        const message =
-          error instanceof Error
-            ? error.message
-            : 'Unable to search principals.';
-        enqueueToastRef.current(message, { variant: 'error' });
-      } finally {
-        if (requestId === activeSearchRequestRef.current && !cancelled) {
-          setIsSearching(false);
-        }
-      }
-    };
-    void run();
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    isOpen,
-    canSearchPrincipals,
-    iamUrl,
-    token,
-    normalizedDebouncedSearch,
-    principalKindsKey,
-    principalKinds,
-    principalKindsSet,
-    mergePrincipalCacheEntry,
-  ]);
-
-  // ----- Hydrate ACL user uids in bulk -----
-  useEffect(() => {
-    if (!isOpen || !canSearchPrincipals || !iamUrl || !token) {
-      return;
-    }
-    const userUids = Array.from(
-      new Set([
-        ...aclEntries
-          .filter(e => e.kind === 'personal')
-          .map(e => e.uid)
-          .filter(Boolean),
-        ...ownerPrincipals
-          .filter(o => o.kind === 'personal')
-          .map(o => o.uid)
-          .filter(Boolean),
-      ]),
-    );
-    const unknown = userUids.filter(uid => {
-      if (!uid || userHydrationMissesRef.current.has(uid)) {
-        return false;
-      }
-      const cached = principalCache[principalKey('personal', uid)] || {};
-      return (
-        !cached.displayName ||
-        !cached.avatarUrl ||
-        !cached.origin ||
-        !cached.handle
-      );
-    });
-    if (unknown.length === 0) {
-      setHydratingUserUids({});
-      return;
-    }
-    let cancelled = false;
-    const run = async () => {
-      setHydratingUserUids(
-        unknown.reduce(
-          (acc, uid) => {
-            acc[uid] = true;
-            return acc;
-          },
-          {} as Record<string, true>,
-        ),
-      );
-      try {
-        const response = await fetch(`${iamUrl}/api/iam/v1/users/bulk`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ userIds: unknown }),
-        });
-        const payload = await response.json();
-        if (!response.ok || !payload?.success || cancelled) {
-          unknown.forEach(uid => userHydrationMissesRef.current.add(uid));
-          return;
-        }
-        const data =
-          payload?.data && typeof payload.data === 'object'
-            ? payload.data
-            : payload;
-        const users: any[] = Array.isArray(data?.users) ? data.users : [];
-        const hydratedSet = new Set<string>();
-        users.forEach((entry: any) => {
-          const uid = pickFirstString(entry?.uid);
-          if (!uid) {
-            return;
-          }
-          hydratedSet.add(uid);
-          const handle = pickFirstString(entry?.handle_s, entry?.handle) || uid;
-          const firstName = pickFirstString(
-            entry?.first_name_t,
-            entry?.firstName,
-          );
-          const lastName = pickFirstString(entry?.last_name_t, entry?.lastName);
-          const displayName =
-            `${firstName} ${lastName}`.trim() ||
-            pickFirstString(entry?.display_name_t, entry?.display_name) ||
-            handle;
-          const avatarUrl = pickFirstString(
-            entry?.avatar_url_s,
-            entry?.avatarUrl,
-            entry?.avatar_url,
-          );
-          const origin = normalizeUserOrigin(
-            pickFirstString(entry?.origin, entry?.origin_s, entry?.origin_t),
-          );
-          mergePrincipalCacheEntry('personal', uid, {
-            displayName,
-            handle,
-            avatarUrl: avatarUrl || undefined,
-            origin,
-          });
-        });
-        unknown.forEach(uid => {
-          if (!hydratedSet.has(uid)) {
-            userHydrationMissesRef.current.add(uid);
-          }
-        });
-      } catch {
-        unknown.forEach(uid => userHydrationMissesRef.current.add(uid));
-      } finally {
-        if (!cancelled) {
-          setHydratingUserUids({});
-        }
-      }
-    };
-    void run();
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    isOpen,
-    canSearchPrincipals,
-    iamUrl,
-    token,
-    aclEntries,
-    ownerPrincipals,
-    principalCache,
-    mergePrincipalCacheEntry,
-  ]);
-
-  // ----- Hydrate ACL team uids individually -----
-  useEffect(() => {
-    if (!isOpen || !canSearchPrincipals || !iamUrl || !token) {
-      return;
-    }
-    const unknownTeams = aclEntries.filter(entry => {
-      if (entry.kind !== 'team') {
-        return false;
-      }
-      const cached = principalCache[principalKey('team', entry.uid)] || {};
-      return !cached.displayName;
-    });
-    if (unknownTeams.length === 0) {
-      return;
-    }
-    let cancelled = false;
-    void Promise.all(
-      unknownTeams.map(async entry => {
-        try {
-          const response = await fetch(
-            `${iamUrl}/api/iam/v1/teams/${encodeURIComponent(entry.uid)}`,
-            {
-              method: 'GET',
-              headers: {
-                'Content-Type': 'application/json',
-                Authorization: `Bearer ${token}`,
-              },
-            },
-          );
-          const payload = await response.json();
-          if (!response.ok || !payload?.success || cancelled) {
-            return;
-          }
-          const data =
-            payload?.data && typeof payload.data === 'object'
-              ? payload.data
-              : payload;
-          const obj = data?.team || data;
-          const name = pickFirstString(obj?.name_t, obj?.name);
-          const handle = pickFirstString(obj?.handle_s, obj?.handle);
-          const accountHandle = pickFirstString(
-            obj?.organization_handle_s,
-            obj?.organizationHandle,
-            obj?.organization_handle,
-          );
-          mergePrincipalCacheEntry('team', entry.uid, {
-            displayName: name || handle,
-            handle,
-            accountHandle,
-          });
-        } catch {
-          // Best effort.
-        }
-      }),
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    isOpen,
-    canSearchPrincipals,
-    iamUrl,
-    token,
-    aclEntries,
-    principalCache,
-    mergePrincipalCacheEntry,
-  ]);
-
-  // ----- Auto-save on access change after hydration -----
-  const saveAccess = useCallback(
-    async (snapshot: AccessByLevel, publicAccess: boolean) => {
-      if (!canRequest) {
-        return;
-      }
-      setIsSaving(true);
-      try {
-        const body = sharingPayloadOf(
-          snapshot,
-          allowPublic ? publicAccess : undefined,
-        );
-        if (transport) {
-          await transport.save(body);
-          enqueueToastRef.current(`${resourceLabel} sharing updated.`, {
-            variant: 'success',
-          });
-          return;
-        }
-        const response = await fetch(requestUrl!, {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify(body),
-        });
-        const payload = await response.json();
-        const message =
-          payload?.detail ||
-          payload?.message ||
-          `Unable to update ${resourceLabel.toLowerCase()} sharing.`;
-        if (payload?.success === false) {
-          if (isSharingAuthorizationMessage(message)) {
-            setSharingAccessMessage(message);
-            return;
-          }
-          throw new Error(message);
-        }
-        if (!response.ok) {
-          if (
-            response.status === 403 ||
-            isSharingAuthorizationMessage(message)
-          ) {
-            setSharingAccessMessage(message);
-            return;
-          }
-          throw new Error(message);
-        }
-        enqueueToastRef.current(`${resourceLabel} sharing updated.`, {
-          variant: 'success',
-        });
-      } catch (error) {
-        const message =
-          error instanceof Error
-            ? error.message
-            : `Unable to update ${resourceLabel.toLowerCase()} sharing.`;
-        enqueueToastRef.current(message, { variant: 'error' });
-      } finally {
-        setIsSaving(false);
-      }
-    },
-    [canRequest, requestUrl, token, resourceLabel, transport, allowPublic],
-  );
-
-  useEffect(() => {
-    if (!hasHydratedSharingRef.current) {
-      return;
-    }
-    // A transport saves as a URL does: gated on the URL alone, a change
-    // made through a transport was never sent.
-    if (!canRequest) {
-      return;
-    }
-    if (!isSharingAccessConfirmed || sharingAccessMessage) {
-      return;
-    }
-    const serialized = JSON.stringify({ access, public: isPublic });
-    if (lastSavedSharingRef.current === serialized) {
-      return;
-    }
-    if (autoSaveTimerRef.current) {
-      clearTimeout(autoSaveTimerRef.current);
-    }
-    autoSaveTimerRef.current = setTimeout(() => {
-      autoSaveTimerRef.current = null;
-      lastSavedSharingRef.current = serialized;
-      void saveAccess(access, isPublic);
-    }, 400);
-    return () => {
-      if (autoSaveTimerRef.current) {
-        clearTimeout(autoSaveTimerRef.current);
-        autoSaveTimerRef.current = null;
-      }
-    };
-  }, [
-    access,
-    isPublic,
-    canRequest,
-    isSharingAccessConfirmed,
-    sharingAccessMessage,
-    saveAccess,
-  ]);
-
-  // ----- Action handlers -----
-  const addPrincipal = useCallback(
-    (kind: PrincipalKind, uid: string) => {
-      if (!principalKindsSet.has(kind)) {
-        return;
-      }
-      setAccess(prev =>
-        withPrincipalAdded(prev, selectedAccessLevel, kind, uid),
-      );
-    },
-    [principalKindsSet, selectedAccessLevel],
-  );
-
-  const removePrincipal = useCallback((kind: PrincipalKind, uid: string) => {
-    setAccess(prev => withPrincipalRemoved(prev, kind, uid));
+  const readAgain = useCallback(() => {
+    askedRef.current = false;
+    setReloads(count => count + 1);
   }, []);
 
-  const handleSearchResultSelect = useCallback(
-    (result: PrincipalSearchItem) => {
-      addPrincipal(result.kind, result.uid);
-      setSearchQuery('');
-      setIsSearchOverlayOpen(false);
-      setSearchResults([]);
+  // ----- Save behind each change -----
+  const send = useCallback(
+    async (snapshot: Confirmed): Promise<void> => {
+      const body = sharingPayloadOf(
+        snapshot.access,
+        allowPublic ? snapshot.public : undefined,
+      );
+      if (transport) {
+        await transport.save(body);
+        return;
+      }
+      const response = await fetch(requestUrl!, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(body),
+      });
+      const payload = await response.json();
+      if (payload?.success === false || !response.ok) {
+        throw new Error(
+          pickFirstString(payload?.detail, payload?.message) ||
+            `The sharing of this ${whatRef.current} could not be changed.`,
+        );
+      }
+      // Who is outside the boundary is the service's to say.
+      if (payload?.sharing?.boundary) {
+        const beyond = sharingBeyondAccountsOf(payload.sharing, {
+          invites: false,
+          links: false,
+        });
+        setBoundary(beyond.boundary);
+        setExternalUserUids(beyond.externalUserUids);
+      }
     },
-    [addPrincipal],
+    [allowPublic, transport, requestUrl, token],
   );
 
-  // ----- Search overlay outside-click + escape -----
-  useEffect(() => {
-    if (!isSearchOverlayOpen) {
+  /** Send the latest state; a change made meanwhile goes right after. */
+  const save = useCallback(async () => {
+    savingRef.current = true;
+    setSaveState('saving');
+    try {
+      for (;;) {
+        const snapshot = latestRef.current;
+        const serialized = JSON.stringify(snapshot);
+        sentRef.current = serialized;
+        await send(snapshot);
+        confirmedRef.current = snapshot;
+        if (JSON.stringify(latestRef.current) === serialized) {
+          break;
+        }
+      }
+      setSaveError(null);
+      setSaveState('saved');
+      forAMoment('saved', () => setSaveState('idle'));
+    } catch (error) {
+      const message =
+        error instanceof Error && error.message
+          ? error.message
+          : `The sharing of this ${whatRef.current} could not be changed.`;
+      if (leftRef.current) {
+        toastRef.current(
+          `A change to who has access to this ${whatRef.current} was not saved. ${message}`,
+          { variant: 'error' },
+        );
+        return;
+      }
+      // Back to what the service last agreed to: the panel never shows a
+      // share that is not there.
+      const confirmed = confirmedRef.current;
+      if (confirmed) {
+        sentRef.current = JSON.stringify(confirmed);
+        setAccess(confirmed.access);
+        setIsPublic(confirmed.public);
+      }
+      setSaveState('idle');
+      if (isSharingAuthorizationMessage(message)) {
+        setNotManaged(message);
+      } else {
+        setSaveError(
+          typeof navigator !== 'undefined' && navigator.onLine === false
+            ? 'You are offline.'
+            : message,
+        );
+      }
+    } finally {
+      savingRef.current = false;
+    }
+  }, [send, forAMoment]);
+
+  const flush = useCallback(() => {
+    if (savingRef.current) {
       return;
     }
-    const handlePointer = (event: MouseEvent) => {
-      const target = event.target as Node | null;
-      if (target && searchContainerRef.current?.contains(target)) {
-        return;
+    const source = (transport ?? requestUrl)!;
+    const saving = save().finally(() => {
+      if (savesInFlight.get(source) === saving) {
+        savesInFlight.delete(source);
       }
-      setIsSearchOverlayOpen(false);
-    };
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') {
-        return;
-      }
-      event.preventDefault();
-      setIsSearchOverlayOpen(false);
-      searchInputRef.current?.focus();
-    };
-    document.addEventListener('mousedown', handlePointer);
-    document.addEventListener('keydown', handleEscape);
-    return () => {
-      document.removeEventListener('mousedown', handlePointer);
-      document.removeEventListener('keydown', handleEscape);
-    };
-  }, [isSearchOverlayOpen]);
-
-  // ----- Shareable picker groupings -----
-  const groupedShareable = useMemo(() => {
-    const filtered = shareablePrincipals.filter(p =>
-      principalKindsSet.has(p.kind),
-    );
-    const selfUid = pickFirstString(user?.uid);
-    const self = filtered.filter(
-      p => p.kind === 'personal' && p.uid === selfUid,
-    );
-    const otherUsers = filtered.filter(
-      p => p.kind === 'personal' && p.uid !== selfUid,
-    );
-    const orgs = filtered.filter(p => p.kind === 'organization');
-    const teams = filtered.filter(p => p.kind === 'team');
-    const agents = filtered.filter(p => p.kind === 'agent');
-    return { self, otherUsers, orgs, teams, agents };
-  }, [shareablePrincipals, principalKindsSet, user?.uid]);
+    });
+    savesInFlight.set(source, saving);
+  }, [save, transport, requestUrl]);
 
   useEffect(() => {
-    if (isOpen) {
-      setIsExpanded(expanded);
+    if (!canManage || !canRequest || sentRef.current === null) {
+      return;
     }
-  }, [isOpen, expanded]);
+    if (JSON.stringify({ access, public: isPublic }) === sentRef.current) {
+      return;
+    }
+    const timer = setTimeout(flush, SAVE_SETTLES_MS);
+    return () => clearTimeout(timer);
+  }, [access, isPublic, canManage, canRequest, flush]);
 
-  if (!isOpen) {
-    return null;
-  }
+  // Closed, or moved to another resource, before the change settled: it is
+  // sent now. Access taken away is never given back by closing quickly.
+  const leaveRef = useRef<() => void>(() => undefined);
+  leaveRef.current = () => {
+    if (
+      canManage &&
+      canRequest &&
+      sentRef.current !== null &&
+      JSON.stringify(latestRef.current) !== sentRef.current
+    ) {
+      flush();
+    }
+  };
+  useEffect(() => {
+    leftRef.current = false;
+    return () => {
+      leftRef.current = true;
+      leaveRef.current();
+    };
+  }, []);
 
-  const isReadOnly =
-    !canRequest ||
-    !isSharingAccessConfirmed ||
-    isLoading ||
-    Boolean(sharingAccessMessage);
+  // ----- Changes -----
+  const highlight = useCallback(
+    (key: string) => {
+      setHighlighted(key);
+      forAMoment('highlight', () => setHighlighted(null));
+    },
+    [forAMoment],
+  );
 
-  // ----- Sub-renderers (kept inline for locality) -----
-  const renderShareablePrincipalRow = (principal: ShareablePrincipal) => {
-    const alreadyAdded = hasPrincipal(
-      access,
-      selectedAccessLevel,
-      principal.kind,
-      principal.uid,
-    );
-    const cached =
-      principalCache[principalKey(principal.kind, principal.uid)] || {};
-    const displayName =
-      principal.name || cached.displayName || principal.handle || principal.uid;
-    const Icon =
-      principal.kind === 'personal'
-        ? PersonIcon
-        : principal.kind === 'organization'
-          ? OrganizationIcon
-          : principal.kind === 'agent'
-            ? KeyIcon
-            : PeopleIcon;
-    return (
-      <Box
-        key={principalKey(principal.kind, principal.uid)}
-        as="button"
-        type="button"
-        onClick={() => {
-          if (!alreadyAdded) {
-            addPrincipal(principal.kind, principal.uid);
-          }
-        }}
-        disabled={alreadyAdded || isSaving || isReadOnly}
-        display="flex"
-        alignItems="center"
-        justifyContent="space-between"
-        gap={2}
-        px={2}
-        py={2}
-        cursor={
-          alreadyAdded || isSaving || isReadOnly ? 'not-allowed' : 'pointer'
+  const setLevel = useCallback(
+    (kind: PrincipalKind, uid: string, level: string) => {
+      setSaveError(null);
+      setAccess(previous => withPrincipalLevel(previous, level, kind, uid));
+    },
+    [],
+  );
+
+  const remove = useCallback((kind: PrincipalKind, uid: string) => {
+    setSaveError(null);
+    setConfirming(null);
+    setAccess(previous => withPrincipalRemoved(previous, kind, uid));
+  }, []);
+
+  const authorized = useCallback(
+    (init: RequestInit = {}): RequestInit => ({
+      ...init,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+    }),
+    [token],
+  );
+
+  /** The sharing as the service has it now: after an invite turned into a share. */
+  const refreshSharing = useCallback(async () => {
+    const response = await fetch(requestUrl!, authorized({ method: 'GET' }));
+    if (!response.ok) {
+      throw new Error(
+        await refusalOf(response, 'The sharing could not be read again.'),
+      );
+    }
+    const payload = await response.json();
+    applySharing((payload?.sharing || {}) as Record<string, any>);
+  }, [requestUrl, authorized, applySharing]);
+
+  const sendInvite = useCallback(
+    async (email: string, level: string) => {
+      setInviteBusy(email);
+      setInviteError(null);
+      try {
+        const response = await fetch(
+          `${requestUrl}/invites`,
+          authorized({
+            method: 'POST',
+            body: JSON.stringify({ email, level }),
+          }),
+        );
+        if (!response.ok) {
+          throw new Error(
+            await refusalOf(
+              response,
+              `The invitation to ${email} was not sent.`,
+            ),
+          );
         }
-        opacity={alreadyAdded ? 0.55 : 1}
-        borderRadius={2}
-        borderWidth={1}
-        borderStyle="solid"
-        borderColor="border.default"
-        bg="canvas.default"
-        hover={{
-          bg:
-            alreadyAdded || isSaving || isReadOnly
-              ? 'canvas.default'
-              : 'canvas.subtle',
-        }}
-        all="unset"
-      >
-        <Box display="inline-flex" alignItems="center" gap={2} minWidth={0}>
-          {principal.kind === 'agent' ? (
-            <AgentAvatar size={22} />
-          ) : (
-            <PrincipalAvatar
-              kind={principal.kind}
-              avatarUrl={principal.avatarUrl || undefined}
-              alt={displayName}
-              size={22}
-            />
-          )}
-          <Box display="grid" minWidth={0}>
-            <Box
-              display="inline-flex"
-              alignItems="center"
-              gap={1}
-              flexWrap="wrap"
-            >
-              <Text sx={{ fontWeight: 'semibold' }}>{displayName}</Text>
-              {principal.kind === 'personal' &&
-                user?.uid &&
-                principal.uid === user.uid && (
-                  <Label size="small" variant="accent">
-                    You
-                  </Label>
-                )}
-            </Box>
-            <Text sx={{ fontSize: 0, color: 'fg.muted' }}>
-              @{principal.handle}
-              {principal.kind === 'team' && principal.organizationHandle && (
-                <Text as="span" sx={{ color: 'fg.muted' }}>
-                  {' · '}org @{principal.organizationHandle}
-                </Text>
-              )}
-            </Text>
-          </Box>
-        </Box>
-        <Box display="inline-flex" alignItems="center" gap={1}>
-          <Icon size={14} />
-          {alreadyAdded ? (
-            <Label size="small" variant="success">
-              Added
-            </Label>
-          ) : (
-            <Text sx={{ fontSize: 0, color: 'fg.muted' }}>Add</Text>
-          )}
-        </Box>
-      </Box>
-    );
-  };
+        const payload = await response.json();
+        if (response.status === 200 && payload?.granted) {
+          // The address has an account: it is shared with at once.
+          await refreshSharing();
+        } else {
+          const invite = parseSharingInvite(payload?.invite);
+          setInvites(previous => [
+            ...previous.filter(one => one.email !== invite.email),
+            invite,
+          ]);
+          highlight(`invite:${invite.email}`);
+        }
+        setSaveState('saved');
+        forAMoment('saved', () => setSaveState('idle'));
+      } catch (error) {
+        setInviteError(
+          error instanceof Error
+            ? error.message
+            : `The invitation to ${email} was not sent.`,
+        );
+      } finally {
+        setInviteBusy(null);
+      }
+    },
+    [requestUrl, authorized, refreshSharing, highlight, forAMoment],
+  );
 
-  const renderShareableGroup = (
-    label: string,
-    items: ShareablePrincipal[],
-  ): JSX.Element | null => {
-    if (items.length === 0) {
-      return null;
+  const revokeInvite = useCallback(
+    async (email: string) => {
+      // Gone at once; back, with the reason, if the service refuses.
+      const before = invites;
+      setInvites(previous => previous.filter(one => one.email !== email));
+      setInviteError(null);
+      try {
+        const response = await fetch(
+          `${requestUrl}/invites/${encodeURIComponent(email)}`,
+          authorized({ method: 'DELETE' }),
+        );
+        if (!response.ok) {
+          throw new Error(
+            await refusalOf(
+              response,
+              `The invitation to ${email} was not cancelled.`,
+            ),
+          );
+        }
+        setSaveState('saved');
+        forAMoment('saved', () => setSaveState('idle'));
+      } catch (error) {
+        setInvites(before);
+        setInviteError(
+          error instanceof Error
+            ? error.message
+            : `The invitation to ${email} was not cancelled.`,
+        );
+      }
+    },
+    [invites, requestUrl, authorized, forAMoment],
+  );
+
+  const createLink = useCallback(
+    async (days: number | null) => {
+      setLinkBusy('new');
+      setLinkError(null);
+      try {
+        const response = await fetch(
+          `${requestUrl}/links`,
+          authorized({
+            method: 'POST',
+            body: JSON.stringify({ expiresInDays: days }),
+          }),
+        );
+        if (!response.ok) {
+          throw new Error(
+            await refusalOf(response, 'The link could not be made.'),
+          );
+        }
+        const link = parseSharingLink(await response.json());
+        setLinks(previous => [...previous, link]);
+        setSaveState('saved');
+        forAMoment('saved', () => setSaveState('idle'));
+      } catch (error) {
+        setLinkError(
+          error instanceof Error
+            ? error.message
+            : 'The link could not be made.',
+        );
+      } finally {
+        setLinkBusy(null);
+      }
+    },
+    [requestUrl, authorized, forAMoment],
+  );
+
+  /** Turn links off: they open nothing any more. */
+  const revokeLinks = useCallback(
+    async (ids: readonly string[]) => {
+      setLinkBusy('off');
+      setLinkError(null);
+      setConfirming(null);
+      try {
+        // All at once, and each on its own: one that is refused does not
+        // leave the others open.
+        const turnedOff = await Promise.allSettled(
+          ids.map(async id => {
+            const response = await fetch(
+              `${requestUrl}/links/${encodeURIComponent(id)}`,
+              authorized({ method: 'DELETE' }),
+            );
+            if (!response.ok) {
+              throw new Error(
+                await refusalOf(response, 'The link could not be turned off.'),
+              );
+            }
+            setLinks(previous => previous.filter(link => link.id !== id));
+          }),
+        );
+        const refused = turnedOff.find(one => one.status === 'rejected');
+        if (refused) {
+          throw refused.reason;
+        }
+        setSaveState('saved');
+        forAMoment('saved', () => setSaveState('idle'));
+      } catch (error) {
+        setLinkError(
+          error instanceof Error
+            ? error.message
+            : 'The link could not be turned off.',
+        );
+      } finally {
+        setLinkBusy(null);
+      }
+    },
+    [requestUrl, authorized, forAMoment],
+  );
+
+  const copy = useCallback(
+    async (name: string, url: string) => {
+      try {
+        await navigator.clipboard.writeText(url);
+        setLinkError(null);
+        setCopied(name);
+        forAMoment('copied', () => setCopied(null));
+      } catch {
+        setLinkError(`The link could not be copied. Copy it by hand: ${url}`);
+      }
+    },
+    [forAMoment],
+  );
+
+  // ----- The field: find, pick a role, add -----
+  const trimmed = query.trim();
+  const suggestions = useMemo<Suggestion[]>(() => {
+    if (picked) {
+      return [];
     }
-    return (
-      <Box display="grid" gap={1}>
-        <Text
-          sx={{
-            fontSize: 0,
-            color: 'fg.muted',
-            textTransform: 'uppercase',
-            letterSpacing: 0.4,
-          }}
-        >
-          {label}
-        </Text>
-        <Box display="grid" gap={1}>
-          {items.map(renderShareablePrincipalRow)}
-        </Box>
-      </Box>
+    const held = (kind: PrincipalKind, uid: string) => {
+      const entry = entryByKey.get(principalKey(kind, uid));
+      return entry ? labelOf(entry.levels) : undefined;
+    };
+    if (!trimmed) {
+      // Nothing typed: the people, teams and organizations the person works with.
+      return directory.shareable
+        .filter(
+          principal =>
+            principalKinds.includes(principal.kind) &&
+            !(principal.kind === 'personal' && principal.uid === selfUid) &&
+            !entryByKey.has(principalKey(principal.kind, principal.uid)),
+        )
+        .slice(0, SUGGESTIONS_SHOWN)
+        .map(principal => ({
+          type: 'principal' as const,
+          key: principalKey(principal.kind, principal.uid),
+          kind: principal.kind,
+          uid: principal.uid,
+          name: principal.name || `@${principal.handle}`,
+          detail:
+            principal.kind === 'personal'
+              ? principal.email || `@${principal.handle}`
+              : `${KIND_WORD[principal.kind]} · @${
+                  principal.kind === 'team' && principal.organizationHandle
+                    ? `${principal.organizationHandle}/`
+                    : ''
+                }${principal.handle}`,
+          avatarUrl: principal.avatarUrl || undefined,
+        }));
+    }
+    const found: Suggestion[] = directory.results
+      .slice(0, SUGGESTIONS_SHOWN)
+      .map(result => ({
+        type: 'principal' as const,
+        key: principalKey(result.kind, result.uid),
+        kind: result.kind,
+        uid: result.uid,
+        name: result.displayName,
+        detail:
+          result.kind === 'personal'
+            ? `@${result.handle}`
+            : `${KIND_WORD[result.kind]} · @${
+                result.accountHandle ? `${result.accountHandle}/` : ''
+              }${result.handle}`,
+        avatarUrl: result.avatarUrl,
+        held: held(result.kind, result.uid),
+      }));
+    const answered = directory.resultsFor === trimmed && !directory.isSearching;
+    if (
+      offersInvites &&
+      isInvitableEmail(trimmed) &&
+      answered &&
+      found.length === 0
+    ) {
+      found.push({ type: 'email', key: `email:${trimmed}`, email: trimmed });
+    }
+    return found;
+  }, [
+    picked,
+    trimmed,
+    directory.shareable,
+    directory.results,
+    directory.resultsFor,
+    directory.isSearching,
+    principalKinds,
+    selfUid,
+    entryByKey,
+    labelOf,
+    offersInvites,
+  ]);
+  const searching =
+    !picked &&
+    trimmed.length >= 2 &&
+    (directory.isSearching || directory.resultsFor !== trimmed);
+  // The field is there from the first frame, so the focus lands in it; what
+  // is picked is added once the sharing is read.
+  const showsAdd = notManaged === null && phase !== 'failed';
+  const listShown = isListOpen && !picked && showsAdd && online;
+  const active = Math.min(activeIndex, Math.max(suggestions.length - 1, 0));
+
+  const pick = useCallback((suggestion: Suggestion) => {
+    setPicked(
+      suggestion.type === 'email'
+        ? { type: 'email', email: suggestion.email }
+        : {
+            type: 'principal',
+            kind: suggestion.kind,
+            uid: suggestion.uid,
+            name: suggestion.name,
+            avatarUrl: suggestion.avatarUrl,
+          },
     );
+    setQuery('');
+    setIsListOpen(false);
+    setActiveIndex(0);
+    inputRef.current?.focus();
+  }, []);
+
+  const inviteLevelOf = useCallback(
+    (level: string) =>
+      inviteLevels.some(option => option.level === level)
+        ? level
+        : (inviteLevels[0]?.level ?? 'view'),
+    [inviteLevels],
+  );
+
+  const add = useCallback(() => {
+    if (!picked || !canEdit) {
+      return;
+    }
+    if (picked.type === 'email') {
+      void sendInvite(picked.email, inviteLevelOf(addLevel));
+    } else {
+      setLevel(picked.kind, picked.uid, addLevel);
+      highlight(principalKey(picked.kind, picked.uid));
+    }
+    setPicked(null);
+    setQuery('');
+    inputRef.current?.focus();
+  }, [
+    picked,
+    canEdit,
+    addLevel,
+    sendInvite,
+    inviteLevelOf,
+    setLevel,
+    highlight,
+  ]);
+
+  const onFieldKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (!listShown) {
+        setIsListOpen(true);
+        return;
+      }
+      const count = suggestions.length;
+      if (count > 0) {
+        setActiveIndex(
+          (active + (event.key === 'ArrowDown' ? 1 : count - 1)) % count,
+        );
+      }
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      if (picked) {
+        add();
+      } else if (listShown && suggestions[active]) {
+        pick(suggestions[active]);
+      }
+    } else if (event.key === 'Escape') {
+      // Esc closes the list, then clears the field, then closes the dialog.
+      if (listShown || picked || query) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (listShown) {
+          setIsListOpen(false);
+        } else {
+          setPicked(null);
+          setQuery('');
+        }
+      }
+    } else if (event.key === 'Backspace' && picked && !query) {
+      setPicked(null);
+    }
   };
 
-  const content = (
-    <Box p={3} display="flex" flexDirection="column" gap={3}>
-      {sharingAccessMessage && (
-        <Box
-          px={3}
-          py={3}
-          borderRadius={2}
-          borderWidth={1}
-          borderStyle="solid"
-          borderColor="attention.muted"
-          bg="attention.subtle"
-          display="grid"
-          gap={1}
-        >
-          <Text sx={{ fontWeight: 600 }}>Sharing access is restricted</Text>
-          <Text sx={{ color: 'fg.muted' }}>{sharingAccessMessage}</Text>
-        </Box>
-      )}
-      {sharingLoadError && (
-        <Box
-          role="alert"
-          px={3}
-          py={3}
-          borderRadius={2}
-          borderWidth={1}
-          borderStyle="solid"
-          borderColor="danger.muted"
-          bg="danger.subtle"
-          display="grid"
-          gap={1}
-        >
-          <Text sx={{ fontWeight: 600 }}>
-            The sharing settings could not be loaded
-          </Text>
-          <Text sx={{ color: 'fg.muted' }}>{sharingLoadError}</Text>
-        </Box>
-      )}
+  // The list closes when the pointer goes elsewhere.
+  useEffect(() => {
+    if (!isListOpen) {
+      return;
+    }
+    const outsideOf = (event: MouseEvent) => {
+      if (!addRef.current?.contains(event.target as Node | null)) {
+        setIsListOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', outsideOf);
+    return () => document.removeEventListener('mousedown', outsideOf);
+  }, [isListOpen]);
 
-      <Box
-        opacity={isReadOnly ? 0.6 : 1}
-        pointerEvents={isReadOnly ? 'none' : 'auto'}
-        display="flex"
-        flexDirection="column"
-        gap={3}
-        aria-disabled={isReadOnly}
-      >
-        {/* Header: resource info + level selector */}
-        <Box
-          px={3}
-          py={2}
-          borderRadius={2}
-          borderWidth={1}
-          borderStyle="solid"
-          borderColor="border.default"
-          bg="canvas.subtle"
-          display="flex"
-          alignItems="flex-start"
-          justifyContent="space-between"
-          gap={2}
-        >
-          <Box display="grid" gap={1}>
-            <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
-              Share {resourceName || `this ${resourceLabel.toLowerCase()}`}.
-              Pick a principal below — they will be granted the selected access
-              level.
-            </Text>
-          </Box>
-          <ActionMenu>
-            <Box display="inline-flex" alignItems="center" gap={1}>
-              <ActionMenu.Anchor>
-                <Button
-                  variant="default"
-                  size="small"
-                  leadingVisual={KeyIcon}
-                  disabled={isSaving || isReadOnly}
-                >
-                  Access:{' '}
-                  {levelLabels[selectedAccessLevel] || selectedAccessLevel}
-                </Button>
-              </ActionMenu.Anchor>
-              <Button
-                variant="invisible"
-                size="small"
-                leadingVisual={isExpanded ? ChevronUpIcon : ChevronDownIcon}
-                onClick={() => setIsExpanded(previous => !previous)}
-                aria-label={
-                  isExpanded
-                    ? 'Shrink sharing details'
-                    : 'Expand sharing details'
+  // ----- Drawing -----
+  const listId = `${ids}-suggestions`;
+  const inviteLevel = inviteLevelOf(addLevel);
+  const addOptions = picked?.type === 'email' ? inviteLevels : levels;
+  const title = resourceName ? `Share “${resourceName}”` : `Share this ${what}`;
+  const location = resourceLocation || inherited[0]?.name;
+  const where = [
+    location ? `${resourceLabel} · in the space ${location}` : resourceLabel,
+    resourceDescription,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  const status = (
+    <Box
+      role="status"
+      aria-live="polite"
+      display="inline-flex"
+      alignItems="center"
+      gap={1}
+      minHeight="20px"
+      color={saveState === 'saved' ? 'success.fg' : 'fg.muted'}
+      data-sharing-status={saveState}
+    >
+      {saveState === 'saving' && (
+        <>
+          <Spinner size="small" />
+          <Text sx={{ fontSize: 0 }}>Saving…</Text>
+        </>
+      )}
+      {saveState === 'saved' && (
+        <>
+          <CheckIcon size={14} />
+          <Text sx={{ fontSize: 0 }}>Saved</Text>
+        </>
+      )}
+    </Box>
+  );
+
+  const addField = showsAdd && (
+    <Box display="grid" gap={2} ref={addRef} data-sharing-add>
+      <Box display="flex" alignItems="flex-start" gap={2} flexWrap="wrap">
+        <Box position="relative" flex={1} minWidth="240px">
+          <Box
+            display="flex"
+            alignItems="center"
+            gap={2}
+            px={2}
+            minHeight="32px"
+            borderRadius={2}
+            border="1px solid"
+            borderColor="border.default"
+            bg="canvas.default"
+            focusWithin={{
+              borderColor: 'accent.fg',
+              boxShadow: 'inset 0 0 0 1px var(--fgColor-accent)',
+            }}
+            opacity={online ? 1 : 0.6}
+          >
+            <Box color="fg.muted" display="inline-flex" flexShrink={0}>
+              {picked?.type === 'email' ? (
+                <MailIcon size={16} />
+              ) : (
+                <SearchIcon size={16} />
+              )}
+            </Box>
+            {picked && (
+              <Box
+                display="inline-flex"
+                alignItems="center"
+                gap={1}
+                pl={picked.type === 'principal' ? '2px' : 2}
+                pr={1}
+                height="24px"
+                borderRadius="full"
+                bg="accent.subtle"
+                maxWidth="70%"
+                data-sharing-picked={
+                  picked.type === 'email'
+                    ? picked.email
+                    : principalKey(picked.kind, picked.uid)
                 }
               >
-                {isExpanded ? 'Shrink details' : 'Expand details'}
-              </Button>
-            </Box>
-            <ActionMenu.Overlay width="small">
-              <ActionList selectionVariant="single">
-                {levels.map(({ level, label }) => (
-                  <ActionList.Item
-                    key={level}
-                    selected={selectedAccessLevel === level}
-                    onSelect={() => setSelectedAccessLevel(level)}
-                  >
-                    {label}
-                  </ActionList.Item>
-                ))}
-              </ActionList>
-            </ActionMenu.Overlay>
-          </ActionMenu>
-        </Box>
-
-        {allowPublic && (
-          <Box
-            px={3}
-            py={2}
-            borderRadius={2}
-            borderWidth={1}
-            borderStyle="solid"
-            borderColor="border.default"
-            bg="canvas.default"
-            data-sharing-general-access={isPublic ? 'public' : 'restricted'}
-          >
-            <RadioGroup
-              name="sharing-general-access"
-              onChange={selected => setIsPublic(selected === 'public')}
-            >
-              <RadioGroup.Label>General access</RadioGroup.Label>
-              <FormControl disabled={isSaving || isReadOnly}>
-                <Radio
-                  value="restricted"
-                  checked={!isPublic}
-                  data-testid="sharing-restricted"
+                {picked.type === 'principal' && (
+                  <Face
+                    kind={picked.kind}
+                    name={picked.name}
+                    avatarUrl={picked.avatarUrl}
+                    size={20}
+                  />
+                )}
+                <Text
+                  title={picked.type === 'email' ? picked.email : picked.name}
+                  sx={{
+                    fontSize: 1,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {picked.type === 'email' ? picked.email : picked.name}
+                </Text>
+                <IconButton
+                  icon={XIcon}
+                  aria-label={`Do not add ${
+                    picked.type === 'email' ? picked.email : picked.name
+                  }`}
+                  size="small"
+                  variant="invisible"
+                  onClick={() => {
+                    setPicked(null);
+                    inputRef.current?.focus();
+                  }}
+                  sx={{ width: 20, height: 20, color: 'fg.muted' }}
                 />
-                <FormControl.Label>
-                  <Box display="inline-flex" alignItems="center" gap={1}>
-                    <LockIcon size={14} />
-                    Restricted
-                  </Box>
-                </FormControl.Label>
-                <FormControl.Caption>
-                  {aclEntries.length === 0
-                    ? 'Only the owner.'
-                    : 'The owner and the people, teams and organizations below.'}
-                </FormControl.Caption>
-              </FormControl>
-              <FormControl disabled={isSaving || isReadOnly}>
-                <Radio
-                  value="public"
-                  checked={isPublic}
-                  data-testid="sharing-public"
-                />
-                <FormControl.Label>
-                  <Box display="inline-flex" alignItems="center" gap={1}>
-                    <GlobeIcon size={14} />
-                    Public
-                  </Box>
-                </FormControl.Label>
-                <FormControl.Caption>
-                  {publicDescription || 'Anyone, signed-out visitors included.'}
-                  {aclEntries.length > 0
-                    ? ' The shares below are kept, for when it is restricted again.'
-                    : ''}
-                </FormControl.Caption>
-              </FormControl>
-            </RadioGroup>
-          </Box>
-        )}
-
-        {!isExpanded && (
-          <Box
-            px={3}
-            py={2}
-            borderRadius={2}
-            borderWidth={1}
-            borderStyle="solid"
-            borderColor="border.default"
-            bg="canvas.default"
-            display="grid"
-            gap={1}
-          >
-            <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
-              Sharing details are collapsed.
-            </Text>
-            <Text sx={{ fontSize: 0, color: 'fg.muted' }}>
-              {aclEntries.length} principal{aclEntries.length === 1 ? '' : 's'}{' '}
-              currently granted access.
-            </Text>
-          </Box>
-        )}
-
-        {isExpanded && (
-          <>
-            {/* Owner */}
+              </Box>
+            )}
             <Box
-              px={3}
-              py={2}
-              borderRadius={2}
-              borderWidth={1}
-              borderStyle="solid"
-              borderColor="border.default"
-              bg="canvas.default"
-              display="grid"
-              gap={1}
-            >
-              <Text sx={{ fontSize: 1, color: 'fg.muted' }}>Owner</Text>
-              {ownerPrincipals.length > 0 ? (
-                <Box display="grid">
-                  {ownerPrincipals.map((ownerPrincipal, index) => (
+              as="input"
+              ref={inputRef}
+              type="text"
+              role="combobox"
+              aria-label="Add people, teams or organizations"
+              aria-expanded={listShown}
+              aria-controls={listId}
+              aria-autocomplete="list"
+              aria-activedescendant={
+                listShown && suggestions[active]
+                  ? `${listId}-${active}`
+                  : undefined
+              }
+              autoComplete="off"
+              spellCheck={false}
+              data-testid="sharing-add-input"
+              placeholder={
+                picked
+                  ? 'Press Enter to add'
+                  : offersInvites
+                    ? 'Add by name, handle or email'
+                    : 'Add by name or handle'
+              }
+              value={query}
+              disabled={!online}
+              onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
+                setPicked(null);
+                setQuery(event.target.value);
+                setIsListOpen(true);
+                setActiveIndex(0);
+              }}
+              onClick={() => setIsListOpen(true)}
+              onKeyDown={onFieldKeyDown}
+              flex={1}
+              minWidth="80px"
+              height="30px"
+              color="fg.default"
+              bg="transparent"
+              sx={{
+                font: 'inherit',
+                fontSize: 1,
+                border: 'none',
+                outline: 'none',
+                '&::placeholder': { color: 'fg.muted' },
+              }}
+            />
+          </Box>
+          {listShown &&
+            (suggestions.length > 0 || searching || trimmed.length >= 2) && (
+              <Card
+                display="block"
+                position="absolute"
+                top="calc(100% + 4px)"
+                left={0}
+                right={0}
+                zIndex={100}
+                maxHeight="296px"
+                overflowY="auto"
+                border
+                shadow="medium"
+                rounded="overlay"
+                py={1}
+              >
+                {!trimmed && suggestions.length > 0 && (
+                  <Text
+                    as="div"
+                    sx={{ fontSize: 0, color: 'fg.muted', px: 3, py: 1 }}
+                  >
+                    Suggested
+                  </Text>
+                )}
+                <Box as="ul" role="listbox" id={listId} m={0} p={0}>
+                  {suggestions.map((suggestion, index) => (
                     <Box
-                      key={principalKey(
-                        ownerPrincipal.kind,
-                        ownerPrincipal.uid,
-                      )}
-                      py={1}
-                      borderTopWidth={index === 0 ? 0 : 1}
-                      borderTopStyle="solid"
-                      borderColor="border.subtle"
+                      as="li"
+                      role="option"
+                      id={`${listId}-${index}`}
+                      key={suggestion.key}
+                      aria-selected={index === active}
+                      data-sharing-suggestion={suggestion.key}
+                      display="flex"
+                      alignItems="center"
+                      gap={2}
+                      px={3}
+                      minHeight="44px"
+                      cursor="pointer"
+                      bg={index === active ? 'canvas.subtle' : 'transparent'}
+                      listStyle="none"
+                      // Kept from taking the focus: the field keeps it.
+                      onMouseDown={(event: React.MouseEvent) =>
+                        event.preventDefault()
+                      }
+                      onMouseEnter={() => setActiveIndex(index)}
+                      onClick={() => pick(suggestion)}
                     >
-                      <OwnerPrincipalRow
-                        ownerPrincipal={ownerPrincipal}
-                        cache={principalCache}
-                        showAvatarSkeleton={
-                          ownerPrincipal.kind === 'personal' &&
-                          Boolean(hydratingUserUids[ownerPrincipal.uid])
-                        }
-                        isPlatformAdmin={isPlatformAdmin}
-                      />
+                      {suggestion.type === 'email' ? (
+                        <>
+                          <IconFace icon={MailIcon} tone="accent" />
+                          <Box display="grid" minWidth={0}>
+                            <Text
+                              sx={{
+                                fontSize: 1,
+                                fontWeight: 600,
+                                lineHeight: '20px',
+                              }}
+                            >
+                              Invite {suggestion.email}
+                            </Text>
+                            <Text
+                              sx={{
+                                fontSize: 0,
+                                color: 'fg.muted',
+                                lineHeight: '16px',
+                              }}
+                            >
+                              No account has this address. They get an email.
+                            </Text>
+                          </Box>
+                        </>
+                      ) : (
+                        <>
+                          <Face
+                            kind={suggestion.kind}
+                            name={suggestion.name}
+                            avatarUrl={suggestion.avatarUrl}
+                          />
+                          <Box display="grid" flex={1} minWidth={0}>
+                            <Text
+                              sx={{
+                                fontSize: 1,
+                                fontWeight: 600,
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              {suggestion.name}
+                            </Text>
+                            <Text
+                              sx={{
+                                fontSize: 0,
+                                color: 'fg.muted',
+                                lineHeight: '16px',
+                              }}
+                            >
+                              {suggestion.detail}
+                            </Text>
+                          </Box>
+                          {suggestion.held && (
+                            <Text
+                              sx={{
+                                fontSize: 0,
+                                color: 'fg.muted',
+                                lineHeight: '16px',
+                              }}
+                            >
+                              {suggestion.held}
+                            </Text>
+                          )}
+                        </>
+                      )}
                     </Box>
                   ))}
                 </Box>
-              ) : (
-                <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
-                  Owner information is not available.
-                </Text>
-              )}
-            </Box>
+                {searching && (
+                  <Box
+                    px={3}
+                    minHeight="44px"
+                    display="flex"
+                    alignItems="center"
+                    gap={2}
+                    color="fg.muted"
+                  >
+                    <Spinner size="small" />
+                    <Text sx={{ fontSize: 1 }}>Searching…</Text>
+                  </Box>
+                )}
+                {!searching &&
+                  trimmed.length >= 2 &&
+                  suggestions.length === 0 && (
+                    <Box px={3} py={2} display="grid" gap={1}>
+                      <Text sx={{ fontSize: 1 }}>
+                        {directory.searchError ||
+                          `Nobody is named “${trimmed}”.`}
+                      </Text>
+                      {allowInvites && (
+                        <Text
+                          sx={{
+                            fontSize: 0,
+                            color: 'fg.muted',
+                            lineHeight: '16px',
+                          }}
+                        >
+                          {outsideRefusal ||
+                            'To invite someone who has no account, type their full email address.'}
+                        </Text>
+                      )}
+                    </Box>
+                  )}
+              </Card>
+            )}
+        </Box>
+        <RoleMenu
+          value={picked?.type === 'email' ? inviteLevel : addLevel}
+          options={addOptions}
+          label="Role of who you add"
+          disabled={!online}
+          onChange={setAddLevel}
+          data-testid="sharing-add-level"
+          style={{ height: 32 }}
+        />
+        <Button
+          variant="primary"
+          onClick={add}
+          disabled={!picked || !canEdit || Boolean(inviteBusy)}
+          data-testid="sharing-add"
+        >
+          {picked?.type === 'email' ? 'Send invite' : 'Add'}
+        </Button>
+      </Box>
+      {picked?.type === 'email' && (
+        <Text
+          role="status"
+          sx={{ fontSize: 0, color: 'fg.muted' }}
+          data-sharing-invite-notice
+        >
+          {picked.email} has no account. Send invite emails them a link; the
+          access ({(levelLabels[inviteLevel] || inviteLevel).toLowerCase()}) is
+          theirs once they sign up with this address.
+        </Text>
+      )}
+      {outsideRefusal && (
+        <Text sx={{ fontSize: 0, color: 'fg.muted' }} data-sharing-refusal>
+          {outsideRefusal}
+        </Text>
+      )}
+      {inviteError && (
+        <Problem
+          title="The invitation was not sent"
+          detail={inviteError}
+          onDismiss={() => setInviteError(null)}
+          data-sharing-invite-error
+        />
+      )}
+    </Box>
+  );
 
-            {/* Share with… (shareable principals picker — PROMINENT) */}
-            <Box
-              px={3}
-              py={2}
-              borderRadius={2}
-              borderWidth={1}
-              borderStyle="solid"
-              borderColor="border.default"
-              bg="canvas.default"
-              display="grid"
-              gap={2}
+  // --- Who has access ---
+  const renderOwner = (owner: OwnerPrincipal) => {
+    const face = faceOf(owner.kind, owner.uid, cache, owner);
+    const isSelf = owner.kind === 'personal' && owner.uid === selfUid;
+    return (
+      <AccessRow
+        key={`owner:${principalKey(owner.kind, owner.uid)}`}
+        data-sharing-owner={principalKey(owner.kind, owner.uid)}
+        face={
+          <Face kind={owner.kind} name={face.name} avatarUrl={face.avatarUrl} />
+        }
+        name={face.name}
+        mark={isSelf ? '(you)' : undefined}
+        detail={face.handle || KIND_WORD[owner.kind]}
+      >
+        <RoleText>Owner</RoleText>
+      </AccessRow>
+    );
+  };
+
+  const renderInherited = (entry: SharingInherited) => {
+    // The way to the space's sharing, for who can change it.
+    const link = canManage ? inheritedLink?.(entry) : undefined;
+    return (
+      <AccessRow
+        key={`inherited:${entry.uid}`}
+        data-sharing-inherited-row={entry.uid}
+        face={<IconFace icon={PeopleIcon} tone="accent" />}
+        name={inheritedLabelOf(entry)}
+        detail={`Through the space, with the role they have there`}
+      >
+        {link ? (
+          <Link
+            href={link.href}
+            onClick={link.onClick}
+            sx={{ fontSize: 1, px: 2, whiteSpace: 'nowrap' }}
+          >
+            Manage in the space
+          </Link>
+        ) : (
+          <RoleText>From the space</RoleText>
+        )}
+      </AccessRow>
+    );
+  };
+
+  const renderEntry = (entry: ACLPrincipalEntry) => {
+    const key = principalKey(entry.kind, entry.uid);
+    const face = faceOf(entry.kind, entry.uid, cache);
+    const isSelf = entry.kind === 'personal' && entry.uid === selfUid;
+    const isOutside =
+      entry.kind === 'personal' && outside.has(entry.uid.toLowerCase());
+    if (confirming?.what === 'remove-self' && confirming.key === key) {
+      return (
+        <Box as="li" key={key} listStyle="none" data-sharing-row={key}>
+          <ConfirmInPlace
+            question={`Remove your own access? You may no longer be able to open this ${what}.`}
+            confirm="Remove my access"
+            onConfirm={() => remove(entry.kind, entry.uid)}
+            onCancel={() => setConfirming(null)}
+            data-sharing-confirm="remove-self"
+          />
+        </Box>
+      );
+    }
+    const detail = [
+      entry.kind === 'personal'
+        ? face.handle
+        : `${KIND_WORD[entry.kind]}${face.handle ? ` · ${face.handle}` : ''}`,
+      isOutside && boundary ? `Outside ${boundary.name}` : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    return (
+      <AccessRow
+        key={key}
+        data-sharing-row={key}
+        highlighted={highlighted === key}
+        face={
+          directory.reading[entry.uid] && !face.avatarUrl ? (
+            <IconFace icon={PeopleIcon} />
+          ) : (
+            <Face
+              kind={entry.kind}
+              name={face.name}
+              avatarUrl={face.avatarUrl}
+            />
+          )
+        }
+        name={face.name}
+        mark={isSelf ? '(you)' : undefined}
+        detail={detail || KIND_WORD[entry.kind]}
+      >
+        {canManage ? (
+          <>
+            <RoleMenu
+              value={entry.levels.length === 1 ? entry.levels[0] : ''}
+              held={labelOf(entry.levels)}
+              options={levels}
+              label={`Role of ${face.name}`}
+              disabled={!canEdit}
+              onChange={level => setLevel(entry.kind, entry.uid, level)}
+              data-sharing-role={entry.levels.join(' ')}
+            />
+            <RemoveButton
+              label={`Remove ${face.name}`}
+              disabled={!canEdit}
+              onClick={() =>
+                isSelf
+                  ? setConfirming({ what: 'remove-self', key })
+                  : remove(entry.kind, entry.uid)
+              }
+            />
+          </>
+        ) : (
+          <RoleText>{labelOf(entry.levels)}</RoleText>
+        )}
+      </AccessRow>
+    );
+  };
+
+  const renderInvite = (invite: SharingInvite) => (
+    <AccessRow
+      key={`invite:${invite.email}`}
+      data-sharing-invite={invite.email}
+      highlighted={highlighted === `invite:${invite.email}`}
+      face={<IconFace icon={MailIcon} />}
+      name={invite.email}
+      detail={`Invited, not signed up yet · ${expiryLabelOf(invite.expiresAt)}`}
+    >
+      <RoleText>{levelLabels[invite.level] || invite.level}</RoleText>
+      <IconButton
+        icon={SyncIcon}
+        aria-label={`Send the invitation to ${invite.email} again`}
+        size="small"
+        variant="invisible"
+        disabled={!canEdit || Boolean(inviteBusy) || Boolean(outsideRefusal)}
+        onClick={() => void sendInvite(invite.email, invite.level)}
+        sx={{ color: 'fg.muted' }}
+      />
+      <RemoveButton
+        label={`Cancel the invitation to ${invite.email}`}
+        disabled={!canEdit || Boolean(inviteBusy)}
+        onClick={() => void revokeInvite(invite.email)}
+      />
+    </AccessRow>
+  );
+
+  // Somebody who cannot manage is told their own role, when the caller knows it.
+  const selfRow =
+    !canManage && phase === 'ready' && viewerLevel ? (
+      <AccessRow
+        key="self"
+        data-sharing-self
+        face={
+          <Face
+            kind="personal"
+            name={user?.displayName || 'You'}
+            avatarUrl={user?.avatarUrl}
+          />
+        }
+        name={pickFirstString(user?.displayName, user?.handle) || 'You'}
+        mark="(you)"
+        detail={user?.handle ? `@${user.handle}` : undefined}
+      >
+        <RoleText>{levelLabels[viewerLevel] || viewerLevel}</RoleText>
+      </AccessRow>
+    ) : null;
+
+  const named = aclEntries.length + invites.length;
+  const shownEntries = showAll ? aclEntries : aclEntries.slice(0, ROWS_SHOWN);
+  const hasRows =
+    owners.length + inherited.length + named > 0 || Boolean(selfRow);
+
+  const people = (
+    <Box as="section" display="grid" gap={1} aria-labelledby={`${ids}-people`}>
+      <Box display="flex" alignItems="center" justifyContent="space-between">
+        <Text as="h3" id={`${ids}-people`} sx={SECTION_TITLE}>
+          {canManage || phase !== 'ready' ? 'People with access' : 'Access'}
+          {canManage && named > 0 && (
+            <Text as="span" sx={{ fontWeight: 'normal', color: 'fg.muted' }}>
+              {' '}
+              · {named}
+            </Text>
+          )}
+        </Text>
+        {status}
+      </Box>
+      {phase === 'reading' || phase === 'idle' ? (
+        <RowsSkeleton />
+      ) : phase === 'failed' ? (
+        <Problem
+          title={
+            online
+              ? 'Who has access could not be read'
+              : 'You are offline: who has access could not be read'
+          }
+          detail={
+            online
+              ? loadError
+              : 'It is read again when you are back online, or now:'
+          }
+          action={
+            <Button
+              size="small"
+              onClick={readAgain}
+              data-testid="sharing-retry"
             >
+              Try again
+            </Button>
+          }
+          data-sharing-load-error
+        />
+      ) : (
+        <>
+          <Box
+            as="ul"
+            m={0}
+            p={0}
+            display="grid"
+            maxHeight={displayMode === 'dialog' ? '336px' : undefined}
+            overflowY={displayMode === 'dialog' ? 'auto' : undefined}
+            data-sharing-list
+          >
+            {owners.map(renderOwner)}
+            {selfRow}
+            {inherited.map(renderInherited)}
+            {shownEntries.map(renderEntry)}
+            {invites.map(renderInvite)}
+          </Box>
+          {aclEntries.length > shownEntries.length && (
+            <Box>
+              <Button
+                size="small"
+                variant="invisible"
+                onClick={() => setShowAll(true)}
+              >
+                Show all {aclEntries.length}
+              </Button>
+            </Box>
+          )}
+          {canManage && named === 0 && (
+            <Text
+              as="p"
+              sx={{ fontSize: 1, color: 'fg.muted', m: 0, px: 2, py: 1 }}
+              data-sharing-empty
+            >
+              {inherited.length > 0
+                ? `Nobody else yet. Add someone above to share this ${what} beyond its space.`
+                : `Only you so far. Add someone above to share this ${what}.`}
+            </Text>
+          )}
+          {!canManage && !hasRows && (
+            <Text
+              as="p"
+              sx={{ fontSize: 1, color: 'fg.muted', m: 0, px: 2, py: 1 }}
+            >
+              You can open this {what}.
+            </Text>
+          )}
+        </>
+      )}
+      {saveError && (
+        <Problem
+          title="That change was not saved, and is undone"
+          detail={saveError}
+          onDismiss={() => setSaveError(null)}
+          data-sharing-save-refusal
+        />
+      )}
+    </Box>
+  );
+
+  // --- General access ---
+  const general: 'restricted' | 'link' | 'public' = isPublic
+    ? 'public'
+    : links.length > 0
+      ? 'link'
+      : 'restricted';
+  const offersGeneral =
+    canManage && (allowLinks || allowPublic || Boolean(resourceUrl));
+  const chooses = allowLinks || allowPublic;
+  const GeneralIcon = general === 'restricted' ? LockIcon : GlobeIcon;
+  const generalWords: Record<typeof general, string> = {
+    restricted: 'Restricted',
+    link: 'Anyone with the link',
+    public: 'Public',
+  };
+  const generalDetail =
+    general === 'public'
+      ? publicDescription || 'Anyone can open it, signed-out visitors included.'
+      : general === 'link'
+        ? `Anyone who has ${links.length === 1 ? 'the link' : 'a link'} can view it, without an account. They cannot change, run or share it.`
+        : 'Only the people with access can open it.';
+  const onGeneral = (next: string) => {
+    setLinkError(null);
+    if (next === general) {
+      return;
+    }
+    if (next === 'public') {
+      setIsPublic(true);
+    } else if (next === 'link') {
+      if (isPublic) {
+        setIsPublic(false);
+      }
+      if (links.length === 0) {
+        void createLink(DEFAULT_LINK_DAYS);
+      }
+    } else {
+      setIsPublic(false);
+      // Its links open it too: restricted is asked of them as well.
+      if (links.length > 0) {
+        setConfirming({ what: 'links-off' });
+      }
+    }
+  };
+  const copyButton = (name: string, url: string, primary = false) => (
+    <Button
+      size="small"
+      variant={primary ? 'default' : 'invisible'}
+      leadingVisual={copied === name ? CheckIcon : CopyIcon}
+      onClick={() => void copy(name, url)}
+      aria-live="polite"
+      data-testid="sharing-copy-link"
+      data-sharing-copied={copied === name ? '' : undefined}
+      sx={{ minWidth: '104px' }}
+    >
+      {copied === name ? 'Copied' : 'Copy link'}
+    </Button>
+  );
+
+  const generalAccess = offersGeneral && (
+    <Box
+      as="section"
+      display="grid"
+      gap={1}
+      aria-labelledby={`${ids}-general`}
+      data-sharing-general-access={general}
+    >
+      <Text as="h3" id={`${ids}-general`} sx={SECTION_TITLE}>
+        General access
+      </Text>
+      {confirming?.what === 'links-off' ? (
+        <ConfirmInPlace
+          question={`Turn link sharing off? ${
+            links.length === 1
+              ? 'The link stops'
+              : `The ${links.length} links stop`
+          } working at once, for everyone who has ${links.length === 1 ? 'it' : 'them'}.`}
+          confirm="Turn off"
+          busy={linkBusy === 'off'}
+          onConfirm={() => void revokeLinks(links.map(link => link.id))}
+          onCancel={() => setConfirming(null)}
+          data-sharing-confirm="links-off"
+        />
+      ) : (
+        <Box display="flex" alignItems="center" gap={2} px={2} minHeight="48px">
+          <IconFace
+            icon={GeneralIcon}
+            tone={general === 'restricted' ? 'muted' : 'success'}
+          />
+          <Box display="grid" flex={1} minWidth={0}>
+            {chooses ? (
+              <Box display="flex" alignItems="center" gap={1}>
+                <RoleMenu
+                  value={general}
+                  options={[
+                    { level: 'restricted', label: generalWords.restricted },
+                    ...(allowLinks
+                      ? [{ level: 'link', label: generalWords.link }]
+                      : []),
+                    ...(allowPublic
+                      ? [{ level: 'public', label: generalWords.public }]
+                      : []),
+                  ]}
+                  label="General access"
+                  disabled={!canEdit || Boolean(linkBusy)}
+                  onChange={onGeneral}
+                  data-testid="sharing-general"
+                  style={{ marginLeft: -4, fontWeight: 600, maxWidth: 220 }}
+                />
+                {linkBusy === 'new' && <Spinner size="small" />}
+              </Box>
+            ) : (
+              <Text sx={{ fontSize: 1, fontWeight: 600, lineHeight: '20px' }}>
+                {generalWords[general]}
+              </Text>
+            )}
+            <Text sx={{ fontSize: 0, color: 'fg.muted', lineHeight: '16px' }}>
+              {generalDetail}
+            </Text>
+          </Box>
+          {general === 'link' && (
+            <RoleText>{levelLabels.view || 'Can view'}</RoleText>
+          )}
+          {general === 'link' && links.length === 1
+            ? copyButton(links[0].id, links[0].url, true)
+            : general !== 'link' && resourceUrl
+              ? copyButton('resource', resourceUrl, true)
+              : null}
+        </Box>
+      )}
+      {allowLinks && links.length > 0 && (
+        <Box as="ul" m={0} p={0} display="grid" data-sharing-links>
+          {links.map(link =>
+            confirming?.what === 'link-off' && confirming.id === link.id ? (
+              <Box as="li" key={link.id} listStyle="none">
+                <ConfirmInPlace
+                  question="Turn this link off? It stops working at once, for everyone who has it."
+                  confirm="Turn off"
+                  busy={linkBusy === 'off'}
+                  onConfirm={() => void revokeLinks([link.id])}
+                  onCancel={() => setConfirming(null)}
+                  data-sharing-confirm="link-off"
+                />
+              </Box>
+            ) : (
               <Box
+                as="li"
+                key={link.id}
+                listStyle="none"
                 display="flex"
                 alignItems="center"
-                justifyContent="space-between"
                 gap={2}
+                pl="44px"
+                pr={2}
+                minHeight="32px"
+                data-sharing-link={link.id}
               >
-                <Text sx={{ fontSize: 1, fontWeight: 600 }}>Share with…</Text>
-                {isLoadingShareable && (
-                  <Box display="inline-flex" alignItems="center" gap={1}>
-                    <Spinner size="small" />
-                    <Text sx={{ fontSize: 0, color: 'fg.muted' }}>
-                      Loading…
-                    </Text>
-                  </Box>
-                )}
-              </Box>
-              {!isLoadingShareable &&
-              groupedShareable.self.length === 0 &&
-              groupedShareable.otherUsers.length === 0 &&
-              groupedShareable.orgs.length === 0 &&
-              groupedShareable.teams.length === 0 &&
-              groupedShareable.agents.length === 0 ? (
-                <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
-                  No principals available to share with.
-                </Text>
-              ) : (
-                <Box display="grid" gap={2}>
-                  {renderShareableGroup('You', groupedShareable.self)}
-                  {renderShareableGroup(
-                    'Other users',
-                    groupedShareable.otherUsers,
-                  )}
-                  {renderShareableGroup(
-                    'Your organizations',
-                    groupedShareable.orgs,
-                  )}
-                  {renderShareableGroup('Your teams', groupedShareable.teams)}
-                  {renderShareableGroup('Agents', groupedShareable.agents)}
+                <Box color="fg.muted" display="inline-flex" flexShrink={0}>
+                  <LinkIcon size={14} />
                 </Box>
-              )}
-            </Box>
-
-            {/* Secondary advanced search */}
-            <Box
-              px={3}
-              py={2}
-              borderRadius={2}
-              borderWidth={1}
-              borderStyle="solid"
-              borderColor="border.subtle"
-              bg="canvas.subtle"
-              display="grid"
-              gap={1}
-            >
-              <Text sx={{ fontSize: 0, color: 'fg.muted' }}>
-                Or search for any user, team, or organization
-              </Text>
-              <Box position="relative" ref={searchContainerRef}>
-                <TextInput
-                  ref={searchInputRef}
-                  block
-                  value={searchQuery}
-                  onChange={e => {
-                    const next = e.target.value;
-                    setSearchQuery(next);
-                    setIsSearchOverlayOpen(next.trim().length > 0);
+                <Text
+                  title={link.url}
+                  sx={{
+                    fontFamily: 'mono',
+                    fontSize: 0,
+                    flex: 1,
+                    minWidth: 0,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
                   }}
-                  onFocus={() => {
-                    if (searchQuery.trim().length > 0) {
-                      setIsSearchOverlayOpen(true);
-                    }
-                  }}
-                  onKeyDown={e => {
-                    if (e.key === 'Escape') {
-                      e.preventDefault();
-                      setIsSearchOverlayOpen(false);
-                    }
-                  }}
-                  placeholder="Search by handle, name, or email"
-                  aria-label="Search principals"
-                  disabled={isSaving}
+                >
+                  {link.url}
+                </Text>
+                <Text
+                  sx={{ fontSize: 0, color: 'fg.muted', whiteSpace: 'nowrap' }}
+                >
+                  {expiryLabelOf(link.expiresAt)}
+                </Text>
+                {links.length > 1 && copyButton(link.id, link.url)}
+                <RemoveButton
+                  label="Turn this link off"
+                  disabled={!canEdit || Boolean(linkBusy)}
+                  onClick={() =>
+                    setConfirming({ what: 'link-off', id: link.id })
+                  }
                 />
-                {canShowSearchResults && (
-                  <Box
-                    position="absolute"
-                    top="calc(100% + 8px)"
-                    left={0}
-                    right={0}
-                    zIndex={100}
-                    borderWidth={1}
-                    borderStyle="solid"
-                    borderColor="border.default"
-                    borderRadius={2}
-                    maxHeight="220px"
-                    overflowY="auto"
-                    bg="canvas.overlay"
-                    boxShadow="shadow.medium"
-                  >
-                    {isSearching ? (
-                      <Box
-                        px={3}
-                        py={2}
-                        display="inline-flex"
-                        alignItems="center"
-                        gap={2}
-                      >
-                        <Spinner size="small" />
-                        <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
-                          Searching…
-                        </Text>
-                      </Box>
-                    ) : searchResults.length === 0 ? (
-                      <Box px={3} py={2}>
-                        <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
-                          No principals found.
-                        </Text>
-                      </Box>
-                    ) : (
-                      <ActionList>
-                        {searchResults.map(result => (
-                          <ActionList.Item
-                            key={principalKey(result.kind, result.uid)}
-                            onSelect={() => handleSearchResultSelect(result)}
-                          >
-                            <ActionList.LeadingVisual>
-                              {result.kind === 'agent' ? (
-                                <AgentAvatar size={18} />
-                              ) : (
-                                <PrincipalAvatar
-                                  kind={result.kind}
-                                  avatarUrl={result.avatarUrl}
-                                  alt={result.displayName}
-                                  size={18}
-                                />
-                              )}
-                            </ActionList.LeadingVisual>
-                            <Box
-                              display="inline-flex"
-                              alignItems="center"
-                              gap={1}
-                              flexWrap="wrap"
-                            >
-                              <Text>{result.displayName}</Text>
-                              {result.kind === 'personal' && (
-                                <Label size="small" variant="secondary">
-                                  {result.origin ||
-                                    principalCache[
-                                      principalKey('personal', result.uid)
-                                    ]?.origin ||
-                                    'Datalayer'}
-                                </Label>
-                              )}
-                            </Box>
-                            <ActionList.Description variant="block">
-                              @{result.handle}
-                            </ActionList.Description>
-                          </ActionList.Item>
-                        ))}
-                      </ActionList>
-                    )}
-                  </Box>
-                )}
               </Box>
+            ),
+          )}
+          {
+            <Box as="li" listStyle="none" pl="40px">
+              <RoleMenu
+                value=""
+                held="Add a link that lasts…"
+                options={LINK_EXPIRY_OPTIONS.map(option => ({
+                  level: String(option.days),
+                  label: option.label,
+                }))}
+                label="Add a link that lasts"
+                disabled={!canEdit || Boolean(linkBusy)}
+                onChange={days =>
+                  void createLink(days === 'null' ? null : Number(days))
+                }
+                data-testid="sharing-add-link"
+                style={{ color: 'var(--fgColor-muted)', maxWidth: 220 }}
+              />
             </Box>
+          }
+        </Box>
+      )}
+      {linkError && (
+        <Problem
+          title="The link was not changed"
+          detail={linkError}
+          onDismiss={() => setLinkError(null)}
+          data-sharing-link-error
+        />
+      )}
+    </Box>
+  );
 
-            {/* ACL list */}
-            <Box
-              px={3}
-              py={2}
-              borderRadius={2}
-              borderWidth={1}
-              borderStyle="solid"
-              borderColor="border.default"
-              bg="canvas.default"
-              display="grid"
-              gap={1}
-            >
-              <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
-                Access Control List (ACL)
-              </Text>
-              <Box
-                borderWidth={1}
-                borderStyle="solid"
-                borderColor="border.default"
-                borderRadius={2}
-                maxHeight="220px"
-                overflowY="auto"
-                bg="canvas.subtle"
-              >
-                {aclEntries.length === 0 ? (
-                  <Box px={3} py={2}>
-                    <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
-                      No principals shared yet.
-                    </Text>
-                  </Box>
-                ) : (
-                  <Box display="grid">
-                    {aclEntries.map(entry => (
-                      <Box
-                        key={principalKey(entry.kind, entry.uid)}
-                        px={3}
-                        py={2}
-                        display="flex"
-                        alignItems="center"
-                        justifyContent="space-between"
-                        gap={2}
-                        borderTopWidth={1}
-                        borderTopStyle="solid"
-                        borderColor="border.subtle"
-                        sx={{
-                          '&:first-of-type': { borderTop: 'none' },
-                        }}
-                      >
-                        <AccessPrincipalRow
-                          entry={entry}
-                          cache={principalCache}
-                          showAvatarSkeleton={
-                            entry.kind === 'personal' &&
-                            Boolean(hydratingUserUids[entry.uid])
-                          }
-                          isPlatformAdmin={isPlatformAdmin}
-                        />
-                        <Box
-                          display="flex"
-                          flexWrap="wrap"
-                          gap={1}
-                          justifyContent="flex-end"
-                        >
-                          {entry.levels.map(level => (
-                            <Label key={level} size="small" variant="secondary">
-                              {levelLabels[level] || level}
-                            </Label>
-                          ))}
-                        </Box>
-                        <Button
-                          size="small"
-                          variant="invisible"
-                          onClick={() => removePrincipal(entry.kind, entry.uid)}
-                          disabled={isSaving}
-                        >
-                          Remove
-                        </Button>
-                      </Box>
-                    ))}
-                  </Box>
-                )}
-              </Box>
-            </Box>
-          </>
-        )}
-      </Box>
-
-      <Box display="flex" justifyContent="flex-end" alignItems="center" gap={2}>
-        {isSaving && (
-          <Box display="flex" alignItems="center" gap={1}>
-            <Spinner size="small" />
-            <Text sx={{ fontSize: 0, color: 'fg.muted' }}>Saving…</Text>
+  const content = (
+    <Box display="flex" flexDirection="column" gap={3} data-sharing-panel>
+      {!online && (
+        <Box
+          role="status"
+          display="flex"
+          alignItems="center"
+          gap={2}
+          px={3}
+          py={2}
+          borderRadius={2}
+          bg="attention.subtle"
+          data-sharing-offline
+        >
+          <AlertIcon size={16} />
+          <Text sx={{ fontSize: 1 }}>
+            You are offline. The sharing can be changed again once you are back
+            online.
+          </Text>
+        </Box>
+      )}
+      {phase === 'ready' && notManaged !== null && (
+        <Box
+          display="flex"
+          alignItems="center"
+          gap={2}
+          px={3}
+          py={2}
+          borderRadius={2}
+          bg="canvas.subtle"
+          color="fg.muted"
+          data-sharing-not-managed
+        >
+          <LockIcon size={16} />
+          <Text sx={{ fontSize: 1, color: 'fg.default' }}>
+            You can open this {what}, not change who has access. {notManaged}
+          </Text>
+        </Box>
+      )}
+      {addField}
+      {people}
+      {generalAccess}
+      {phase === 'ready' && !canManage && resourceUrl && (
+        <Box
+          display="flex"
+          alignItems="center"
+          gap={2}
+          px={2}
+          minHeight="48px"
+          data-sharing-own-link
+        >
+          <IconFace icon={LinkIcon} />
+          <Box display="grid" flex={1} minWidth={0}>
+            <Text sx={{ fontSize: 1, fontWeight: 600, lineHeight: '20px' }}>
+              Link to this {what}
+            </Text>
+            <Text sx={{ fontSize: 0, color: 'fg.muted', lineHeight: '16px' }}>
+              It opens for the people who have access.
+            </Text>
           </Box>
-        )}
-        {displayMode === 'dialog' && (
-          <Button onClick={onClose} disabled={isSaving}>
-            Close
-          </Button>
-        )}
-      </Box>
-
-      {isLoading && (
-        <Text sx={{ fontSize: 0, color: 'fg.muted' }}>
-          Loading current sharing settings…
-        </Text>
+          {copyButton('resource', resourceUrl, true)}
+        </Box>
       )}
     </Box>
   );
 
   if (displayMode === 'inline') {
     return (
-      <Box
-        borderWidth={1}
-        borderStyle="solid"
-        borderColor="border.default"
-        borderRadius={2}
-        bg="canvas.default"
-      >
+      <Card display="block" border shadow="none" p={3}>
         {content}
-      </Box>
+      </Card>
     );
   }
 
   return (
     <Dialog
-      title={`Share ${resourceLabel.toLowerCase()}`}
+      title={title}
+      subtitle={where}
       onClose={onClose}
-      // Wider than any preset — Primer's `xlarge` stops at 640px, and the
-      // principal picker, the access levels and the ACL list all live in
-      // this one surface. Capped to the viewport so small screens keep a
-      // margin.
       width="xlarge"
-      sx={{ width: 'min(960px, calc(100vw - 64px))', maxWidth: 'none' }}
+      initialFocusRef={inputRef as React.RefObject<HTMLElement>}
+      footerButtons={[
+        { buttonType: 'primary', content: 'Done', onClick: onClose },
+      ]}
     >
       {content}
     </Dialog>
@@ -2608,7 +2203,3 @@ export function ShareAccessComponent({
 }
 
 export default ShareAccessComponent;
-
-// Backward-compatible aliases (deprecated: use ShareAccessComponent).
-export const ShareAccessDialog = ShareAccessComponent;
-export type ShareAccessDialogProps = ShareAccessComponentProps;

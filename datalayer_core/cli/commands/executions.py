@@ -2,15 +2,15 @@
 # Distributed under the terms of the Modified BSD License.
 
 """
-The ``datalayer works`` command group.
+The ``datalayer workers`` command group.
 
 Work delegated to an agent over A2A or ACP (O1-13)::
 
-    datalayer works run --agent validator --goal "Validate it" --context notebook:nb-1@3
-    datalayer works watch exec_123
-    datalayer works steer exec_123 "Check the statistical assumptions"
-    datalayer works cancel exec_123
-    datalayer works artifacts exec_123
+    datalayer workers run --agent validator --goal "Validate it" --context notebook:nb-1@3
+    datalayer workers watch exec_123
+    datalayer workers steer exec_123 "Check the statistical assumptions"
+    datalayer workers cancel exec_123
+    datalayer workers artifacts exec_123
 
 Each is a command the orchestration control plane serves, over the routes the
 app's execution page uses, with the caller's own token. A command that changes
@@ -67,7 +67,7 @@ from datalayer_core.orchestration import (
 )
 
 app = typer.Typer(
-    name="works",
+    name="workers",
     help="Work delegated to agents over A2A and ACP: run, watch, steer, pause, resume, cancel, terminate, collect.",
     # The one line a listing of this group among others shows.
     short_help="Run, watch and steer the work delegated to agents.",

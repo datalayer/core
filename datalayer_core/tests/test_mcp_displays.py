@@ -8,6 +8,10 @@
 
 from __future__ import annotations
 
+from typing import Any
+
+import pytest
+from pydantic import ValidationError
 from rich.console import Console, RenderableType
 
 from datalayer_core.displays.mcp import (
@@ -87,6 +91,64 @@ def test_audit_rows_carry_the_decision_and_its_reason() -> None:
     assert "refused (organization: tool_denylist)" in output
     # Without a client id the row is attributed to the person.
     assert "01U" in output
+
+
+def test_an_audit_row_with_no_outcome_is_read_and_shown_empty() -> None:
+    # As the gateway writes a row that records no call's end: empty strings.
+    refusal = McpAuditEvent.model_validate(
+        {
+            "uid": "01A",
+            "at": "2026-12-31T10:00:00Z",
+            "user_uid": "01U",
+            "method": "tools/call",
+            "tool": "odoo_search",
+            "decision": "refused",
+            "refusal_reason": "organization: tool_denylist",
+            "outcome": "",
+            "duration_ms": None,
+            "task_id": "",
+            "odoo_company_id": None,
+            "odoo_company": "",
+        }
+    )
+    assert refusal.outcome == "" and refusal.model_dump()["outcome"] == ""
+    assert refusal.odoo_company_id is None and refusal.odoo_company == ""
+    with pytest.raises(ValidationError):
+        McpAuditEvent.model_validate(
+            {"uid": "01B", "at": "t", "decision": "allowed", "outcome": "fine"}
+        )
+    console = Console(record=True, width=240)
+    console.print(audit_events_table([refusal]))
+    cells = [cell.strip() for cell in console.export_text().splitlines()[3].split("│")]
+    # Decision, Outcome, Company, Task: nothing is said that the row does not say.
+    assert cells[6:10] == ["refused (organization: tool_denylist)", "-", "-", "-"]
+
+
+def test_audit_rows_show_the_odoo_company() -> None:
+    ran = McpAuditEvent.model_validate(
+        {
+            "uid": "01A",
+            "at": "t",
+            "decision": "allowed",
+            "outcome": "ok",
+            "odoo_company_id": 8,
+            "odoo_company": "Bayart Hensies",
+        }
+    )
+    assert ran.odoo_company_id == 8 and ran.odoo_company == "Bayart Hensies"
+    rows: list[Any] = [
+        ran,
+        # A refusal before any session says the company as the policies pin it.
+        {"uid": "01B", "at": "t", "decision": "refused", "odoo_company_id": 9},
+        {"uid": "01C", "at": "t", "decision": "refused", "odoo_company": "I-Phanet"},
+        {"uid": "01D", "at": "t", "decision": "allowed", "outcome": "ok"},
+    ]
+    console = Console(record=True, width=240)
+    console.print(audit_events_table(rows))
+    lines = console.export_text().splitlines()
+    assert "Company" in lines[1]
+    companies = [line.split("│")[8].strip() for line in lines[3:7]]
+    assert companies == ["Bayart Hensies (8)", "9", "I-Phanet", "-"]
 
 
 def test_policy_and_slis_read_as_a_person_says_them() -> None:

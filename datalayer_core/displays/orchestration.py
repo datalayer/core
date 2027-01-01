@@ -8,7 +8,7 @@ The workers discovered, an execution, its artifacts, and its event stream as
 lines (O1-13).
 
 The words for an event are the ones the app's execution page uses
-(``ui/src/views/orchestration/executionViews.ts``), so ``datalayer works
+(``ui/src/views/orchestration/executionViews.ts``), so ``datalayer workers
 watch`` and the page say the same thing about the same event. Everything a
 worker or a person wrote is put in a cell as text, never read as markup.
 """
@@ -71,7 +71,7 @@ def event_words(event: ExecutionEvent) -> str:
 
 
 def event_line(event: ExecutionEvent, *, root_execution_id: str | None = None) -> str:
-    """One event as a line of ``works watch``: when, whose when it is a child's, and what."""
+    """One event as a line of ``workers watch``: when, whose when it is a child's, and what."""
     whose = (
         "" if event.execution_id == root_execution_id else f"[{event.execution_id}] "
     )

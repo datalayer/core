@@ -32,7 +32,7 @@
  */
 
 import type { JSX } from 'react';
-import { Label, Text } from '@primer/react';
+import { Label, Link, Text } from '@primer/react';
 import { Box } from '@datalayer/primer-addons';
 import { isCimdClientId } from '../../api/iam/connectedAgents';
 import type { ConnectedAgentRegistration } from '../../api/iam/connectedAgents';
@@ -49,6 +49,13 @@ export interface ClientBadgeProps {
   clientHostname?: string | null;
   /** Without the second line, for a dense table. */
   compact?: boolean;
+  /**
+   * The client's own page: the name becomes a link there, where its id is
+   * explained rather than printed bare.
+   */
+  href?: string;
+  /** Called on a plain click of the name, with `href`, to navigate in place. */
+  onOpen?: () => void;
 }
 
 /** The hostname of a document URL, or an empty string for anything else. */
@@ -66,6 +73,8 @@ export const ClientBadge = ({
   registration,
   clientHostname,
   compact = false,
+  href,
+  onOpen,
 }: ClientBadgeProps): JSX.Element => {
   const byDocument =
     (registration ?? (isCimdClientId(clientId) ? 'cimd' : 'dcr')) === 'cimd';
@@ -85,7 +94,21 @@ export const ClientBadge = ({
             whiteSpace: 'nowrap',
           }}
         >
-          {name}
+          {href ? (
+            <Link
+              href={href}
+              onClick={event => {
+                if (onOpen && !event.metaKey && !event.ctrlKey) {
+                  event.preventDefault();
+                  onOpen();
+                }
+              }}
+            >
+              {name}
+            </Link>
+          ) : (
+            name
+          )}
         </Text>
         {byDocument ? (
           <Label

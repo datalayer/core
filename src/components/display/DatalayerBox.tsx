@@ -4,7 +4,7 @@
  */
 
 import { Link, Text } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Card } from '@datalayer/primer-addons';
 import { ArrowRightIcon } from '@primer/octicons-react';
 import { useNavigate } from '../../hooks';
 
@@ -59,16 +59,9 @@ export const DatalayerBox = (
           </Link>
         )}
       </Box>
-      <Box
-        borderColor="border.default"
-        borderStyle="solid"
-        borderWidth="1"
-        borderRadius="2"
-        padding={4}
-        marginTop={2}
-      >
+      <Card display="block" border shadow="none" padding={4} marginTop={2}>
         {children}
-      </Box>
+      </Card>
     </>
   );
 };

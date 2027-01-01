@@ -194,8 +194,54 @@ datalayer --api-key "$DATALAYER_API_KEY" --ai-agents-url https://... evals ls
 Key command groups:
 
 - `auth`, `signin`, `signout`, `whoami`
+- `spaces` (`ls`, `create`, `share`, `new`, `items`)
 - `agents`, `envs`, `secrets`, `exec`, `console`
 - `evals`, `usage`, `otel`, `api-keys`, `subscription`, `plans`
+
+### Spaces
+
+A space holds notebooks, documents, spreadsheets and decks. A space is named
+by its uid, by its handle when it is yours, or as `ACCOUNT/HANDLE` when it
+belongs to somebody else or to an organization.
+
+```bash
+# Create a space of your own, then let a team work in it.
+datalayer spaces create "Team notes" --handle team-notes
+datalayer spaces share team-notes --team my-team --level update
+
+# Who it is shared with; share it with them no more.
+datalayer spaces share team-notes --show
+datalayer spaces share team-notes --team my-team --remove
+
+# Create a notebook, a document, a spreadsheet and a deck in it.
+datalayer spaces new notebook "Analysis" --space team-notes
+datalayer spaces new document "Minutes" --space team-notes
+datalayer spaces new spreadsheet "Budget" --space team-notes
+datalayer spaces new deck "Review" --space team-notes
+
+# What a space holds; what other people shared with you.
+datalayer spaces items team-notes
+datalayer spaces ls --shared
+```
+
+`--level` is what the people you share with may do, each level including the
+one before it:
+
+| Level | In the web application | They may |
+| --- | --- | --- |
+| `view` | Can view | Open and read what the space holds |
+| `update` | Can edit | Also change it, and add to the space |
+| `execute` | Can run | Also run it; opening a document asks for this level |
+
+`--team` and `--organization` take a uid, or the handle of a team or
+organization you are a member of; `--user` takes a uid or a handle. Each is at
+one level: naming them again moves them. A team or an organization you share a
+space of yours with is of an organization you are a member of. `datalayer
+spaces create --team` is something else: it creates a space the team owns.
+
+Each new item starts with what the web application gives a new one. `spaces ls
+--shared` lists the spaces shared with you, with one of your teams or with one
+of your organizations, and the items they hold, each with your level.
 
 ## Related
 

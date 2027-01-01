@@ -25,15 +25,6 @@ describe('useSpaceCacheStore', () => {
     });
   });
 
-  it('finds a space by the Solr id an item names it by', () => {
-    useSpaceCacheStore
-      .getState()
-      .upsertSpace({ uid: 's1', rootId: 'solr-1', displayName: 'Research' });
-    expect(useSpaceCacheStore.getState().getSpaceByRootId('solr-1')?.uid).toBe(
-      's1',
-    );
-  });
-
   it('publishes no new state for a snapshot it already has', () => {
     useSpaceCacheStore
       .getState()
@@ -45,14 +36,11 @@ describe('useSpaceCacheStore', () => {
     expect(useSpaceCacheStore.getState().spaces).toBe(before);
   });
 
-  it('forgets a space, and the Solr id that pointed at it', () => {
+  it('forgets a space', () => {
     useSpaceCacheStore
       .getState()
-      .upsertSpace({ uid: 's1', rootId: 'solr-1', displayName: 'Research' });
+      .upsertSpace({ uid: 's1', displayName: 'Research' });
     useSpaceCacheStore.getState().clearSpace('s1');
     expect(useSpaceCacheStore.getState().getSpace('s1')).toBeUndefined();
-    expect(
-      useSpaceCacheStore.getState().getSpaceByRootId('solr-1'),
-    ).toBeUndefined();
   });
 });

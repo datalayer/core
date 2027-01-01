@@ -129,7 +129,7 @@ def test_an_extension_group_the_host_has_joins_it_rather_than_replacing_it() -> 
 
 
 def test_the_orchestration_commands_are_registered() -> None:
-    executions = _plain(CliRunner().invoke(cli_main.app, ["works", "--help"]).stdout)
+    executions = _plain(CliRunner().invoke(cli_main.app, ["workers", "--help"]).stdout)
     for command in ("run", "watch", "steer", "cancel", "artifacts"):
         assert command in executions
     runtimes = _plain(CliRunner().invoke(cli_main.app, ["runtimes", "--help"]).stdout)
@@ -176,7 +176,7 @@ def test_the_root_listing_gives_a_group_one_short_line() -> None:
         assert len(group.info.short_help) <= 80
     executions = " ".join(
         _plain(
-            CliRunner().invoke(cli_main.app, ["works", "--help"], env=env).stdout
+            CliRunner().invoke(cli_main.app, ["workers", "--help"], env=env).stdout
         ).split()
     )
     assert "over A2A and ACP" in executions

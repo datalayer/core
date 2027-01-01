@@ -140,7 +140,7 @@ export interface AdapterInspection {
 
 /** An inspection under way, or its answer. */
 export interface AdapterInspectionRecord {
-  id: string;
+  uid: string;
   owner_uid: string;
   framework: string;
   digest: string;
@@ -216,7 +216,7 @@ export interface ExternalCaseResult {
 }
 
 export interface Evalset {
-  id: string;
+  uid: string;
   owner_uid: string;
   name: string;
   description: string;
@@ -257,6 +257,7 @@ export interface Evalset {
 
 /** One version of a benchmark's definition, kept as it was. */
 export interface EvalsetVersion {
+  uid: string;
   evalset_id: string;
   version: number;
   name: string;
@@ -281,7 +282,7 @@ export interface EvalSubject {
 }
 
 export interface EvalExperiment {
-  id: string;
+  uid: string;
   owner_uid: string;
   evalset_id: string | null;
   name: string;
@@ -338,7 +339,7 @@ export interface EvalRunMetrics {
 
 /** One execution of an experiment, inside a launch. */
 export interface EvalRun {
-  id: string;
+  uid: string;
   experiment_id: string;
   /** The evalset the experiment belongs to; empty on rows not yet backfilled. */
   evalset_id: string;
@@ -374,7 +375,7 @@ export interface EvalRun {
 export interface EvalTaskResult {
   /** What a framework said of this task, beside the normalized fields. */
   external?: ExternalCaseResult;
-  id: string;
+  uid: string;
   run_id: string;
   launch_id: string;
   experiment_id: string;
@@ -420,7 +421,7 @@ export interface EvalLaunch {
   /** An imported definition's launch: what it ran from, and how. */
   external_definition?: ExternalDefinition | Record<string, never>;
   external_plan?: ExternalPlan | Record<string, never>;
-  id: string;
+  uid: string;
   owner_uid: string;
   account_uid: string;
   evalset_id: string;
@@ -504,7 +505,7 @@ export interface LaunchPlanResponse {
     burning_rate: number | null;
   };
   experiments: Array<{
-    id: string;
+    uid: string;
     name: string;
     subject: EvalSubject | Record<string, never>;
     execution_target: string;
@@ -537,7 +538,7 @@ export interface SubjectsResponse {
 
 /** One evaluated event of a live target. */
 export interface LiveEvalEvent {
-  id: string;
+  uid: string;
   owner_uid: string;
   target_id: string;
   target_type: string;
@@ -561,7 +562,7 @@ export interface LiveEvalEvent {
 
 /** What the rolling windows raised on a live target (B2-13). */
 export interface LiveEvalAlert {
-  id: string;
+  uid: string;
   owner_uid: string;
   target_id: string;
   target_type: string;
@@ -702,7 +703,7 @@ export interface EvalsetPackage {
 
 /** A package as it was written: immutable, and reversibly visible. */
 export interface EvalsetPublication {
-  id: string;
+  uid: string;
   evalset_id: string;
   evalset_version: number | null;
   owner_uid: string;
@@ -917,10 +918,10 @@ export interface SubjectUsageResponse {
  */
 export interface SandboxProvenance {
   found: boolean;
-  benchmark: { id: string; name: string } | null;
-  launch: { id: string; number: number | null; status: string } | null;
+  benchmark: { uid: string; name: string } | null;
+  launch: { uid: string; number: number | null; status: string } | null;
   run: {
-    id: string;
+    uid: string;
     status: string;
     experiment_id: string;
     experiment_name: string;
@@ -934,7 +935,7 @@ export interface SandboxProvenance {
     snapshot_uid: string;
   } | null;
   /** The investigation a restored sandbox was brought back for (B3-05). */
-  investigation: { id: string; title: string; status: string } | null;
+  investigation: { uid: string; title: string; status: string } | null;
   /** Paths of the app. */
   links: Partial<
     Record<'benchmark' | 'launch' | 'run' | 'task' | 'investigation', string>
@@ -1291,8 +1292,6 @@ export interface ImportEvalsetRequest {
 }
 
 export interface ImportEvalsetResponse extends EvalsetResponse {
-  /** Evaluators the platform cannot run, left out of the evalset. */
-  unsupported_evaluators: string[];
   /** An external import's experiments, one per model. */
   experiments?: EvalExperiment[];
 }
@@ -1318,7 +1317,7 @@ export type SandboxState =
 
 /** The work a person does on a benchmark result: one per task, run, launch or window. */
 export interface EvalInvestigation {
-  id: string;
+  uid: string;
   owner_uid: string;
   account_uid: string;
   scope: InvestigationScope;
@@ -1478,7 +1477,7 @@ export type ReportState =
 
 /** A report over runs of one benchmark: its document and its state. */
 export interface EvalReport {
-  id: string;
+  uid: string;
   owner_uid: string;
   account_uid: string;
   evalset_id: string;
@@ -1560,7 +1559,7 @@ export type DecisionSubject = 'reports' | 'investigations';
 
 /** A decision as it was made; decisions are appended, never edited. */
 export interface EvalDecision {
-  id: string;
+  uid: string;
   owner_uid: string;
   account_uid: string;
   subject: 'report' | 'investigation';
@@ -1623,7 +1622,7 @@ export interface SharedWithMeResponse extends SuccessResponse {
 
 /** A report file CI produced, kept on its benchmark as it was. */
 export interface EvalReportImport {
-  id: string;
+  uid: string;
   owner_uid: string;
   account_uid: string;
   evalset_id: string;

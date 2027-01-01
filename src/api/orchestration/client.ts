@@ -48,12 +48,16 @@ import {
   type ExecutionsCheckpoint,
   type ExecutionsCollect,
   type ExecutionsDelegate,
+  type ExecutionsFromSession,
   type ExecutionsPause,
   type ExecutionsResume,
   type ExecutionsSteer,
+  type ExecutionsSwapSeat,
   type ExecutionsTerminate,
+  type ExecutionsWithAgentCoreSeats,
   type OrchestrationOperation,
   type ReportAnswer,
+  type SeatSwapAnswer,
   type WorkerAnswer,
 } from './generated';
 
@@ -144,6 +148,39 @@ export const delegateExecution = (
   command: ExecutionsDelegate,
 ): Promise<DelegateAnswer> =>
   call(options, 'executions.delegate', { body: command });
+
+/**
+ * `executions.from_session`: a team's run opened from a team session's seat
+ * sessions, a new root execution each seat goes on from at its first task.
+ * The control plane's own route, not a canonical command.
+ */
+export const delegateExecutionFromSession = (
+  options: OrchestrationClientOptions,
+  command: ExecutionsFromSession,
+): Promise<DelegateAnswer> =>
+  call(options, 'executions.from_session', { body: command });
+
+/**
+ * `executions.with_agentcore_seats`: a team's run with some of its seats
+ * placed on AWS AgentCore. The control plane's own route, not a canonical
+ * command.
+ */
+export const delegateExecutionWithAgentCoreSeats = (
+  options: OrchestrationClientOptions,
+  command: ExecutionsWithAgentCoreSeats,
+): Promise<DelegateAnswer> =>
+  call(options, 'executions.with_agentcore_seats', { body: command });
+
+/**
+ * `executions.swap_seat`: a team run's seat bound to another agentspec
+ * between its tasks, the supervisor told. The control plane's own route, not
+ * a canonical command.
+ */
+export const swapExecutionSeat = (
+  options: OrchestrationClientOptions,
+  command: ExecutionsSwapSeat,
+): Promise<SeatSwapAnswer> =>
+  call(options, 'executions.swap_seat', { body: command });
 
 /** `executions.steer`: instructions added while the work runs. */
 export const steerExecution = (

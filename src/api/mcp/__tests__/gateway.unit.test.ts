@@ -15,6 +15,7 @@ import {
   mcpServiceUrl,
   mcpUrl,
   toWire,
+  serverUrl,
 } from '../gateway';
 
 describe('MCP gateway addressing', () => {
@@ -44,6 +45,23 @@ describe('MCP gateway addressing', () => {
     );
     expect(mcpServiceUrl('https://run1.datalayer.run/mcp', '/version')).toBe(
       'https://run1.datalayer.run/api/mcp/version',
+    );
+  });
+});
+
+describe('Agent Server addressing', () => {
+  it('reads what the gateway wrote from ai-agents, under /api/ai-agents/v1/server', () => {
+    expect(
+      serverUrl('https://run1.test/', '/audit', {
+        org: '01ORG',
+        cursor: '',
+        limit: 50,
+      }),
+    ).toBe(
+      'https://run1.test/api/ai-agents/v1/server/audit?org=01ORG&limit=50',
+    );
+    expect(serverUrl('https://run1.test', '/receipts/verify')).toBe(
+      'https://run1.test/api/ai-agents/v1/server/receipts/verify',
     );
   });
 });

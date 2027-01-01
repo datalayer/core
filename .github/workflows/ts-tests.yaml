@@ -1,55 +1,159 @@
-name: TS Tests
+name: TypeScript
+
+# Format, lint, types, build and tests. The dependencies are installed once
+# for each Node.js version and shared; everything after runs side by side.
 
 on:
   push:
-    branches: [ main, develop ]
-    paths:
+    branches: [main, develop]
+    paths: &paths
       - 'src/**'
       - 'examples/**'
       - '*.json'
       - '*.js'
       - '*.ts'
       - '*.tsx'
+      - '.npmrc'
+      - '.prettierrc*'
+      - '.eslintrc*'
+      - '.github/actions/node-deps/**'
       - '.github/workflows/ts-tests.yaml'
-      - '.github/workflows/reusable-typescript.yaml'
   pull_request:
-    branches: [ main, develop ]
-    paths:
-      - 'src/**'
-      - 'examples/**'
-      - '*.json'
-      - '*.js'
-      - '*.ts'
-      - '*.tsx'
-      - '.github/workflows/ts-tests.yaml'
-      - '.github/workflows/reusable-typescript.yaml'
+    branches: [main, develop]
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  test-22x:
-    uses: ./.github/workflows/reusable-typescript.yaml
-    with:
-      node-version: '22'
-      install-command: 'npm install --workspaces'
-      build-command: 'npm run build'
-      run-format-check: false
-      run-lint: false
-      run-type-check: false
-      run-tests: true
-      test-command: 'npm run test:all && npm run test:coverage && npm run build:lib'
-    secrets:
-      TEST_DATALAYER_API_KEY: ${{ secrets.TEST_DATALAYER_API_KEY }}
+  dependencies:
+    name: Dependencies (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22', '24']
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/node-deps
+        with:
+          node-version: ${{ matrix.node }}
+          only-ensure: 'true'
 
-  test-24x:
-    needs: test-22x  # Run sequentially
-    uses: ./.github/workflows/reusable-typescript.yaml
-    with:
-      node-version: '24.x'
-      install-command: 'npm install --workspaces'
-      build-command: 'npm run build'
-      run-format-check: false
-      run-lint: false
-      run-type-check: false
-      run-tests: true
-      test-command: 'npm run test:all && npm run test:coverage && npm run build:lib'
-    secrets:
-      TEST_DATALAYER_API_KEY: ${{ secrets.TEST_DATALAYER_API_KEY }}
+  # The jobs below install what they do not find, so that one installation
+  # that failed hides nothing else.
+  code-style:
+    name: Format and lint
+    needs: dependencies
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/node-deps
+      # The `:all` scripts run the package's own check, then the workspaces'.
+      - name: Check code formatting
+        run: npm run format:check:all
+        continue-on-error: true
+      - name: Run ESLint
+        run: npm run lint:all
+
+  auto-fix:
+    name: What the fixers would change
+    needs: dependencies
+    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/node-deps
+      - name: Auto-fix formatting and linting issues
+        run: |
+          npm run format:fix:all
+          npm run lint:fix:all
+      - name: Check for uncommitted changes
+        run: |
+          if [[ -n $(git status --porcelain) ]]; then
+            echo "::warning::Code style issues found that can be auto-fixed"
+            echo "Run 'npm run check:fix' locally to fix these issues"
+            git diff --name-only
+          fi
+
+  build:
+    name: Build and types (Node ${{ matrix.node }})
+    needs: dependencies
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22', '24']
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/node-deps
+        with:
+          node-version: ${{ matrix.node }}
+      # `tsc -b` in it checks the types of the sources, in strict mode.
+      - name: Build project
+        run: npm run build
+      - name: Run TypeScript type checking (all workspaces)
+        if: matrix.node == '22'
+        run: npm run type-check:all
+      - name: Check TypeScript strict mode compliance
+        if: matrix.node == '22'
+        run: npx tsc --noEmit --strict
+        continue-on-error: true
+      - name: Generate type coverage report
+        if: matrix.node == '22'
+        run: npx type-coverage --detail
+        continue-on-error: true
+      - name: Build the library
+        run: npm run build:lib
+
+  tests:
+    name: Tests (Node ${{ matrix.node }})
+    needs: dependencies
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22', '24']
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/node-deps
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Run the unit and general tests, with coverage
+        run: npm run test:coverage
+
+  integration:
+    name: Integration tests (Node ${{ matrix.node }})
+    needs: dependencies
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      # They ask the live services, with one account: one at a time.
+      max-parallel: 1
+      matrix:
+        node: ['22', '24']
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/node-deps
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Run the integration tests
+        run: npm run test:integration
+        env:
+          TEST_DATALAYER_API_KEY: ${{ secrets.TEST_DATALAYER_API_KEY }}
+          DATALAYER_TEST_RUN_EXPENSIVE: ${{ secrets.TEST_DATALAYER_API_KEY != '' && 'true' || 'false' }}

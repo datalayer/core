@@ -55,3 +55,9 @@ def test_get_refuses_an_unknown_reference(monkeypatch: pytest.MonkeyPatch) -> No
     answer = CliRunner().invoke(secrets.app, ["get", "missing"])
     assert answer.exit_code == 1
     assert "No secret has the UID or name 'missing'" in answer.stdout
+
+
+def test_rm_removes_and_delete_is_no_command() -> None:
+    runner = CliRunner(env={"NO_COLOR": "1", "TERM": "dumb"})
+    assert runner.invoke(secrets.app, ["rm", "--help"]).exit_code == 0
+    assert runner.invoke(secrets.app, ["delete", "--help"]).exit_code != 0

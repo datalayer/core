@@ -1,0 +1,77 @@
+# Copyright (c) 2023-2026 Datalayer, Inc.
+# Distributed under the terms of the Modified BSD License.
+
+name: Node dependencies
+description: >
+  Node.js and the installed node_modules, restored when they were installed
+  already for the same manifest today, installed and kept otherwise. No
+  lockfile is committed, so the day is part of the key: each day takes the
+  releases of that day.
+
+inputs:
+  node-version:
+    description: The Node.js version.
+    default: '22'
+  directory:
+    description: The package to install, relative to the repository.
+    default: '.'
+  install-command:
+    description: How it is installed.
+    default: npm install --workspaces
+  only-ensure:
+    description: Only make sure the install is kept, without restoring it.
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v6
+      with:
+        node-version: ${{ inputs.node-version }}
+        package-manager-cache: false
+
+    - id: key
+      shell: bash
+      working-directory: ${{ inputs.directory }}
+      run: |
+        # A directory may have no .npmrc and no examples.
+        manifest="$({ cat package.json .npmrc examples/*/package.json 2>/dev/null || true; } | sha256sum | cut -c1-16)"
+        name="$(echo "${{ inputs.directory }}" | tr './' '__')"
+        echo "key=node-modules-${{ runner.os }}-${{ inputs.node-version }}-${name}-$(date -u +%F)-${manifest}" >> "$GITHUB_OUTPUT"
+
+    - id: restore
+      uses: actions/cache/restore@v4
+      with:
+        path: |
+          ${{ inputs.directory }}/node_modules
+          ${{ inputs.directory }}/examples/*/node_modules
+        key: ${{ steps.key.outputs.key }}
+        lookup-only: ${{ inputs.only-ensure }}
+
+    - name: Install
+      if: steps.restore.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: ${{ inputs.directory }}
+      run: |
+        set -euo pipefail
+        npm config set fetch-retries 5
+        npm config set fetch-retry-mintimeout 5000
+        npm config set fetch-retry-maxtimeout 30000
+        for attempt in 1 2 3; do
+          if ${{ inputs.install-command }} --no-audit --no-fund; then
+            exit 0
+          fi
+          echo "::warning::Install attempt ${attempt} of 3 failed."
+          sleep "$((attempt * 5))"
+        done
+        exit 1
+
+    - name: Keep
+      if: steps.restore.outputs.cache-hit != 'true'
+      continue-on-error: true
+      uses: actions/cache/save@v4
+      with:
+        path: |
+          ${{ inputs.directory }}/node_modules
+          ${{ inputs.directory }}/examples/*/node_modules
+        key: ${{ steps.key.outputs.key }}

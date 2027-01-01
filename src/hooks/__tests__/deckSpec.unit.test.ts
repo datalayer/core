@@ -9,7 +9,11 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { parseDeckSpec } from '../deckSpec';
+import {
+  DECK_SPEC_CONTENT_TYPE,
+  parseDeckSpec,
+  stringifyDeckSpec,
+} from '../deckSpec';
 
 const SPEC = {
   deck: { title: 'Seed' },
@@ -36,8 +40,13 @@ describe('a deck specification', () => {
     expect(parseDeckSpec(text)).toEqual(SPEC);
   });
 
-  it('is read from JSON, which is YAML', () => {
-    expect(parseDeckSpec(JSON.stringify(SPEC))).toEqual(SPEC);
+  it('is saved as YAML, in block style, that reads back whole', () => {
+    const text = stringifyDeckSpec(SPEC);
+    expect(text.startsWith('deck:\n  title: Seed\nslides:\n')).toBe(true);
+    expect(text).not.toContain('{');
+    expect(text).toContain('diagram: |-');
+    expect(parseDeckSpec(text)).toEqual(SPEC);
+    expect(DECK_SPEC_CONTENT_TYPE).toBe('application/yaml');
   });
 
   it('is nothing when there is no text', () => {

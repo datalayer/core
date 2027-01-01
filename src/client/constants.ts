@@ -18,6 +18,8 @@ export const ItemTypes = {
   NOTEBOOK: 'notebook',
   LEXICAL: 'document',
   DECK: 'deck',
+  // A kanban board drawn by `@datalayer/boards`: its content is a board specification.
+  BOARD: 'board',
   // A spreadsheet drawn by `@datalayer/cells`: its content is a CellsWorkbook.
   SPREADSHEET: 'spreadsheet',
   EXERCISE: 'exercise',

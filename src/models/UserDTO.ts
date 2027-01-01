@@ -16,8 +16,6 @@ import { validateJSON } from '../api/utils/validation';
  * @interface UserData
  */
 export interface UserData {
-  /** uuid for the user */
-  id: string;
   /** ulid for the user */
   uid: string;
   /** User's handle or nickname */
@@ -32,13 +30,13 @@ export interface UserData {
   avatar_url_s: string;
   avatar_icon_s?: string;
   banner_s?: string;
+  /** The one emoji shown beside the name; absent or empty when unset. */
+  emoji_s?: string;
   /** Additional fields that may be present in the response */
   [key: string]: any;
 }
 
 export interface UserJSON {
-  /** uuid for the user */
-  id: string;
   /** ulid for the user */
   uid: string;
   /** First name of the user */
@@ -55,6 +53,8 @@ export interface UserJSON {
   avatarUrl: string;
   avatarIcon?: string;
   banner?: string;
+  /** The one emoji shown beside the name; empty when unset. */
+  emoji: string;
 }
 
 /**
@@ -74,10 +74,6 @@ export class UserDTO {
   }
 
   // Basic properties
-  get id(): string {
-    return this._data.id;
-  }
-
   get uid(): string {
     return this._data.uid;
   }
@@ -115,6 +111,11 @@ export class UserDTO {
     return this._data.banner_s;
   }
 
+  /** The one emoji shown beside the name, or `''` when unset. */
+  get emoji(): string {
+    return this._data.emoji_s ?? '';
+  }
+
   // ========================================================================
   // Utility Methods
   // ========================================================================
@@ -130,7 +131,6 @@ export class UserDTO {
     // avatarIcon and banner are optional: omit them when the API did not
     // return them, as validateJSON rejects undefined property values.
     const obj: UserJSON = {
-      id: this.id,
       uid: this.uid,
       firstName: this.firstName,
       lastName: this.lastName,
@@ -138,6 +138,7 @@ export class UserDTO {
       email: this.email,
       handle: this.handle,
       avatarUrl: this.avatarUrl,
+      emoji: this.emoji,
       ...(this.avatarIcon !== undefined ? { avatarIcon: this.avatarIcon } : {}),
       ...(this.banner !== undefined ? { banner: this.banner } : {}),
     };

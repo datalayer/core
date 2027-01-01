@@ -11,7 +11,7 @@
 /**
  * What the connected MCP clients are doing right now.
  *
- * One data call — `GET /api/mcp/v1/activity` — answers the whole page, so
+ * One data call — `GET /api/ai-agents/v1/server/activity` — answers the whole page, so
  * the counts and the four panels can never disagree with each other, and
  * the home page's cards, which read the same query, can never disagree with
  * this. It is refetched every ten seconds as the fallback under the
@@ -59,7 +59,10 @@ import {
   PlugIcon,
   PackageIcon,
 } from '@primer/octicons-react';
-import { ShareAccessDialog, sandboxSharingUrl } from '../../components/sharing';
+import {
+  ShareAccessComponent,
+  sandboxSharingUrl,
+} from '../../components/sharing';
 import { ClientBadge, McpErrorBlankslate } from '../../components/mcp';
 import {
   useDisconnectAgent,
@@ -569,7 +572,8 @@ export const McpDashboard = ({
       renderCell: row => <Text sx={{ fontSize: 0 }}>{row.tool || '—'}</Text>,
     },
     {
-      header: 'Running',
+      // Where the run executes: a notebook and its cell, or a sandbox.
+      header: 'In',
       id: 'context',
       width: 'growCollapse',
       renderCell: row => (
@@ -920,11 +924,12 @@ export const McpDashboard = ({
           {tasks.length > 0 ? (
             <Table.Container>
               <Table.Title as="h3" id="mcp-runs">
-                Running now
+                Runs
               </Table.Title>
               <Table.Subtitle as="p" id="mcp-runs-subtitle">
-                A tool call that outlives its request. Open one to watch its
-                output, cancel it, or answer it when it is waiting on you.
+                Tool calls that outlived their request: those waiting on you
+                first, then those running, then those just finished. Open one to
+                watch its output, cancel it, or answer it.
               </Table.Subtitle>
               <DataTable
                 aria-labelledby="mcp-runs"
@@ -936,7 +941,7 @@ export const McpDashboard = ({
           ) : (
             <PanelEmpty
               icon={PlayIcon}
-              heading="Nothing is running"
+              heading="No run yet"
               description="A tool call that outlives its request becomes a task you can watch, cancel and answer. Ask a client for one — an agent that runs a long cell — and it appears here while it runs."
             />
           )}
@@ -965,7 +970,7 @@ export const McpDashboard = ({
         ) : (
           <PanelEmpty
             icon={PackageIcon}
-            heading="No Code Sandbox bound"
+            heading="No Sandbox bound"
             description="An agent that launches a sandbox keeps it for the session; it appears here with its provider, its capabilities and what it is doing."
           />
         ))}
@@ -1043,7 +1048,7 @@ export const McpDashboard = ({
           <PanelEmpty
             icon={ChecklistIcon}
             heading="No call yet"
-            description="Ask your agent to list your notebooks. The call, its decision and its outcome land here and in the audit log."
+            description="Ask your agent to use one of Datalayer's tools — list your notebooks, run a cell, read a document. The call, its decision and its outcome land here and in the audit log."
             action={{
               label: 'Open the audit log',
               onClick: () => navigate(routes.audit),
@@ -1109,7 +1114,7 @@ export const McpDashboard = ({
       )}
 
       {sandboxSharingUrl(runtimesUrl, sharing?.runtimeName) && (
-        <ShareAccessDialog
+        <ShareAccessComponent
           isOpen
           requestUrl={sandboxSharingUrl(runtimesUrl, sharing?.runtimeName)}
           resourceLabel="Sandbox"

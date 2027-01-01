@@ -15,6 +15,7 @@ const PLATFORM_ANONYMOUS_PERMSSIONS = ['view_landings'];
 const PLATFORM_SECURITY_AUDITOR_PERMSSIONS = ['view_landings'];
 const PLATFORM_USAGE_REVIEWER_PERMSSIONS = ['view_landings'];
 const PLATFORM_FEATURES_PREVIEWER_PERMSSIONS = ['view_landings'];
+const PLATFORM_ALWAYS_ON_PERMSSIONS = ['view_landings'];
 const PLATFORM_GUEST_PERMSSIONS = PLATFORM_ANONYMOUS_PERMSSIONS.concat(
   ...['view_users'],
 );
@@ -117,6 +118,15 @@ export class PlatformRoles {
     permissions: PLATFORM_FEATURES_PREVIEWER_PERMSSIONS,
     icon: AlienIcon,
   };
+  static readonly AlwaysOn: IRole = {
+    id: 'platform_always_on',
+    handle: 'platform_always_on',
+    displayName: 'Always-on agents',
+    description:
+      'An account with Always-on agents can keep its agents always on without a paying plan.',
+    permissions: PLATFORM_ALWAYS_ON_PERMSSIONS,
+    icon: UserIcon,
+  };
   static readonly UsageReviewer: IRole = {
     id: 'platform_usage_reviewer',
     handle: 'platform_usage_reviewer',
@@ -135,6 +145,7 @@ export class PlatformRoles {
   };
   static readonly ALL_ROLES: IRole[] = [
     PlatformRoles.Admin,
+    PlatformRoles.AlwaysOn,
     PlatformRoles.Anonymous,
     PlatformRoles.FeaturesPreviewer,
     PlatformRoles.Guest,

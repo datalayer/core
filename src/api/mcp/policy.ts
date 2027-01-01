@@ -13,12 +13,15 @@
  * the layer that decided it. `?agent=` previews the policy as one agent
  * would see it.
  *
+ * Reported by Agent Server (ai-agents, `/api/ai-agents/v1/server/policy`)
+ * with the functions the MCP gateway decides every call with.
+ *
  * @module api/mcp/policy
  */
 
 import { requestDatalayerAPI } from '../DatalayerApi';
 import { DEFAULT_SERVICE_URLS } from '../constants';
-import { fromWire, mcpUrl } from './gateway';
+import { fromWire, serverUrl } from './gateway';
 import type { McpEffectivePolicy } from '../../models/McpPolicy';
 
 export type {
@@ -42,11 +45,11 @@ export interface McpPolicyFilters {
 export const getEffectivePolicy = async (
   token: string,
   filters: McpPolicyFilters = {},
-  baseUrl: string = DEFAULT_SERVICE_URLS.JUPYTER_MCP_SERVER,
+  aiAgentsUrl: string = DEFAULT_SERVICE_URLS.AI_AGENTS,
 ): Promise<McpEffectivePolicy> =>
   fromWire<McpEffectivePolicy>(
     await requestDatalayerAPI({
-      url: mcpUrl(baseUrl, '/policy', { ...filters }),
+      url: serverUrl(aiAgentsUrl, '/policy', { ...filters }),
       method: 'GET',
       token,
     }),

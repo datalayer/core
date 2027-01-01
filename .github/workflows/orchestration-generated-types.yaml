@@ -27,6 +27,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check-generated:
     # The script also reads the control plane's OpenAPI document, which the
@@ -37,6 +41,7 @@ jobs:
     # that document to turn the check on.
     if: vars.DATALAYER_ORCHESTRATION_OPENAPI_URL != ''
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
 

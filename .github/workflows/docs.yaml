@@ -3,50 +3,87 @@ name: Documentation
 on:
   push:
     branches: [main, develop]
-    paths:
+    paths: &paths
       - "src/**"
       - "examples/**"
+      - "docs/**"
       - "datalayer_core/**"
       - "typedoc.json"
       - "pyproject.toml"
+      - ".github/actions/node-deps/**"
       - ".github/workflows/docs.yaml"
   pull_request:
     branches: [main, develop]
-    paths:
-      - "src/**"
-      - "examples/**"
-      - "datalayer_core/**"
-      - "typedoc.json"
-      - "pyproject.toml"
-      - ".github/workflows/docs.yaml"
+    paths: *paths
+
+permissions:
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # `npm run docs`, in the two halves that need different dependencies.
+  reference:
+    name: API reference
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/node-deps
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "latest"
+          python-version: "3.11"
+          activate-environment: true
+      - name: Install the Python package
+        run: |
+          # The reference does not read the CLI login page: this stands in
+          # for it, and the build hook does not bundle it with npm.
+          mkdir -p datalayer_core/static
+          touch datalayer_core/static/cli.datalayer-core.js
+          uv pip install .[docs]
+      - name: Write the TypeScript reference
+        run: make typedoc
+      - name: Write the Python reference
+        run: make pydoc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reference
+          path: |
+            docs/docs/python_api
+            docs/docs/typescript_api
+          if-no-files-found: error
+          retention-days: 1
+
+  site-dependencies:
+    name: Site dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/node-deps
+        with:
+          directory: docs
+          install-command: npm install
+          only-ensure: 'true'
+
   docs:
     name: Generate Documentation
+    needs: [reference, site-dependencies]
     runs-on: ubuntu-latest
-
+    timeout-minutes: 10
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/node-deps
         with:
-          node-version: "22"
-
-      - name: Setup Python
-        uses: actions/setup-python@v6
+          directory: docs
+          install-command: npm install
+      - uses: actions/download-artifact@v4
         with:
-          python-version: "3.11"
-
-      - name: Install dependencies
-        run: |
-          npm install --workspaces
-          pip install .[docs]
-
+          name: reference
+          path: docs/docs
       - name: Build documentation
-        run: npm run docs
+        working-directory: docs
+        run: npm run build

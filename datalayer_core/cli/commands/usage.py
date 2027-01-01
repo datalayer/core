@@ -333,7 +333,7 @@ def usage_reservations(
 
         for reservation in reservations:
             table.add_row(
-                _normalize_value(reservation.get("id")),
+                _normalize_value(reservation.get("uid")),
                 _normalize_value(
                     reservation.get("resource")
                     or reservation.get("resource_uid")

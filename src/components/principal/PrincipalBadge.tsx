@@ -4,7 +4,7 @@
  */
 
 import { useMemo } from 'react';
-import { Box } from '@datalayer/primer-addons';
+import { Card } from '@datalayer/primer-addons';
 import { Label, Text } from '@primer/react';
 import { useCache } from '../../hooks';
 import { useIAMStore } from '../../state/substates';
@@ -68,6 +68,8 @@ type PrincipalBadgeProps = {
   showOriginLabel?: boolean;
   principalLabel?: string;
   isAdmin?: boolean;
+  /** The widest the name may be, in pixels, cut with an ellipsis (`Principal`'s `nameMaxWidth`). */
+  nameMaxWidth?: number;
   sx?: any;
 };
 
@@ -83,6 +85,7 @@ export const PrincipalBadge = ({
   showOriginLabel = true,
   principalLabel = 'Principal',
   isAdmin = false,
+  nameMaxWidth,
   sx,
 }: PrincipalBadgeProps = {}) => {
   const { user } = useIAMStore();
@@ -143,7 +146,7 @@ export const PrincipalBadge = ({
 
     return {
       kind: 'personal',
-      uid: user?.id || selectedPrincipalUid,
+      uid: user?.uid || selectedPrincipalUid,
       displayName: fullName || fallbackHandle,
       handle: resolvedHandle,
       accountHandle: resolvedHandle,
@@ -152,6 +155,7 @@ export const PrincipalBadge = ({
       email: user?.email,
       avatarUrl: user?.avatarUrl,
       avatarIcon: user?.avatarIcon,
+      emoji: user?.emoji,
       origin: normalizeUserOrigin(user?.origin),
     };
   }, [
@@ -160,7 +164,7 @@ export const PrincipalBadge = ({
     selectedPrincipalUid,
     selectedPrincipalHandle,
     selectedTeamParentOrganizationHandle,
-    user?.id,
+    user?.uid,
     user?.origin,
     user?.handle,
     user?.firstName,
@@ -168,6 +172,7 @@ export const PrincipalBadge = ({
     user?.email,
     user?.avatarUrl,
     user?.avatarIcon,
+    user?.emoji,
   ]);
 
   const userLookupUid =
@@ -255,6 +260,8 @@ export const PrincipalBadge = ({
       email: resolvedUser?.email || basePrincipal.email,
       avatarUrl: resolvedUser?.avatarUrl || basePrincipal.avatarUrl,
       avatarIcon: resolvedUser?.avatarIcon || basePrincipal.avatarIcon,
+      // `''` is an answer: the person has no emoji, or has cleared it.
+      emoji: resolvedUser?.emoji ?? basePrincipal.emoji,
       origin,
     };
   }, [
@@ -269,21 +276,22 @@ export const PrincipalBadge = ({
     resolvedUser?.email,
     resolvedUser?.avatarUrl,
     resolvedUser?.avatarIcon,
+    resolvedUser?.emoji,
     resolvedOrganization?.avatarIcon,
     resolvedUser?.origin,
   ]);
 
   return (
-    <Box
+    <Card
       display="inline-flex"
+      flexDirection="row"
       alignItems="center"
       gap={2}
       px={2}
       py={1}
-      border="1px solid"
-      borderColor="border.default"
-      borderRadius={2}
-      bg="canvas.subtle"
+      border
+      shadow="none"
+      variant="subtle"
       sx={sx}
     >
       {showPrincipalLabel && (
@@ -294,13 +302,17 @@ export const PrincipalBadge = ({
       {showApplyingToText && (
         <Text sx={{ fontSize: 1, color: 'fg.muted' }}>Applying to</Text>
       )}
-      <Principal principal={principal} isAdmin={isAdmin} />
+      <Principal
+        principal={principal}
+        isAdmin={isAdmin}
+        nameMaxWidth={nameMaxWidth}
+      />
       {showOriginLabel && principal.origin && (
         <Label size="small" variant="secondary">
           {principal.origin}
         </Label>
       )}
-    </Box>
+    </Card>
   );
 };
 

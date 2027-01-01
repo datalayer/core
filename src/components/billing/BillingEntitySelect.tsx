@@ -33,7 +33,7 @@ import { Box } from '@datalayer/primer-addons';
 import { useCache } from '../../hooks/useCache';
 import { useSelectedPrincipal } from '../../hooks/useSelectedPrincipal';
 import { useIAMStore } from '../../state';
-import { isBillingEntityEligible } from './eligibility';
+import { isBillingEntityEligible, payerOf } from './eligibility';
 
 export type BillingEntityType = 'user' | 'organization' | 'team';
 
@@ -187,11 +187,13 @@ export function BillingEntitySelect({
         isAwsBilled:
           isAwsBillingProvider(entry?.billing_provider) ||
           isAwsBillingProvider(entry?.plan?.billing_provider),
+        // A team with no credits of its own: billed to its organization.
+        payerUid: payerOf(entry)?.uid,
       })),
     [eligibleAccountsRaw],
   );
 
-  const personalAccountUid = String((user as any)?.id || '');
+  const personalAccountUid = String(user?.uid || '');
   const allContextAccounts = useMemo(() => {
     const accountMap = new Map<
       string,
@@ -218,7 +220,8 @@ export function BillingEntitySelect({
     }
 
     for (const organization of (userOrganizationsQuery.data || []) as any[]) {
-      const orgUid = String(organization?.uid || organization?.id || '').trim();
+      // The organization view model keeps the record's uid as its `id`.
+      const orgUid = String(organization?.id || '').trim();
       if (!orgUid) continue;
       accountMap.set(orgUid, {
         accountUid: orgUid,
@@ -315,9 +318,12 @@ export function BillingEntitySelect({
       const hasPositiveWallet =
         Number.isFinite(walletBalance) && walletBalance > 0;
 
+      const payerUid = accountType === 'team' ? eligible?.payerUid : undefined;
       const sourceOrganizationUid =
         accountType === 'team'
-          ? String(details?.plan_source_account_uid || '').trim() || undefined
+          ? String(details?.plan_source_account_uid || '').trim() ||
+            payerUid ||
+            undefined
           : undefined;
       // A team inherits it from the organization that pays for it.
       const isAwsBilled =
@@ -336,6 +342,7 @@ export function BillingEntitySelect({
         isAwsBilled,
         hasPositiveWallet,
         listedEligible: Boolean(eligible),
+        billedToOrganization: Boolean(payerUid),
       });
       const sourceOrgDetails = sourceOrganizationUid
         ? detailsByUid.get(sourceOrganizationUid)

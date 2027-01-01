@@ -9,15 +9,17 @@
  */
 
 /**
- * The audit log of the Jupyter MCP Server, for `organization_security_auditor`s
- * and owners: cursor-paged, exportable as JSONL or CSV.
+ * The audit log the Jupyter MCP Server writes, read from Agent Server on
+ * ai-agents (`/api/ai-agents/v1/server/audit`): a person's own rows, an
+ * organization's for its `organization_security_auditor`s and owners;
+ * cursor-paged, exportable as JSONL or CSV.
  *
  * @module api/mcp/audit
  */
 
 import { requestDatalayerAPI } from '../DatalayerApi';
 import { DEFAULT_SERVICE_URLS } from '../constants';
-import { fromWire, mcpUrl } from './gateway';
+import { fromWire, serverUrl } from './gateway';
 import type {
   McpAuditDecision,
   McpAuditEventList,
@@ -64,7 +66,7 @@ const auditQuery = (filters: McpAuditFilters) => ({
   outcome: filters.outcome,
   since: filters.since,
   until: filters.until,
-  task_id: filters.taskId,
+  task: filters.taskId,
   trace_id: filters.traceId,
   cursor: filters.cursor,
   limit: filters.limit,
@@ -74,11 +76,11 @@ const auditQuery = (filters: McpAuditFilters) => ({
 export const listAuditEvents = async (
   token: string,
   filters: McpAuditFilters = {},
-  baseUrl: string = DEFAULT_SERVICE_URLS.JUPYTER_MCP_SERVER,
+  aiAgentsUrl: string = DEFAULT_SERVICE_URLS.AI_AGENTS,
 ): Promise<McpAuditEventList> =>
   fromWire<McpAuditEventList>(
     await requestDatalayerAPI({
-      url: mcpUrl(baseUrl, '/audit', auditQuery(filters)),
+      url: serverUrl(aiAgentsUrl, '/audit', auditQuery(filters)),
       method: 'GET',
       token,
     }),
@@ -94,10 +96,13 @@ export const exportAuditEvents = async (
   token: string,
   filters: Omit<McpAuditFilters, 'cursor' | 'limit'> = {},
   format: McpAuditExportFormat = 'jsonl',
-  baseUrl: string = DEFAULT_SERVICE_URLS.JUPYTER_MCP_SERVER,
+  aiAgentsUrl: string = DEFAULT_SERVICE_URLS.AI_AGENTS,
 ): Promise<string> => {
   const data = await requestDatalayerAPI<unknown>({
-    url: mcpUrl(baseUrl, '/audit', { ...auditQuery(filters), export: format }),
+    url: serverUrl(aiAgentsUrl, '/audit', {
+      ...auditQuery(filters),
+      export: format,
+    }),
     method: 'GET',
     token,
     headers: { Accept: format === 'csv' ? 'text/csv' : 'application/x-ndjson' },

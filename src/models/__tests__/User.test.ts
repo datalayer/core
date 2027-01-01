@@ -8,7 +8,6 @@ import { UserDTO, UserData } from '../../models/UserDTO';
 
 describe('User Model', () => {
   const mockUserData: UserData = {
-    id: 'user-123',
     uid: 'user-uid-123',
     email_s: 'test@example.com',
     handle_s: 'testuser',
@@ -24,10 +23,6 @@ describe('User Model', () => {
   });
 
   describe('Properties', () => {
-    it('should return id', () => {
-      expect(user.id).toBe('user-123');
-    });
-
     it('should return uid', () => {
       expect(user.uid).toBe('user-uid-123');
     });
@@ -58,7 +53,6 @@ describe('User Model', () => {
 
     it('should handle missing optional fields', () => {
       const minimalData: UserData = {
-        id: 'user-456',
         uid: 'user-uid-456',
         email_s: 'minimal@example.com',
         handle_s: 'minimal',
@@ -76,7 +70,6 @@ describe('User Model', () => {
   describe('Utility methods', () => {
     it('should return JSON', () => {
       const json = user.toJSON();
-      expect(json.id).toBe('user-123');
       expect(json.uid).toBe('user-uid-123');
       expect(json.email).toBe('test@example.com');
       expect(json.firstName).toBe('John');
@@ -92,6 +85,13 @@ describe('User Model', () => {
       const json = new UserDTO(noAvatar as UserData).toJSON();
       expect(json.avatarUrl).toBe('');
       expect(json.handle).toBe('testuser');
+    });
+
+    it('should carry the emoji, empty when unset', () => {
+      expect(user.toJSON().emoji).toBe('');
+      const withEmoji = new UserDTO({ ...mockUserData, emoji_s: '👩🏽‍💻' });
+      expect(withEmoji.emoji).toBe('👩🏽‍💻');
+      expect(withEmoji.toJSON().emoji).toBe('👩🏽‍💻');
     });
 
     it('should return string representation', () => {

@@ -15,6 +15,12 @@
  * `window.open` otherwise, so a button gets it too. `newTab` in the options
  * opens a new tab outright.
  *
+ * `navigate.link(to)` gives the same navigation as a link's props, `{ href,
+ * onClick }`, to spread on whatever is drawn as an anchor (`as="a"`, a
+ * `NavList.Item`, an `ActionList.LinkItem`): a plain click navigates in place,
+ * and the browser has a real address for *Open link in new tab*, a middle
+ * click and a copied link.
+ *
  * Every navigation that stays in this tab is also **recorded** against the
  * shell the reader is in ({@link state/substates/NavigationState}). That is
  * what lets a reader switch from Agentify back to Home and find the page they
@@ -78,12 +84,21 @@ export type NavigateTarget = string | number;
  * - `navigate(to, event, resetPortals, options?)` (legacy)
  * - `navigate(to, resetPortals, options?)` (legacy)
  */
-export type Navigate = (
+export type Navigate = ((
   to: NavigateTarget,
   optionsOrEvent?: NavigateOptions | NavigateEvent | boolean,
   third?: boolean | NavigateOptions,
   fourth?: NavigateOptions,
-) => void;
+) => void) & {
+  /** A link's props to `to`: its address, and a click that navigates in place. */
+  link: (to: string, options?: NavigateOptions) => NavigateLinkProps;
+};
+
+/** What `navigate.link(to)` gives: spread on an element drawn as an anchor. */
+export interface NavigateLinkProps {
+  href: string;
+  onClick: (event: NavigateEvent) => void;
+}
 
 /** Whether `event` is a click meant to open a new tab or window. */
 export function isNewTabClick(event: NavigateEvent): boolean {
@@ -243,8 +258,13 @@ export const useNavigate = (): Navigate => {
 
   const nativeNavigate = useMemo(() => createNativeNavigate(), []);
 
-  return useCallback<Navigate>(
-    (to, optionsOrEvent, third, fourth) => {
+  const go = useCallback(
+    (
+      to: NavigateTarget,
+      optionsOrEvent?: NavigateOptions | NavigateEvent | boolean,
+      third?: boolean | NavigateOptions,
+      fourth?: NavigateOptions,
+    ) => {
       if (typeof window === 'undefined') {
         return;
       }
@@ -305,6 +325,17 @@ export const useNavigate = (): Navigate => {
       });
     },
     [rrNavigate, nativeNavigate, layoutStore],
+  );
+
+  return useMemo<Navigate>(
+    () =>
+      Object.assign(go, {
+        link: (to: string, options?: NavigateOptions): NavigateLinkProps => ({
+          href: to,
+          onClick: (event: NavigateEvent) => go(to, event, options),
+        }),
+      }),
+    [go],
   );
 };
 

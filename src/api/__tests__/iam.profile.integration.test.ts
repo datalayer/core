@@ -67,8 +67,6 @@ describe.skipIf(skipTests)('IAM Profile Integration Tests', () => {
 
       // Verify me object structure
       expect(response.me).toBeDefined();
-      expect(response.me.id).toBeDefined();
-      expect(typeof response.me.id).toBe('string');
       expect(response.me.uid).toBeDefined();
       expect(typeof response.me.uid).toBe('string');
       expect(response.me.handle_s).toBeDefined();
@@ -85,7 +83,7 @@ describe.skipIf(skipTests)('IAM Profile Integration Tests', () => {
       expect(Array.isArray(response.me.roles_ss)).toBe(true);
 
       console.log('Successfully retrieved user profile');
-      console.log('ID:', response.me.id);
+      console.log('UID:', response.me.uid);
       console.log('UID:', response.me.uid);
       console.log('Email:', response.me.email_s);
       console.log('Handle:', response.me.handle_s);
@@ -199,8 +197,6 @@ describe.skipIf(skipTests)('IAM Profile Integration Tests', () => {
 
       // Verify profile object structure
       expect(response.profile).toBeDefined();
-      expect(response.profile.id).toBeDefined();
-      expect(typeof response.profile.id).toBe('string');
       expect(response.profile.uid).toBeDefined();
       expect(typeof response.profile.uid).toBe('string');
       expect(response.profile.handle_s).toBeDefined();
@@ -227,7 +223,7 @@ describe.skipIf(skipTests)('IAM Profile Integration Tests', () => {
       }
 
       console.log('Successfully retrieved user identity');
-      console.log('ID:', response.profile.id);
+      console.log('UID:', response.profile.uid);
       console.log('UID:', response.profile.uid);
       console.log('Email:', response.profile.email_s);
       console.log('Handle:', response.profile.handle_s);

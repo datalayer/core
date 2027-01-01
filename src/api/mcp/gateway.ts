@@ -27,7 +27,10 @@
  */
 
 import { API_BASE_PATHS, DEFAULT_SERVICE_URLS } from '../constants';
-import { contentsToCamelCase, contentsToSnakeCase } from '../../models/contents';
+import {
+  contentsToCamelCase,
+  contentsToSnakeCase,
+} from '../../models/contents';
 import type { JsonValue } from '../../models/contents';
 
 /** The host and scheme of the gateway, without the `/mcp` resource path. */
@@ -38,7 +41,10 @@ export const mcpGatewayOrigin = (
   return trimmed.endsWith('/mcp') ? trimmed.slice(0, -'/mcp'.length) : trimmed;
 };
 
-export type McpQuery = Record<string, string | number | boolean | undefined | null>;
+export type McpQuery = Record<
+  string,
+  string | number | boolean | undefined | null
+>;
 
 /** A REST route of the gateway, with its query string. */
 export const mcpUrl = (
@@ -58,18 +64,48 @@ export const mcpUrl = (
   }`;
 };
 
+/**
+ * One of Agent Server's routes on ai-agents (`/api/ai-agents/v1/server`),
+ * with its query string: what the gateway decided and wrote — the audit, the
+ * receipts, the holds — is read there, not from the gateway.
+ */
+export const serverUrl = (
+  aiAgentsUrl: string,
+  suffix: string,
+  query: McpQuery = {},
+): string => {
+  const parameters = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== null && value !== '') {
+      parameters.set(key, String(value));
+    }
+  }
+  const search = parameters.toString();
+  return `${aiAgentsUrl.replace(/\/+$/, '')}${API_BASE_PATHS.AI_AGENTS}/server${suffix}${
+    search ? `?${search}` : ''
+  }`;
+};
+
 /** A route outside the versioned API: `/api/mcp/version`, `/api/mcp/healthz`. */
 export const mcpServiceUrl = (mcpServerUrl: string, suffix: string): string =>
   `${mcpGatewayOrigin(mcpServerUrl)}/api/mcp${suffix}`;
 
 /** The fields whose keys belong to a tool, not to the contract. */
-const PRESERVED_FIELDS = new Set(['result', 'redacted_arguments', 'client_info', 'input', 'output']);
+const PRESERVED_FIELDS = new Set([
+  'result',
+  'redacted_arguments',
+  'client_info',
+  'input',
+  'output',
+]);
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 
 const camelKey = (key: string): string =>
-  key.replace(/_([a-zA-Z0-9])/g, (_, character: string) => character.toUpperCase());
+  key.replace(/_([a-zA-Z0-9])/g, (_, character: string) =>
+    character.toUpperCase(),
+  );
 
 /**
  * A wire document as a model: snake case to camel case through the envelope,
@@ -84,7 +120,9 @@ export const fromWire = <T>(value: unknown): T => {
   }
   const converted: Record<string, unknown> = {};
   for (const [key, item] of Object.entries(value)) {
-    converted[camelKey(key)] = PRESERVED_FIELDS.has(key) ? item : fromWire(item);
+    converted[camelKey(key)] = PRESERVED_FIELDS.has(key)
+      ? item
+      : fromWire(item);
   }
   return converted as T;
 };

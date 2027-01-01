@@ -15,13 +15,14 @@
  * @module hooks/useOrganizationPlugins
  */
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   getOrganizationPluginsOff,
   setOrganizationPluginsOff,
 } from '../api/iam/organizationPlugins';
 import { useCoreStore, useIAMStore } from '../state';
 import { queryKeys } from './useCache';
+import { useSessionMutation } from './useSessionMutation';
 
 /** The plugin ids the organization has turned off; no query without an organization. */
 export const useOrganizationPluginsOff = (orgUid: string) => {
@@ -40,7 +41,7 @@ export const useSetOrganizationPluginsOff = (orgUid: string) => {
   const queryClient = useQueryClient();
   const token = useIAMStore(state => state.token);
   const iamUrl = useCoreStore(state => state.configuration.iamUrl);
-  return useMutation<string[], Error, readonly string[]>({
+  return useSessionMutation<string[], Error, readonly string[]>({
     mutationFn: pluginsOff =>
       setOrganizationPluginsOff(token ?? '', orgUid, pluginsOff, iamUrl),
     onSuccess: pluginsOff => {

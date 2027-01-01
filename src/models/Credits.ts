@@ -88,9 +88,9 @@ export interface ICheckoutPortal {
  */
 export interface ICreditsReservation {
   /**
-   * Reservation ID
+   * Reservation uid
    */
-  id: string;
+  uid: string;
   /**
    * Credits reserved
    */

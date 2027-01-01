@@ -14,6 +14,8 @@ export type Person = {
   handle: string;
   displayName: string;
   avatarIcon?: string;
+  /** The one emoji shown beside the name; empty when unset. */
+  emoji: string;
 };
 
 /** The person in IAM's `GET /api/iam/v1/me` answer (`me`); undefined without a uid and a handle. */
@@ -36,5 +38,6 @@ export function personOf(raw: unknown): Person | undefined {
     displayName: names.length ? names.join(' ') : handle,
     avatarIcon:
       typeof user.avatar_icon_s === 'string' ? user.avatar_icon_s : undefined,
+    emoji: typeof user.emoji_s === 'string' ? user.emoji_s : '',
   };
 }

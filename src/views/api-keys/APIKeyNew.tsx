@@ -14,9 +14,8 @@ import {
   Text,
   IconButton,
 } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, DatePicker } from '@datalayer/primer-addons';
 import { CopyIcon } from '@primer/octicons-react';
-import { Calendar, defaultCalendarStrings } from '@fluentui/react';
 import { useCache, useNavigate, useToast } from '../../hooks';
 import {
   IIAMToken as IAPIKey,
@@ -90,7 +89,7 @@ export const APIKeyNew = ({
       description: event.target.value,
     }));
   };
-  const expirationDateChange = (expirationDate: Date) => {
+  const expirationDateChange = (expirationDate: Date | undefined) => {
     setFormValues(prevFormValues => ({
       ...prevFormValues,
       expirationDate,
@@ -293,11 +292,11 @@ export const APIKeyNew = ({
                 </FormControl>
                 <FormControl required>
                   <FormControl.Label>Expiration day</FormControl.Label>
-                  <Calendar
-                    showGoToToday
-                    onSelectDate={expirationDateChange}
-                    value={formValues.expirationDate}
-                    strings={defaultCalendarStrings}
+                  <DatePicker
+                    value={formValues.expirationDate ?? null}
+                    onChange={date => expirationDateChange(date ?? undefined)}
+                    placeholder="Pick a day"
+                    aria-label="Expiration day"
                   />
                   {validationResult.expirationDate !== true ? (
                     <FormControl.Validation variant="error">

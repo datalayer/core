@@ -13,6 +13,14 @@ module.exports = {
   favicon: 'img/favicon.ico',
   organizationName: 'datalayer',
   projectName: 'datalayer',
+  // Rspack, SWC and Lightning CSS (@docusaurus/faster): the build is several
+  // times faster than with webpack.
+  future: {
+    v4: {
+      removeLegacyPostBuildHeadAttribute: true,
+    },
+    faster: true,
+  },
   markdown: {
     format: 'detect',
     mermaid: true,

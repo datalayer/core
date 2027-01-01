@@ -303,7 +303,7 @@ export const iamStore = createStore<IAMState>((set, get) => {
         });
         const user = asUser(data.profile);
         // State another person left in this browser is not this person's.
-        claimSessionState((user as any)?.id ?? (user as any)?.uid);
+        claimSessionState(user.uid);
         storeUser(user);
         storeToken(token);
         set(() => ({ user, token }));
@@ -328,7 +328,7 @@ export const iamStore = createStore<IAMState>((set, get) => {
       }),
     setLogin: (user: IUser, token: string) =>
       set((state: IAMState) => {
-        claimSessionState((user as any)?.id ?? (user as any)?.uid);
+        claimSessionState(user.uid);
         storeUser(user);
         storeToken(token);
         // The profile store is what the surfaces (user menu, sidebars,
@@ -363,7 +363,7 @@ const creditsPoll = new Poll({
     backoff: true,
     max: 600 * 1000,
   },
-  standby: () => (iamStore.getState().user?.id ? 'when-hidden' : true),
+  standby: () => (iamStore.getState().user?.uid ? 'when-hidden' : true),
 });
 
 // Initialize the IAM store with the stored token if it is valid.
@@ -416,7 +416,7 @@ iamStore
         return;
       }
       const onVisibilityChange = () => {
-        if (!doc.hidden && iamStore.getState().user?.id) {
+        if (!doc.hidden && iamStore.getState().user?.uid) {
           creditsPoll.refresh();
         }
       };

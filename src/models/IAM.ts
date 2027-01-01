@@ -37,8 +37,6 @@ export interface LoginResponse {
   user: {
     /** ISO 8601 timestamp of when the user was created */
     creation_ts_dt: string;
-    /** Unique identifier for the user */
-    id: string;
     /** ISO 8601 timestamp of when the user requested to join */
     join_request_ts_dt: string;
     /** ISO 8601 timestamp of when the user joined */
@@ -49,7 +47,7 @@ export interface LoginResponse {
     origin_s: string;
     /** Type of the entity */
     type_s: string;
-    /** Alternative unique identifier (UUID format) */
+    /** Unique identifier for the user */
     uid: string;
     /** User's email address */
     email_s: string;
@@ -77,8 +75,6 @@ export interface UserMeResponse {
   message: string;
   /** Current user's profile information */
   me: {
-    /** Unique identifier (full ID) for the user */
-    id: string;
     /** Unique identifier (UID) for the user */
     uid: string;
     /** User handle (username) */
@@ -93,6 +89,8 @@ export interface UserMeResponse {
     avatar_url_s: string;
     avatar_icon_s?: string;
     banner_s?: string;
+    /** The one emoji shown beside the name; absent or empty when unset. */
+    emoji_s?: string;
     /** Array of roles assigned to the user */
     roles_ss: string[];
     /** Allow additional fields that may come from the server */
@@ -139,6 +137,8 @@ export interface ShareablePrincipal {
   name?: string | null;
   description?: string | null;
   email?: string | null;
+  /** The person's one emoji (kind personal); empty when unset. */
+  emoji?: string | null;
   avatar_url?: string | null;
   avatar_icon?: string | null;
   banner?: string | null;
@@ -172,6 +172,9 @@ export interface PrincipalSearchUser {
   avatarIcon?: string;
   banner_s?: string;
   banner?: string;
+  /** The one emoji shown beside the name; absent or empty when unset. */
+  emoji_s?: string;
+  emoji?: string;
   [key: string]: any;
 }
 
@@ -203,8 +206,12 @@ export interface PrincipalSearchResponseData {
   total: number;
 }
 
-export interface PrincipalSearchResponse {
+/**
+ * What IAM answers a principals search with: its envelope and, beside it at
+ * the top level, what was found. IAM's `DataResponse` spreads its payload
+ * there: there is no `data` field.
+ */
+export interface PrincipalSearchResponse extends PrincipalSearchResponseData {
   success: boolean;
   message: string;
-  data: PrincipalSearchResponseData;
 }

@@ -25,7 +25,9 @@ from pydantic import BaseModel, ConfigDict, Field
 McpTaskStatus = Literal["working", "input_required", "completed", "failed", "cancelled"]
 McpBindingKind = Literal["notebook", "toolset", "sandbox"]
 McpAuditDecision = Literal["allowed", "refused"]
-McpAuditOutcome = Literal["ok", "error", "is_error"]
+#: How a call ended; empty on a row that records no call's end (a decision,
+#: a refusal): the gateway writes the empty string then, never a null.
+McpAuditOutcome = Literal["", "ok", "error", "is_error"]
 McpPolicyLayer = Literal["platform", "organization", "team", "personal"]
 
 #: The task statuses from which nothing more happens.
@@ -127,13 +129,18 @@ class McpAuditEvent(_Wire):
     redacted_arguments: dict[str, Any] | None = None
     decision: McpAuditDecision
     refusal_reason: str | None = None
-    outcome: McpAuditOutcome | None = None
+    outcome: McpAuditOutcome = ""
     duration_ms: float | None = None
     task_id: str | None = None
     trace_id: str | None = None
     replica: str | None = None
     protocol_version: str | None = None
     client_info: dict[str, Any] | None = None
+    #: The Odoo company a call of an Odoo tool ran in: its id in Odoo and its
+    #: name. On a call refused before any session, the company the policies
+    #: pin, as they say it (an id or a name). Neither on any other row.
+    odoo_company_id: int | None = None
+    odoo_company: str = ""
 
 
 class McpAuditEventList(_Wire):

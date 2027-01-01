@@ -15,4 +15,37 @@ export type { PrincipalDetailsOverlayProps } from '../principal/PrincipalDetails
 export * from '../principal/PrincipalSwitcherMenu';
 export * from './sandboxSharing';
 export * from './ShareAccessComponent';
+export {
+  DEFAULT_ACCESS_LEVELS,
+  LINK_EXPIRY_OPTIONS,
+  SHARING_NOT_MANAGED,
+  buildAclEntries,
+  canManageSharing,
+  expiryLabelOf,
+  extractOwnerPrincipals,
+  hydrateAccessFromSharing,
+  iamPrincipalTypesOf,
+  inheritedLabelOf,
+  isInvitableEmail,
+  isPublicSharing,
+  outsideRefusalOf,
+  parseSharingInvite,
+  parseSharingLink,
+  sharingBeyondAccountsOf,
+  sharingInheritedOf,
+  sharingPayloadOf,
+  withPrincipalLevel,
+} from './sharingModel';
+export type {
+  AccessLevelOption,
+  ItemAccessLevel,
+  ShareAccessTransport,
+  SharingBeyondAccounts,
+  SharingBoundary,
+  SharingExposure,
+  SharingInherited,
+  SharingInvite,
+  SharingLink,
+  SharingPayload,
+} from './sharingModel';
 export * from './SharingEditor';

@@ -24,6 +24,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check-generated:
     # The MCP gateway no longer serves its OpenAPI document publicly (the
@@ -34,6 +38,7 @@ jobs:
     # check back on.
     if: vars.DATALAYER_MCP_OPENAPI != ''
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
 

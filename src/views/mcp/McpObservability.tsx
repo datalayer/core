@@ -102,6 +102,11 @@ export interface McpObservabilityProps {
   /** An owner's reading of one organization. */
   org?: string;
   showTitle?: boolean;
+  /**
+   * The telemetry notice above the panes. Off for a page that says it
+   * itself, above its own tabs.
+   */
+  showNotice?: boolean;
 }
 
 /**
@@ -334,6 +339,7 @@ export const McpObservability = ({
   agent,
   org,
   showTitle = true,
+  showNotice = true,
 }: McpObservabilityProps): JSX.Element => {
   const navigate = useNavigate();
   const [find, setFind] = useState(taskUid ?? traceId ?? '');
@@ -395,7 +401,7 @@ export const McpObservability = ({
         </SegmentedControl>
       )}
 
-      {telemetryNotice}
+      {showNotice && telemetryNotice}
 
       {pane === 'runs' && (
         <Box display="grid" gap={3}>

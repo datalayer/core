@@ -22,6 +22,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
 
@@ -89,6 +90,7 @@ jobs:
   pypi:
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     environment: pypi
     permissions:
       id-token: write
@@ -102,6 +104,7 @@ jobs:
   npm:
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     environment: npm
     permissions:
       id-token: write

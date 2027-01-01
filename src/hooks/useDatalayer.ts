@@ -8,6 +8,7 @@ import { useNavigate } from './useNavigate';
 import { useToast } from './useToast';
 // import { useRuMnock } from './../mocks';
 import { useIAMStore } from '../state';
+import { inSession } from '../state/inSession';
 import { requestDatalayerAPI } from '../api/DatalayerApi';
 import { isPublicPath } from '../routes/publicPaths';
 import type {
@@ -28,6 +29,13 @@ export type IDatalayerRequestProps = {
    * @default true
    */
   notifyOnError?: boolean;
+  /**
+   * Answer even when the person who asked is not signed in any more. For
+   * the request that ends the session, and no other.
+   *
+   * @default false
+   */
+  acrossSessions?: boolean;
 };
 
 export interface DatalayerRequest
@@ -74,13 +82,12 @@ export function useDatalayer(props: IDatalayerRequestProps = {}) {
     const {
       loginRoute: loginRoute_ = loginRoute,
       notifyOnError: notifyOnError_ = notifyOnError,
+      acrossSessions = false,
       ...apiRequest
     } = request;
     const token = apiRequest.token ?? iamStore.token;
-    return requestDatalayerAPI<T>({
-      ...apiRequest,
-      token,
-    })
+    const ask = () => requestDatalayerAPI<T>({ ...apiRequest, token });
+    return (acrossSessions ? ask() : inSession(ask, iamStore.user?.uid))
       .then(resp => {
         return resp;
       })
@@ -139,9 +146,15 @@ export function useDatalayer(props: IDatalayerRequestProps = {}) {
           } as T;
           return response;
         }
+        if (error?.name === 'SessionChangedError') {
+          // Nobody to tell: whoever asked has left.
+          throw error;
+        }
         // The error is not an RunResponseError...log it and throw it.
         console.log('Error', error);
-        if (notifyOnError_) {
+        // An expired token is not an error to show: the application's
+        // onTokenExpired listener ends the session and opens the home page.
+        if (notifyOnError_ && error?.name !== 'TokenExpiredError') {
           enqueueToast(`${error.message}`, { variant: 'error' });
         }
         throw error;

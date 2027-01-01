@@ -18,7 +18,7 @@ describe('IAM Profile', () => {
   it('should get user profile', async () => {
     const mockResponse = {
       success: true,
-      user: { id: 'user-123', email: 'test@example.com' },
+      user: { uid: 'user-123', email: 'test@example.com' },
     };
     vi.mocked(requestDatalayerAPI).mockResolvedValue(mockResponse);
 
@@ -38,7 +38,12 @@ describe('IAM Profile', () => {
   it('searches the people a caller may name', async () => {
     vi.mocked(requestDatalayerAPI).mockResolvedValue({
       success: true,
-      data: { users: [] },
+      message: 'Principals are found.',
+      users: [],
+      teams: [],
+      organizations: [],
+      principalTypes: ['user'],
+      total: 0,
     });
 
     await profile.searchPrincipals(

@@ -86,7 +86,8 @@ def test_the_facade_offers_every_operation_the_cli_has() -> None:
 
 def test_the_gateway_origin_is_the_resource_without_its_path() -> None:
     assert (
-        mcp_gateway_origin("https://run1.datalayer.run/mcp") == "https://run1.datalayer.run"
+        mcp_gateway_origin("https://run1.datalayer.run/mcp")
+        == "https://run1.datalayer.run"
     )
     assert (
         mcp_gateway_origin("https://run1.datalayer.run/mcp/")

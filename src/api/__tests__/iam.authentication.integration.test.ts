@@ -78,7 +78,7 @@ describe.skipIf(skipTests)('IAM Authentication Integration Tests', () => {
       expect(response.token).toBeDefined();
       expect(typeof response.token).toBe('string');
       expect(response.user).toBeDefined();
-      expect(response.user.id).toBeDefined();
+      expect(response.user.uid).toBeDefined();
       expect(response.user.uid).toBeDefined();
       expect(response.user.email_s).toBeDefined();
       expect(response.user.handle_s).toBeDefined();
@@ -86,7 +86,7 @@ describe.skipIf(skipTests)('IAM Authentication Integration Tests', () => {
       console.log('Token login successful (201 Created expected)');
       console.log('Success:', response.success);
       console.log('Message:', response.message);
-      console.log('User ID:', response.user.id);
+      console.log('User UID:', response.user.uid);
       console.log('User UID:', response.user.uid);
       console.log('User handle:', response.user.handle_s);
       console.log('User email:', response.user.email_s);
@@ -111,7 +111,7 @@ describe.skipIf(skipTests)('IAM Authentication Integration Tests', () => {
       expect(response.token).toBeDefined();
       expect(typeof response.token).toBe('string');
       expect(response.user).toBeDefined();
-      expect(response.user.id).toBeDefined();
+      expect(response.user.uid).toBeDefined();
       expect(response.user.uid).toBeDefined();
       expect(response.user.email_s).toBeDefined();
       expect(response.user.handle_s).toBeDefined();
@@ -119,7 +119,7 @@ describe.skipIf(skipTests)('IAM Authentication Integration Tests', () => {
       console.log('Token login successful with default URL');
       console.log('Success:', response.success);
       console.log('Message:', response.message);
-      console.log('User ID:', response.user.id);
+      console.log('User UID:', response.user.uid);
       console.log('User UID:', response.user.uid);
       console.log('User handle:', response.user.handle_s);
       console.log('User email:', response.user.email_s);

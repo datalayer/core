@@ -67,7 +67,6 @@ def display_usage(usage: dict[str, Any]) -> None:
             or reservation.get("resource")
             or reservation.get("name")
             or reservation.get("uid")
-            or reservation.get("id")
             or "-"
         )
         reservations_table.add_row(

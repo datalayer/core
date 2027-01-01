@@ -13,8 +13,6 @@ export type IProfileType = 'user' | 'organization' | undefined;
 export interface Profile {
   /** ISO 8601 timestamp of when the user was created */
   creation_ts_dt: string;
-  /** Unique identifier for the user */
-  id: string;
   /** ISO 8601 timestamp of when the user requested to join */
   join_request_ts_dt: string | null;
   /** ISO 8601 timestamp of when the user joined */
@@ -41,6 +39,8 @@ export interface Profile {
   avatar_url_s?: string;
   avatar_icon_s?: string;
   banner_s?: string;
+  /** The one emoji shown beside the name; absent or empty when unset. */
+  emoji_s?: string;
   /** Onboarding state: the child IAM keeps on the user (read by `userOnboardingOf`). */
   onboarding?: Record<string, unknown>;
   /** New password request timestamp */
@@ -55,10 +55,8 @@ export interface Profile {
   unsubscribed_from_outbounds_b?: boolean;
   /** Linked contact UID */
   linked_contact_uid?: string | null;
-  /** MFA URL */
-  mfa_url_s?: string | null;
-  /** MFA secret */
-  mfa_secret_s?: string | null;
+  /** When the authenticator app was enrolled. IAM answers no secret. */
+  mfa_enrolled_ts_dt?: string | null;
   /** Email verification token */
   email_token_s?: string | null;
   /** Pending email update */

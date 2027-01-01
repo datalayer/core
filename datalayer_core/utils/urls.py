@@ -184,7 +184,7 @@ class DatalayerURLs:
             DEFAULT_DATALAYER_MCP_SERVER_URL.
         scheduler_url : Optional[str]
             Override for the scheduler URL. If None, will check DATALAYER_SCHEDULER_URL env var
-            then fallback to DEFAULT_DATALAYER_SCHEDULER_URL.
+            then fallback to the resolved runtimes URL.
         durable_url : Optional[str]
             Override for the durable URL. If None, will check DATALAYER_DURABLE_URL env var
             then follow the resolved runtimes URL, as contents does — durable runs on that
@@ -293,11 +293,13 @@ class DatalayerURLs:
             or os.environ.get("DATALAYER_MCP_SERVER_URL")
             or DEFAULT_DATALAYER_MCP_SERVER_URL
         )
+        # The scheduler follows runtimes too: it runs on the runtimes plane, so
+        # inheriting base_url_for_services sent a caller whose only override
+        # was DATALAYER_IAM_URL to the IAM host, which has no scheduler (404).
         resolved_scheduler_url = (
             scheduler_url
             or os.environ.get("DATALAYER_SCHEDULER_URL")
-            or base_url_for_services
-            or DEFAULT_DATALAYER_SCHEDULER_URL
+            or resolved_runtimes_url
         )
         # Contents follows **runtimes**, not IAM. It is deployed on the
         # runtimes plane, beside the NFS that backs the Home Folder and the
@@ -456,3 +458,73 @@ class DatalayerURLs:
             contents_url=contents_url,
             durable_url=durable_url,
         ).as_dict()
+
+
+#: Every service URL a client resolves, by its field and the variable that sets it.
+SERVICE_URL_VARIABLES: tuple[tuple[str, str], ...] = (
+    ("iam_url", "DATALAYER_IAM_URL"),
+    ("runtimes_url", "DATALAYER_RUNTIMES_URL"),
+    ("spacer_url", "DATALAYER_SPACER_URL"),
+    ("library_url", "DATALAYER_LIBRARY_URL"),
+    ("contents_url", "DATALAYER_CONTENTS_URL"),
+    ("manager_url", "DATALAYER_MANAGER_URL"),
+    ("ai_agents_url", "DATALAYER_AI_AGENTS_URL"),
+    ("ai_inference_url", "DATALAYER_AI_INFERENCE_URL"),
+    ("otel_url", "DATALAYER_OTEL_URL"),
+    ("growth_url", "DATALAYER_GROWTH_URL"),
+    ("success_url", "DATALAYER_SUCCESS_URL"),
+    ("status_url", "DATALAYER_STATUS_URL"),
+    ("support_url", "DATALAYER_SUPPORT_URL"),
+    ("datalayer_mcp_server_url", "DATALAYER_MCP_SERVER_URL"),
+    ("scheduler_url", "DATALAYER_SCHEDULER_URL"),
+    ("durable_url", "DATALAYER_DURABLE_URL"),
+)
+
+#: The services that run where runtimes run, whatever IAM's address.
+_FOLLOW_RUNTIMES = frozenset({"scheduler_url", "contents_url", "durable_url"})
+
+#: The services a DATALAYER_IAM_URL in the environment moves with it.
+_FOLLOW_IAM = frozenset(
+    {
+        "spacer_url",
+        "library_url",
+        "manager_url",
+        "otel_url",
+        "growth_url",
+        "success_url",
+        "status_url",
+        "support_url",
+    }
+)
+
+
+def service_urls() -> list[tuple[str, str, str]]:
+    """
+    Every service URL as a client resolves it, with where it comes from.
+
+    Returns
+    -------
+    list[tuple[str, str, str]]
+        ``(variable, url, source)`` for each service: ``environment`` when its
+        variable is set, ``config`` when the configuration file says it (IAM and
+        runtimes), ``runtimes`` or ``DATALAYER_IAM_URL`` when it follows that
+        one, ``default`` otherwise.
+    """
+    urls = DatalayerURLs.from_environment()
+    iam_in_env = bool(os.environ.get("DATALAYER_IAM_URL"))
+    rows = []
+    for field, variable in SERVICE_URL_VARIABLES:
+        if os.environ.get(variable):
+            source = "environment"
+        elif field == "iam_url" and _get_config_iam_url():
+            source = "config"
+        elif field == "runtimes_url" and _get_config_runtimes_url():
+            source = "config"
+        elif field in _FOLLOW_RUNTIMES:
+            source = "runtimes"
+        elif field in _FOLLOW_IAM and iam_in_env:
+            source = "DATALAYER_IAM_URL"
+        else:
+            source = "default"
+        rows.append((variable, getattr(urls, field), source))
+    return rows
