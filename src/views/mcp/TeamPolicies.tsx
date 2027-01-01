@@ -111,7 +111,7 @@ const TeamPolicyForm = ({
     setRefusal('');
     setConflict('');
     save.mutate(
-      { rules, expectedVersion: layer.data?.version },
+      { rules, expectedVersion: layer.data?.version ?? -1 },
       {
         onSuccess: () =>
           enqueueToast(`${teamName}'s policy saved.`, { variant: 'success' }),

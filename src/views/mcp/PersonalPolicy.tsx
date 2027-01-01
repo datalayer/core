@@ -191,7 +191,7 @@ export const PersonalPolicy = ({
     setRefusal('');
     setConflict('');
     save.mutate(
-      { rules, expectedVersion: layer.data?.version },
+      { rules, expectedVersion: layer.data?.version ?? -1 },
       {
         onSuccess: () =>
           enqueueToast('Saved. It applies to your next call.', {

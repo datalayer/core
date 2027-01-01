@@ -122,7 +122,7 @@ export const OrganizationPolicy = ({
     setRefusal('');
     setConflict('');
     save.mutate(
-      { rules, expectedVersion: version },
+      { rules, expectedVersion: version ?? -1 },
       {
         onSuccess: () => {
           enqueueToast('Policy saved. It applies to the next call.', {
