@@ -69,6 +69,8 @@ export function IAMMixin<TBase extends Constructor>(Base: TBase) {
           ...(response.profile.avatar_icon_s
             ? { avatar_icon_s: response.profile.avatar_icon_s }
             : {}),
+          // The emoji shown beside the name.
+          emoji_s: response.profile.emoji_s,
         };
       }
       // Fallback for unexpected format

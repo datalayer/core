@@ -260,7 +260,8 @@ export const PrincipalBadge = ({
       email: resolvedUser?.email || basePrincipal.email,
       avatarUrl: resolvedUser?.avatarUrl || basePrincipal.avatarUrl,
       avatarIcon: resolvedUser?.avatarIcon || basePrincipal.avatarIcon,
-      emoji: resolvedUser?.emoji || basePrincipal.emoji,
+      // `''` is an answer: the person has no emoji, or has cleared it.
+      emoji: resolvedUser?.emoji ?? basePrincipal.emoji,
       origin,
     };
   }, [

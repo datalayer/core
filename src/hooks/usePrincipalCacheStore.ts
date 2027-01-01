@@ -31,7 +31,7 @@ export type CachedPrincipal = {
   avatarUrl?: string;
   avatarIcon?: string;
   banner?: string;
-  /** The person's one emoji (kind user). */
+  /** The person's one emoji (kind user); empty when they have none. */
   emoji?: string;
   /** Team-specific: parent organization handle. */
   organizationHandle?: string;
@@ -73,6 +73,9 @@ const MERGEABLE_KEYS: Array<keyof CachedPrincipal> = [
   'isPublic',
 ];
 
+/** Fields a person clears: empty is what they now hold, not a blank. */
+const CLEARABLE_KEYS: ReadonlySet<keyof CachedPrincipal> = new Set(['emoji']);
+
 function hasMeaningfulValue(value: unknown): boolean {
   if (value === undefined || value === null) {
     return false;
@@ -96,7 +99,8 @@ type PrincipalCacheState = {
   /**
    * Merge a (possibly partial) principal snapshot into the cache. Existing
    * meaningful values are preserved when the incoming snapshot omits them, so
-   * information accumulates rather than being overwritten with blanks.
+   * information accumulates rather than being overwritten with blanks. An
+   * empty emoji is the exception: it says the person cleared theirs.
    */
   upsertPrincipal: (entry: CachedPrincipal) => void;
   /** Remove a single cached principal (e.g. to force a fresh resolution). */
@@ -130,7 +134,10 @@ export const usePrincipalCacheStore = create<PrincipalCacheState>(
       };
       for (const field of MERGEABLE_KEYS) {
         const incoming = entry[field];
-        if (hasMeaningfulValue(incoming)) {
+        if (
+          hasMeaningfulValue(incoming) ||
+          (incoming === '' && CLEARABLE_KEYS.has(field))
+        ) {
           (merged as Record<string, unknown>)[field] = incoming;
         }
       }

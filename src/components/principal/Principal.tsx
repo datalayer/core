@@ -365,11 +365,12 @@ export const Principal: React.FC<PrincipalProps> = ({
     avatarIcon:
       principal.avatarIcon || (hydratedEntity as any)?.avatarIcon || undefined,
     banner: principal.banner || (hydratedEntity as any)?.banner || undefined,
+    // `''` is an answer: the person has no emoji, or has cleared it. What IAM
+    // says now comes before what the caller holds, which may be older.
     emoji:
-      principal.emoji ||
-      (hydratedEntity as any)?.emoji ||
-      cachedPrincipal?.emoji ||
-      undefined,
+      (hydratedEntity as any)?.emoji ??
+      principal.emoji ??
+      cachedPrincipal?.emoji,
     firstName:
       principal.firstName ||
       (hydratedEntity as any)?.firstName ||
