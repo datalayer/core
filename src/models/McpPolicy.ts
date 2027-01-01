@@ -45,7 +45,8 @@ export interface McpToolRule {
   tool: string;
   scope: string;
   access?: 'read' | 'write' | 'execute';
-  approval?: McpApprovalPolicy;
+  /** `ask` for a tool that waits for a person each time. */
+  approval?: 'ask' | null;
   allowed: boolean;
   decidedBy: McpPolicyLayer;
 }

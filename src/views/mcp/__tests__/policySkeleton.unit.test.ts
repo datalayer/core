@@ -18,11 +18,7 @@ const read = (file: string): string =>
 /** The policies at /settings/policies load as skeletons, never a spinner. */
 describe('the policy views while they load', () => {
   it('draw PolicySkeleton and no spinner', () => {
-    for (const file of [
-      'Policies.tsx',
-      'PersonalPolicy.tsx',
-      'OrganizationPolicy.tsx',
-    ]) {
+    for (const file of ['PersonalPolicy.tsx', 'OrganizationPolicy.tsx']) {
       const text = read(file);
       expect([file, text.includes('<PolicySkeleton')]).toEqual([file, true]);
       expect([file, /\bSpinner\b/.test(text)]).toEqual([file, false]);

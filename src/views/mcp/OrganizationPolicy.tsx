@@ -11,8 +11,8 @@
 /**
  * What an organization narrows for its agents, and the form that writes it.
  *
- * The sibling `Policies` view is the *read*: every layer intersected, with
- * the layer that decided each rule. This is the *write*, and only one
+ * The effective policy (`useEffectivePolicy`) is the *read*: every layer
+ * intersected, with the layer that decided each rule. This is the *write*, and only one
  * layer's — an organization owner cannot edit the platform's defaults or
  * somebody's personal rules, and would not want to.
  *

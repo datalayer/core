@@ -11,7 +11,7 @@
 /**
  * The MCP surfaces, as views the application composes: the dashboard, the
  * setup page, the connected agents, the audit log, the observability panes,
- * the effective policy and the organization's console.
+ * the policies' forms and the organization's console.
  *
  * Every one of them owns its data and its states and nothing about routing,
  * which is what lets the web application, JupyterLab, VS Code and Desktop
@@ -38,8 +38,6 @@ export * from './TeamPolicies';
 export * from './ServiceAgents';
 export * from './AuditLog';
 export * from './McpObservability';
-export * from './Policies';
-export * from './ToolRules';
 export * from './PolicySkeleton';
 export * from './OrganizationUsage';
 export * from './EnterpriseConsole';
