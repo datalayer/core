@@ -314,7 +314,9 @@ export const AGENT_SHELL_PAGES: readonly string[] = [
   'deployments',
   // The Permissions page (`/agents/permissions`): tools, skills and guards by level.
   'permissions',
-  'plays',
+  // Agent Server's Sessions (`/agents/sessions`) and Agent Audits (`/agents/audits`).
+  'sessions',
+  'audits',
   'interactions',
   // The running agents and each agent's page (`/agents/runtimes/<runtime>/<tab>`):
   // Agent Server's, with My Agents and New Agent.

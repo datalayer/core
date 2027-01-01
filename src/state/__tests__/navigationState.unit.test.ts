@@ -285,7 +285,9 @@ describe('where each shell was left', () => {
       '/agents/runtimes/rt-1/notebook',
       '/agents',
       '/agents/playground',
-      '/agents/plays',
+      '/agents/audits?agent=a1',
+      '/agents/sessions',
+      '/agents/sessions/mcp',
       '/agents/interactions/exec_1',
       '/agents/policies',
       '/agents/rules',
@@ -623,6 +625,8 @@ describe('a hosted agent is visited, not returned to', () => {
       '/agents/Not_A_Slug',
       '/agents/about',
       '/agents/integrations',
+      '/agents/audits',
+      '/agents/sessions',
     ]) {
       expect([page, isHostedAgentRoute(page)]).toEqual([page, false]);
     }
@@ -631,13 +635,13 @@ describe('a hosted agent is visited, not returned to', () => {
   it('is never remembered as a shell’s page', () => {
     navigationStore.setState({
       view: 'server',
-      lastRouteByView: { server: '/agents/plays' },
+      lastRouteByView: { server: '/agents/audits' },
     });
     navigationStore
       .getState()
       .rememberRoute('/agents/exchange-desk?thread=slack-c9ba');
     expect(navigationStore.getState().lastRouteByView.server).toBe(
-      '/agents/plays',
+      '/agents/audits',
     );
     expect(isRememberableRoute('/agents/exchange-desk')).toBe(false);
     expect(isRememberableRoute('/agents/my')).toBe(true);
