@@ -309,6 +309,39 @@ export const forgetSession = (client: QueryClient): void => {
   client.resetQueries({ type: 'active' });
 };
 
+/**
+ * After an artifact is renamed: show its new name wherever it is read.
+ *
+ * An artifact is named in its own family (its detail, the lists of its type),
+ * in the library (`items`) and in the lists of what a space holds
+ * (`['spaces', …, 'items']`). What is on screen is asked again. What is not
+ * is dropped rather than fetched: `refetchOnMount: false` would show it stale
+ * when its page opens, and fetching every dormant list for a rename is a burst
+ * of requests for pages nobody is on. An artifact's `model` is its content,
+ * which a rename does not change.
+ */
+export const refreshRenamedArtifact = (
+  client: QueryClient,
+  family: readonly unknown[],
+): void => {
+  const namesIt = ({ queryKey }: { queryKey: readonly unknown[] }): boolean => {
+    const last = queryKey[queryKey.length - 1];
+    return (
+      (queryKey[0] === family[0] && last !== 'model') ||
+      queryKey[0] === 'items' ||
+      (queryKey[0] === 'spaces' && last === 'items')
+    );
+  };
+  client.removeQueries({
+    // Mounted or being fetched, a query is still waited for.
+    predicate: query =>
+      namesIt(query) &&
+      query.getObserversCount() === 0 &&
+      query.state.fetchStatus === 'idle',
+  });
+  void client.invalidateQueries({ predicate: namesIt });
+};
+
 // ============================================================================
 // Query Key Factories
 // ============================================================================
@@ -3301,16 +3334,9 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
           body: { name, description },
         });
       },
-      onSuccess: (resp, notebook) => {
+      onSuccess: resp => {
         if (resp.success) {
-          // Invalidate detail query
-          queryClient.invalidateQueries({
-            queryKey: queryKeys.notebooks.detail(notebook.id),
-          });
-          // Invalidate all notebook lists (including bySpace queries)
-          queryClient.invalidateQueries({
-            queryKey: queryKeys.notebooks.all(),
-          });
+          refreshRenamedArtifact(queryClient, queryKeys.notebooks.all());
         }
       },
     });
@@ -3458,12 +3484,9 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
           body: { name, description },
         });
       },
-      onSuccess: (resp, deck) => {
+      onSuccess: resp => {
         if (resp.success) {
-          queryClient.invalidateQueries({
-            queryKey: queryKeys.decks.detail(deck.id),
-          });
-          queryClient.invalidateQueries({ queryKey: queryKeys.decks.all() });
+          refreshRenamedArtifact(queryClient, queryKeys.decks.all());
         }
       },
     });
@@ -3636,12 +3659,9 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
           body: { name, description },
         });
       },
-      onSuccess: (resp, board) => {
+      onSuccess: resp => {
         if (resp.success) {
-          queryClient.invalidateQueries({
-            queryKey: queryKeys.boards.detail(board.id),
-          });
-          queryClient.invalidateQueries({ queryKey: queryKeys.boards.all() });
+          refreshRenamedArtifact(queryClient, queryKeys.boards.all());
         }
       },
     });
@@ -3949,14 +3969,9 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
           body: { name, description },
         });
       },
-      onSuccess: (resp, spreadsheet) => {
+      onSuccess: resp => {
         if (resp.success) {
-          queryClient.invalidateQueries({
-            queryKey: queryKeys.spreadsheets.detail(spreadsheet.id),
-          });
-          queryClient.invalidateQueries({
-            queryKey: queryKeys.spreadsheets.all(),
-          });
+          refreshRenamedArtifact(queryClient, queryKeys.spreadsheets.all());
         }
       },
     });
@@ -4098,16 +4113,9 @@ export const useCache = ({ loginRoute = '/login' }: CacheProps = {}) => {
           body: { name, description },
         });
       },
-      onSuccess: (resp, doc) => {
+      onSuccess: resp => {
         if (resp.success) {
-          // Invalidate detail query
-          queryClient.invalidateQueries({
-            queryKey: queryKeys.documents.detail(doc.id),
-          });
-          // Invalidate all document lists (including bySpace queries)
-          queryClient.invalidateQueries({
-            queryKey: queryKeys.documents.all(),
-          });
+          refreshRenamedArtifact(queryClient, queryKeys.documents.all());
         }
       },
     });
