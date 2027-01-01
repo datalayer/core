@@ -246,6 +246,17 @@ export const readSpaceFile = async (
   return item.model_s;
 };
 
+/** A workbook's JSON, read: the documents route takes the object, not its text. */
+const workbookOf = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new SpaceFileRefused(
+      'The spreadsheet was not saved: its workbook is not JSON.',
+    );
+  }
+};
+
 /**
  * Saves the content of a deck, a board or a spreadsheet, whole.
  *
@@ -253,7 +264,8 @@ export const readSpaceFile = async (
  * @param kind - The item's kind.
  * @param uid - The item.
  * @param text - The specification's YAML or the workbook's JSON.
- * @throws {SpaceFileRefused} With Spacer's sentence when it refuses the content.
+ * @throws {SpaceFileRefused} With Spacer's sentence when it refuses the
+ * content; before anything is sent when a workbook is not JSON.
  */
 export const saveSpaceFile = async (
   options: SpacerClientOptions,
@@ -271,7 +283,7 @@ export const saveSpaceFile = async (
           body: text,
           headers: { 'Content-Type': SPEC_CONTENT_TYPE },
         }
-      : { method: 'PUT', body: { model: text } },
+      : { method: 'PUT', body: { model: workbookOf(text) } },
   );
 };
 

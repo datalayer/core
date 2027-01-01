@@ -242,9 +242,17 @@ describe('space files', () => {
       expect.objectContaining({
         url: `${BASE}/lexicals/s1/model`,
         method: 'PUT',
-        body: { model: '{"sheets":[]}' },
+        body: { model: { sheets: [] } },
       }),
     );
+  });
+
+  it('sends nothing when a workbook is not JSON', async () => {
+    const request = spy().mockResolvedValue({ success: true });
+    await expect(saveSpaceFile(AT, 'spreadsheet', 's1', 'x')).rejects.toThrow(
+      'The spreadsheet was not saved: its workbook is not JSON.',
+    );
+    expect(request).not.toHaveBeenCalled();
   });
 
   it("says Spacer's sentence when a save is answered success: false", async () => {
@@ -259,7 +267,7 @@ describe('space files', () => {
 
   it('says what did not happen when the refusal gives no reason', async () => {
     spy().mockResolvedValue({ success: false });
-    await expect(saveSpaceFile(AT, 'spreadsheet', 's1', 'x')).rejects.toThrow(
+    await expect(saveSpaceFile(AT, 'spreadsheet', 's1', '{}')).rejects.toThrow(
       'The spreadsheet was not saved.',
     );
     await expect(deleteSpaceFile(AT, 's1')).rejects.toThrow(
